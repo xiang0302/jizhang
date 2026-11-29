@@ -37,6 +37,12 @@ function saveCategoryOrderForKind(kind, orderIds) {
     const map = getSavedCategoryOrderMap();
     map[kind] = orderIds;
     localStorage.setItem(CATEGORY_ORDER_STORAGE_KEY, JSON.stringify(map));
+    if (appState) {
+      appState.updatedAt = Date.now();
+    }
+    if (typeof window.scheduleCloudPush === 'function') {
+      window.scheduleCloudPush('ledger');
+    }
   } catch (e) {}
 }
 
@@ -348,9 +354,6 @@ async function initApp() {
   }
 }
 
-/* ==========================================================================
-   视图渲染 (Home View & Detail View & 财报级 PDF 选项导出)
-   ========================================================================== */
 function formatMoney(num) {
   const val = Number(num) || 0;
   return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -420,7 +423,6 @@ function changeReportPeriod(delta) {
   renderAll();
 }
 
-/* PDF 导出选项弹窗控制 */
 function openPdfExportModal() {
   const yearSel = document.getElementById('pdfYearSelect');
   const yearsSet = new Set([currentYear, 2025, 2026, 2027]);
@@ -494,7 +496,6 @@ function switchView(viewName, focusSection = null) {
   if (ledgerEl) ledgerEl.classList.toggle('hidden', viewName !== 'ledger');
   if (growthEl) growthEl.classList.toggle('hidden', viewName !== 'growth');
 
-  // 底部双主界面 Dock 仅在「财务账本主页」与「个人成长主页」展示，二级详情/流水页自动隐去保持沉浸
   if (dockEl) {
     dockEl.classList.toggle('hidden', viewName !== 'home' && viewName !== 'growth');
   }
@@ -506,7 +507,6 @@ function switchView(viewName, focusSection = null) {
   } else if (viewName === 'ledger') {
     renderLedgerPageView();
   } else if (viewName === 'growth') {
-    // 第二个主界面已激活，第 3 步将在此挂载实时任务打卡渲染
   } else {
     renderHomeView();
   }
@@ -710,7 +710,6 @@ function renderHomeView() {
   document.getElementById('homeNetWorth').textContent = formatMoney(snap.netWorth);
   document.getElementById('homeTotalDebt').textContent = snap.totalDebt > 0 ? '-' + formatMoney(snap.totalDebt) : '0.00';
 
-  // 更新总资产卡片上的本月增量胶囊与储蓄率
   const deltaBadge = document.getElementById('homeMonthDeltaBadge');
   if (deltaBadge) {
     const wc = mMetrics.totalWealthCreated;
@@ -723,7 +722,6 @@ function renderHomeView() {
     savingsEl.style.color = mMetrics.savingsRate >= 30 ? '#6EE7B7' : (mMetrics.savingsRate >= 0 ? '#93C5FD' : '#FCA5A5');
   }
 
-  // 更新净资产里程碑段位进度条
   const badgeEl = document.getElementById('homeMilestoneBadge');
   const targetEl = document.getElementById('homeMilestoneTarget');
   const barEl = document.getElementById('homeMilestoneBar');
@@ -735,7 +733,6 @@ function renderHomeView() {
     barEl.style.width = `${milestone.progressPct}%`;
   }
 
-  // 更新本月战报速览条
   const pulseNetEl = document.getElementById('pulseNetCreated');
   if (pulseNetEl) {
     const wc = mMetrics.totalWealthCreated;
@@ -747,7 +744,6 @@ function renderHomeView() {
   const pulseExpEl = document.getElementById('pulseExpense');
   if (pulseExpEl) pulseExpEl.textContent = formatMoney(mMetrics.totalExpense);
 
-  // 1. 渲染我的小账户卡片
   const gridEl = document.getElementById('homeAccountsGrid');
   if (snap.accountDetails.length === 0) {
     gridEl.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">暂无小账户，点击右上角“+ 添加小账户”开始配置</div>`;
@@ -781,10 +777,8 @@ function renderHomeView() {
     }).join('');
   }
 
-  // 2. 渲染我的投资面板
   renderInvestPanel(snap);
 
-  // 3. 按大类板块与自定义排序渲染当月记账项目栏
   const mKey = getMonthKey(currentYear, currentMonth);
   const listEl = document.getElementById('homeCategoriesList');
   applyHomeLayoutMode(currentHomeLayoutMode);
@@ -839,7 +833,6 @@ function renderDetailView() {
   const metrics = computePeriodMetrics(bounds.startStr, bounds.endStr);
   const milestone = computeWealthMilestone(snap.netWorth);
 
-  // 渲染顶部周期财富成绩单横幅
   const headlineEl = document.getElementById('achBannerHeadline');
   const rateBigEl = document.getElementById('achSavingsRateBig');
   const badgesRowEl = document.getElementById('achBadgesRow');
@@ -869,7 +862,6 @@ function renderDetailView() {
   document.getElementById('detailTotalAssets').textContent = formatMoney(snap.totalAssets);
   document.getElementById('detailNetWorth').textContent = formatMoney(snap.netWorth);
 
-  // 渲染资产配置比例条
   const allocWrap = document.getElementById('assetAllocationBarWrap');
   if (allocWrap) {
     if (snap.totalAssets <= 0) {
@@ -1079,25 +1071,18 @@ function renderDetailView() {
     growthEl.style.color = rate >= 0 ? '#34D399' : '#F87171';
   }
 
-  // 渲染第 3 板块：资金来源结构占比环图
   document.getElementById('detailTotalInflowBadge').textContent = `周期总流入: +${formatMoney(metrics.totalNewInflow)}`;
   renderFundSourcesDonut(metrics, snap);
 
   const prevBounds = getPreviousPeriodBounds(bounds);
   const prevMetrics = computePeriodMetrics(prevBounds.startStr, prevBounds.endStr);
 
-  // 渲染第 4 板块：支出占比图表与洞察双卡
   document.getElementById('detailTotalExpenseBadge').textContent = `总支出: ${formatMoney(metrics.totalExpense)}`;
   document.getElementById('donutCenterTotal').textContent = formatMoney(metrics.totalExpense);
   renderExpenseDonutChart(metrics, prevMetrics);
 
-  // 渲染第 5 板块：丰富版现金流与利润表（日均节奏 + 近3期均值 + 较上期差额与% + 点击展开项目构成）
   renderRichCashflowSection(metrics, prevMetrics, bounds);
-
-  // 渲染净资产爬坡与收支对比趋势图
   renderWealthAndCashflowTrends(bounds);
-
-  // 同步更新财报级打印 DOM
   buildPrintFinancialStatement(bounds);
 }
 
@@ -1219,7 +1204,6 @@ function renderFundSourcesDonut(metrics, snap) {
   const circumference = 2 * Math.PI * r;
   let accumulatedOffset = 0;
 
-  // 最多单独展示前 6 项，其余合并为「其他来源」，保证圆环与图例清爽美观
   const topItems = list.length > 6 ? list.slice(0, 6) : list;
   const restItems = list.length > 6 ? list.slice(6) : [];
   const donutItems = topItems.map((item, idx) => ({
@@ -1317,7 +1301,6 @@ function renderFundDetailsSection(metrics, snap) {
     activeTagEl.textContent = extraParts.length > 0 ? `${baseLabel} · ${extraParts.join(' · ')}` : baseLabel;
   }
 
-  // 同步更新账户筛选下拉框选项
   const accFilterSel = document.getElementById('ledgerAccountFilter');
   if (accFilterSel) {
     const prevVal = ledgerAccountFilter;
@@ -1360,7 +1343,6 @@ function renderFundDetailsSection(metrics, snap) {
       .map(t => ({ ...t, _isTransfer: false }));
   }
 
-  // 按账户筛选
   if (ledgerAccountFilter && ledgerAccountFilter !== 'all') {
     combinedItems = combinedItems.filter(item => {
       if (item._isTransfer) {
@@ -1370,7 +1352,6 @@ function renderFundDetailsSection(metrics, snap) {
     });
   }
 
-  // 按关键词搜索（项目名 / 账户名 / 备注）
   if (ledgerSearchQuery) {
     combinedItems = combinedItems.filter(item => {
       let label = '';
@@ -1887,9 +1868,6 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
   breakdownEl.innerHTML = html;
 }
 
-/* ==========================================================================
-   交互逻辑：小账户添加、起始金额设置、删除确认、互转与投资账户管理
-   ========================================================================== */
 function selectAssetPoolType(poolType) {
   const val = poolType === 'locked' ? 'locked' : 'liquid';
   document.getElementById('accAssetPoolInput').value = val;
@@ -1997,6 +1975,7 @@ function saveAccountForm(e) {
   const poolType = type === 'asset'
     ? (document.getElementById('accAssetPoolInput').value === 'locked' ? 'locked' : 'liquid')
     : 'liquid';
+  const now = Date.now();
 
   if (!editId) {
     appState.accounts.push({
@@ -2004,7 +1983,8 @@ function saveAccountForm(e) {
       name,
       type,
       poolType,
-      initialBalance: Number(Math.abs(inputInitVal).toFixed(2))
+      initialBalance: Number(Math.abs(inputInitVal).toFixed(2)),
+      updatedAt: now
     });
     showToast(`已创建小账户「${name}」`);
   } else {
@@ -2015,6 +1995,7 @@ function saveAccountForm(e) {
         acc.poolType = poolType;
       }
       acc.initialBalance = Number(inputInitVal.toFixed(2));
+      acc.updatedAt = now;
       showToast(`已更新账户「${name}」起始金额`);
     }
   }
@@ -2063,7 +2044,6 @@ function confirmDeleteAccount(deleteHistory) {
   showToast(deleteHistory ? '已删除账户及相关记录，余额已重算' : '已仅删除账户本身，历史记录已保留');
 }
 
-/* 投资账户新增、更新现值与取消标记 */
 function fillInvestFields() {
   const id = document.getElementById('invAccSelect').value;
   const acc = appState.accounts.find(a => a.id === id);
@@ -2117,7 +2097,8 @@ function saveNewInvest(e) {
     name,
     type: 'asset',
     initialBalance: Number(cost.toFixed(2)),
-    isInvestment: true
+    isInvestment: true,
+    updatedAt: Date.now()
   };
   if (valueStr !== '') {
     const value = parseFloat(valueStr);
@@ -2148,6 +2129,7 @@ function saveInvestForm(e) {
   acc.isInvestment = true;
   acc.marketValue = Number(value.toFixed(2));
   acc.valueDate = date;
+  acc.updatedAt = Date.now();
   saveState();
   closeModal('investModal');
   renderAll();
@@ -2164,6 +2146,7 @@ function removeInvestFlag(accId) {
       acc.isInvestment = false;
       delete acc.marketValue;
       delete acc.valueDate;
+      acc.updatedAt = Date.now();
       saveState();
       renderAll();
       showToast('已取消投资账户标记');
@@ -2223,7 +2206,8 @@ function saveTransferForm(e) {
     toAccountId: toId,
     amount: Number(amount.toFixed(2)),
     date,
-    note
+    note,
+    updatedAt: Date.now()
   });
 
   saveState();
@@ -2271,9 +2255,6 @@ function deleteTransfer(trId) {
   showToast('已撤销该笔账户互转');
 }
 
-/* ==========================================================================
-   交互逻辑：创建/编辑/删除记账项目
-   ========================================================================== */
 function populateAccountSelect(selectId, selectedId = null) {
   const el = document.getElementById(selectId);
   if (appState.accounts.length === 0) {
@@ -2380,7 +2361,8 @@ function saveCategoryForm(e) {
 
   if (!name) return;
 
-  const payload = { name, kind };
+  const now = Date.now();
+  const payload = { name, kind, updatedAt: now };
   if (kind === 'expense') {
     payload.subType = document.getElementById('expSubTypeInput').value;
     payload.defaultAccountId = document.getElementById('expDefaultAccountSelect').value;
@@ -2415,6 +2397,7 @@ function saveCategoryForm(e) {
         if (tx.categoryId === editId) {
           tx.categoryNameSnapshot = name;
           if (kind === 'expense') tx.subType = payload.subType;
+          tx.updatedAt = now;
         }
       });
       showToast(`已更新项目「${name}」`);
@@ -2454,6 +2437,7 @@ function confirmDeleteCategory(deleteHistory) {
     appState.transactions.forEach(t => {
       if (t.categoryId === pendingDeleteCategoryId) {
         t.categoryNameSnapshot = catName;
+        t.updatedAt = Date.now();
       }
     });
     showToast('已仅删除项目本身，历史数据已保留在报表中');
@@ -2465,9 +2449,6 @@ function confirmDeleteCategory(deleteHistory) {
   renderAll();
 }
 
-/* ==========================================================================
-   交互逻辑：日常极速记账 & 明细查改撤销
-   ========================================================================== */
 function openQuickRecordModal(catId) {
   const cat = appState.categories.find(c => c.id === catId);
   if (!cat) return;
@@ -2563,7 +2544,8 @@ function saveQuickRecordForm(e) {
     accountId: primaryAccountId,
     sourceMode: cat.sourceMode || 'external',
     fromAccountId,
-    note
+    note,
+    updatedAt: Date.now()
   });
 
   saveState();
@@ -2676,6 +2658,7 @@ function saveEditSingleTx() {
   tx.date = newDate;
   tx.accountId = newAccId;
   tx.note = newNote;
+  tx.updatedAt = Date.now();
 
   saveState();
   cancelEditSingleTx();
@@ -2692,9 +2675,6 @@ function deleteSingleTx(txId) {
   showToast('已删除该笔错账，对应小账户余额已退回');
 }
 
-/* ==========================================================================
-   数据安全：JSON 备份导出、导入恢复与清空重置
-   ========================================================================== */
 function exportBackupJSON() {
   const dataStr = JSON.stringify(appState, null, 2);
   const blob = new Blob([dataStr], { type: 'application/json' });
@@ -2724,7 +2704,8 @@ function importBackupJSON(event) {
         accounts: imported.accounts,
         categories: imported.categories,
         transactions: imported.transactions,
-        transfers: Array.isArray(imported.transfers) ? imported.transfers : []
+        transfers: Array.isArray(imported.transfers) ? imported.transfers : [],
+        updatedAt: Date.now()
       };
       saveState();
       renderAll();
@@ -2749,9 +2730,6 @@ function promptClearAllData() {
   );
 }
 
-/* ==========================================================================
-   通用弹窗控制与辅助工具
-   ========================================================================== */
 function toggleModalDeleteBtn(formSelector, show, labelText = '', onClickFn = null) {
   const formEl = formSelector.startsWith('#')
     ? document.querySelector(formSelector)
@@ -2864,7 +2842,6 @@ function renderWealthAndCashflowTrends(bounds) {
     badgeEl.textContent = `近6${unitWord}净资产变动 ${spanDelta >= 0 ? '+' : '-'}${formatMoney(Math.abs(spanDelta))}`;
   }
 
-  // 图 A：净资产走势 SVG 折线面积图
   const W = 340, H = 165;
   const padL = 42, padR = 12, padT = 22, padB = 26;
   const plotW = W - padL - padR;
@@ -2928,7 +2905,6 @@ function renderWealthAndCashflowTrends(bounds) {
     </svg>
   `;
 
-  // 图 B：资金流入 vs 支出双柱对比图
   const maxCf = Math.max(
     ...series.map(s => Math.max(s.inflow, s.expense)),
     100

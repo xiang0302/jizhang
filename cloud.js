@@ -1,5 +1,5 @@
 /* ==========================================================================
-   cloud.js — 多模块 Google 云同步引擎 (支持资产账本 & 个人成长分文档同步)
+   cloud.js — 多模块 Google 云同步引擎 (增量合并 + 防抖补推 + 自动降级登录)
    ========================================================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {
@@ -56,6 +56,7 @@ const moduleRuntime = new Map();
 
 let currentCloudUser = null;
 let isAuthBusy = false;
+let firebaseInitialized = false;
 
 function formatHHMM(ts = Date.now()) {
   const d = new Date(ts);
@@ -79,6 +80,7 @@ function getOrCreateRuntime(moduleKey) {
       pushTimer: null,
       lastSyncedJson: '',
       pendingPush: false,
+      isPushing: false,
       applyingRemote: false,
       status: { state: 'idle', text: '本地模式', updatedAt: 0 }
     });
@@ -105,7 +107,11 @@ function updateCloudUI(state, text, user = currentCloudUser) {
   const signOutBtn = document.getElementById('btnGoogleSignOut');
 
   if (dot) dot.className = 'sync-dot ' + (state || '');
-  if (label) label.textContent = text;
+  if (label) {
+    label.textContent = text;
+    label.style.cursor = (state === 'error' && user) ? 'pointer' : 'default';
+    label.onclick = (state === 'error' && user) ? () => window.retryCloudSyncNow() : null;
+  }
 
   if (user) {
     if (nameEl) nameEl.textContent = user.displayName || user.email || '已登录用户';
@@ -143,7 +149,7 @@ function refreshAggregateCloudBar() {
     if (rt.status.state === 'error') {
       hasError = true;
       errorText = rt.status.text;
-    } else if (rt.status.state === 'syncing') {
+    } else if (rt.status.state === 'syncing' || rt.isPushing) {
       isSyncing = true;
     }
     if (rt.pendingPush) hasPending = true;
@@ -153,11 +159,11 @@ function refreshAggregateCloudBar() {
   }
 
   if (hasError) {
-    updateCloudUI('error', errorText || '云同步异常，点击或稍后重试', currentCloudUser);
+    updateCloudUI('error', (errorText || '云同步异常') + '（点此重试）', currentCloudUser);
   } else if (isSyncing) {
     updateCloudUI('syncing', '正在同步至云端...', currentCloudUser);
   } else if (hasPending) {
-    updateCloudUI('syncing', '有待同步更改（离线/等待连网）', currentCloudUser);
+    updateCloudUI('syncing', '等待连网后自动同步...', currentCloudUser);
   } else {
     const timeSuffix = latestSyncedAt > 0 ? ` (${formatHHMM(latestSyncedAt)})` : '';
     updateCloudUI('synced', `云端已同步${timeSuffix}`, currentCloudUser);
@@ -215,7 +221,15 @@ async function pushModuleToCloud(moduleKey, immediate = false) {
   if (!cfg || !currentCloudUser) return;
 
   const rt = getOrCreateRuntime(moduleKey);
-  if (rt.applyingRemote) return;
+  if (rt.applyingRemote) {
+    rt.pendingPush = true;
+    return;
+  }
+
+  if (rt.isPushing) {
+    rt.pendingPush = true;
+    return;
+  }
 
   const stateObj = cfg.getState ? cfg.getState() : null;
   if (!stateObj) return;
@@ -231,6 +245,7 @@ async function pushModuleToCloud(moduleKey, immediate = false) {
     return;
   }
 
+  rt.isPushing = true;
   const nowTs = Date.now();
   const docRef = getModuleDocRef(currentCloudUser.uid, moduleKey, cfg);
 
@@ -249,6 +264,11 @@ async function pushModuleToCloud(moduleKey, immediate = false) {
     rt.pendingPush = true;
     const msg = `云同步异常: ${err.code || err.message || '写入失败'}`;
     notifyModuleStatus(moduleKey, 'error', msg);
+  } finally {
+    rt.isPushing = false;
+    if (rt.pendingPush && !rt.applyingRemote && navigator.onLine !== false) {
+      setTimeout(() => pushModuleToCloud(moduleKey, false), 150);
+    }
   }
 }
 
@@ -265,7 +285,6 @@ async function connectModuleWithUser(moduleKey, user) {
   const docRef = getModuleDocRef(user.uid, moduleKey, cfg);
   const localState = cfg.getState ? cfg.getState() : {};
   const localHasData = checkModuleHasData(moduleKey, localState);
-  const localUpdatedAt = extractModuleUpdatedAt(moduleKey, localState);
   const localJson = serializeModuleData(moduleKey, localState);
 
   notifyModuleStatus(moduleKey, 'syncing', '正在比对云端与本地数据...');
@@ -278,7 +297,7 @@ async function connectModuleWithUser(moduleKey, user) {
         rt.pendingPush = true;
         await pushModuleToCloud(moduleKey, true);
         if (typeof window.showToast === 'function') {
-          window.showToast(`已将本地「${cfg.label || moduleKey}」数据迁移至云端`);
+          window.showToast(`已将本地「${cfg.label || moduleKey}」数据同步至云端`);
         }
       } else {
         rt.lastSyncedJson = localJson;
@@ -293,17 +312,32 @@ async function connectModuleWithUser(moduleKey, user) {
       const remoteUpdatedAt = Number(rawDoc.updatedAt) || extractModuleUpdatedAt(moduleKey, remoteData) || 0;
       const remoteJson = serializeModuleData(moduleKey, remoteData);
 
-      const localIsNewer = localHasData && localUpdatedAt > 0 && localUpdatedAt > remoteUpdatedAt + 1500;
+      if (remoteHasData && localHasData && typeof cfg.mergeWithLocal === 'function') {
+        const merged = cfg.mergeWithLocal(localState, remoteData);
+        const mergedJson = serializeModuleData(moduleKey, merged);
 
-      if (!remoteHasData && localHasData) {
-        rt.pendingPush = true;
-        await pushModuleToCloud(moduleKey, true);
-      } else if (localIsNewer) {
-        rt.pendingPush = true;
-        await pushModuleToCloud(moduleKey, true);
-        if (typeof window.showToast === 'function') {
-          window.showToast(`已保留本地较新的「${cfg.label || moduleKey}」更改并同步至云端`);
+        if (mergedJson !== localJson) {
+          rt.applyingRemote = true;
+          try {
+            if (typeof cfg.applyRemoteState === 'function') {
+              cfg.applyRemoteState(merged, { updatedAt: Math.max(remoteUpdatedAt, Date.now()), source: 'merged_pull' });
+            }
+          } finally {
+            rt.applyingRemote = false;
+          }
         }
+
+        if (mergedJson !== remoteJson) {
+          rt.pendingPush = true;
+          await pushModuleToCloud(moduleKey, true);
+        } else {
+          rt.lastSyncedJson = mergedJson;
+          rt.pendingPush = false;
+          notifyModuleStatus(moduleKey, 'synced', '已与云端保持同步');
+        }
+      } else if (!remoteHasData && localHasData) {
+        rt.pendingPush = true;
+        await pushModuleToCloud(moduleKey, true);
       } else if (remoteHasData && remoteJson !== localJson) {
         rt.applyingRemote = true;
         try {
@@ -332,19 +366,19 @@ async function connectModuleWithUser(moduleKey, user) {
 
   rt.unsubscribe = onSnapshot(docRef, (docSnap) => {
     if (!docSnap.exists() || docSnap.metadata.hasPendingWrites) return;
-    if (rt.applyingRemote || rt.pendingPush) return;
+    if (rt.applyingRemote || rt.isPushing) return;
 
     const rawDoc = docSnap.data() || {};
-    if (rawDoc.deviceId && rawDoc.deviceId === DEVICE_ID) {
-      const selfData = (typeof cfg.parseRemote === 'function') ? cfg.parseRemote(rawDoc) : rawDoc;
-      rt.lastSyncedJson = serializeModuleData(moduleKey, selfData);
-      return;
-    }
-
     const incoming = (typeof cfg.parseRemote === 'function')
       ? cfg.parseRemote(rawDoc)
       : rawDoc;
     const incomingJson = serializeModuleData(moduleKey, incoming);
+
+    if (rawDoc.deviceId && rawDoc.deviceId === DEVICE_ID) {
+      rt.lastSyncedJson = incomingJson;
+      return;
+    }
+
     if (incomingJson === rt.lastSyncedJson) return;
 
     const currentLocal = cfg.getState ? cfg.getState() : {};
@@ -354,15 +388,20 @@ async function connectModuleWithUser(moduleKey, user) {
       return;
     }
 
+    const finalState = (typeof cfg.mergeWithLocal === 'function')
+      ? cfg.mergeWithLocal(currentLocal, incoming)
+      : incoming;
+    const finalJson = serializeModuleData(moduleKey, finalState);
+
     rt.applyingRemote = true;
     try {
       if (typeof cfg.applyRemoteState === 'function') {
-        cfg.applyRemoteState(incoming, {
+        cfg.applyRemoteState(finalState, {
           updatedAt: Number(rawDoc.updatedAt) || Date.now(),
           source: 'snapshot'
         });
       }
-      rt.lastSyncedJson = incomingJson;
+      rt.lastSyncedJson = finalJson;
       rt.pendingPush = false;
       notifyModuleStatus(moduleKey, 'synced', `已接收云端更新 (${formatHHMM()})`);
     } finally {
@@ -385,6 +424,7 @@ function disconnectModule(moduleKey) {
   }
   rt.lastSyncedJson = '';
   rt.pendingPush = false;
+  rt.isPushing = false;
   rt.applyingRemote = false;
   rt.status = { state: 'idle', text: '本地离线模式', updatedAt: 0 };
 }
@@ -408,13 +448,20 @@ window.scheduleCloudPush = function (moduleKey = 'ledger') {
     return;
   }
 
-  if (rt.applyingRemote) return;
-
   notifyModuleStatus(moduleKey, 'syncing', '正在保存更改...');
   clearTimeout(rt.pushTimer);
   rt.pushTimer = setTimeout(() => {
     pushModuleToCloud(moduleKey, false);
-  }, 600);
+  }, 450);
+};
+
+window.retryCloudSyncNow = async function () {
+  if (!currentCloudUser) return;
+  for (const key of registeredModules.keys()) {
+    const rt = getOrCreateRuntime(key);
+    rt.pendingPush = true;
+    await pushModuleToCloud(key, true);
+  }
 };
 
 window.getCloudSyncInfo = function () {
@@ -438,9 +485,10 @@ window.handleGoogleSignIn = async function () {
     const shouldFallbackRedirect =
       code === 'auth/popup-blocked' ||
       code === 'auth/operation-not-supported-in-this-environment' ||
-      code === 'auth/web-storage-unsupported';
+      code === 'auth/web-storage-unsupported' ||
+      code === 'auth/popup-closed-by-user';
 
-    if (shouldFallbackRedirect) {
+    if (shouldFallbackRedirect && code !== 'auth/cancelled-popup-request') {
       try {
         updateCloudUI('syncing', '正在跳转至 Google 登录页...', null);
         await signInWithRedirect(auth, provider);
@@ -455,7 +503,7 @@ window.handleGoogleSignIn = async function () {
     }
 
     setSignInButtonBusy(false);
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    if (code === 'auth/cancelled-popup-request') {
       updateCloudUI('', '已取消 Google 登录', null);
       return;
     }
@@ -498,8 +546,6 @@ function flushPendingModulesOnReconnect() {
   }
 }
 
-let firebaseInitialized = false;
-
 window.initFirebaseCloudSync = function () {
   if (firebaseInitialized) return;
   firebaseInitialized = true;
@@ -538,6 +584,11 @@ window.initFirebaseCloudSync = function () {
 
   if (typeof window !== 'undefined') {
     window.addEventListener('online', flushPendingModulesOnReconnect);
+    window.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && currentCloudUser) {
+        flushPendingModulesOnReconnect();
+      }
+    });
   }
 };
 

@@ -76,7 +76,7 @@ function computeWealthMilestone(netWorth) {
 }
 
 /* ==========================================================================
-   双引擎本地存储读写 (localStorage + IndexedDB + 云端桥接)
+   双引擎本地存储读写 (localStorage + IndexedDB + 云端增量合并桥接)
    ========================================================================== */
 const IDB_NAME = 'ZhijianLedgerDB';
 const IDB_STORE = 'ledger_store';
@@ -149,13 +149,71 @@ function saveState(skipCloud = false) {
   }
 }
 
-function serializeLedgerForSync(st) {
-  return JSON.stringify({
+function getCategoryOrderMapSafe() {
+  try {
+    const raw = localStorage.getItem('zhijian_category_sort_order_v1');
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function setCategoryOrderMapSafe(map) {
+  try {
+    localStorage.setItem('zhijian_category_sort_order_v1', JSON.stringify(map || {}));
+  } catch (e) {}
+}
+
+function getLedgerWithOrderSnapshot(st = appState) {
+  return {
     accounts: Array.isArray(st?.accounts) ? st.accounts : [],
     categories: Array.isArray(st?.categories) ? st.categories : [],
     transactions: Array.isArray(st?.transactions) ? st.transactions : [],
-    transfers: Array.isArray(st?.transfers) ? st.transfers : []
-  });
+    transfers: Array.isArray(st?.transfers) ? st.transfers : [],
+    categoryOrder: getCategoryOrderMapSafe()
+  };
+}
+
+function serializeLedgerForSync(st) {
+  return JSON.stringify(getLedgerWithOrderSnapshot(st));
+}
+
+function mergeArrayById(localArr = [], remoteArr = []) {
+  const map = new Map();
+
+  for (const item of (Array.isArray(remoteArr) ? remoteArr : [])) {
+    if (!item || !item.id) continue;
+    map.set(item.id, { ...item });
+  }
+
+  for (const item of (Array.isArray(localArr) ? localArr : [])) {
+    if (!item || !item.id) continue;
+    const existing = map.get(item.id);
+    if (!existing) {
+      map.set(item.id, { ...item });
+    } else {
+      const localTs = Number(item.updatedAt) || 0;
+      const remoteTs = Number(existing.updatedAt) || 0;
+      map.set(item.id, localTs >= remoteTs ? { ...existing, ...item } : { ...item, ...existing });
+    }
+  }
+
+  return Array.from(map.values());
+}
+
+function mergeOrderMap(localOrder = {}, remoteOrder = {}) {
+  const merged = { ...(remoteOrder || {}) };
+  for (const [kind, ids] of Object.entries(localOrder || {})) {
+    if (!Array.isArray(ids) || ids.length === 0) continue;
+    const base = Array.isArray(merged[kind]) ? merged[kind] : [];
+    const combined = [...ids];
+    for (const id of base) {
+      if (!combined.includes(id)) combined.push(id);
+    }
+    merged[kind] = combined;
+  }
+  return merged;
 }
 
 function registerLedgerCloudModule() {
@@ -163,31 +221,60 @@ function registerLedgerCloudModule() {
   window.registerCloudModule('ledger', {
     label: '资产账本',
     getState: () => appState,
-    hasData: (st) => Boolean(
-      st && (
-        (st.accounts && st.accounts.length > 0) ||
-        (st.categories && st.categories.length > 0) ||
-        (st.transactions && st.transactions.length > 0) ||
-        (st.transfers && st.transfers.length > 0)
-      )
-    ),
+    hasData: (st) => {
+      const orderObj = getCategoryOrderMapSafe();
+      const hasOrder = Object.values(orderObj).some(arr => Array.isArray(arr) && arr.length > 0);
+      return Boolean(
+        st && (
+          (st.accounts && st.accounts.length > 0) ||
+          (st.categories && st.categories.length > 0) ||
+          (st.transactions && st.transactions.length > 0) ||
+          (st.transfers && st.transfers.length > 0) ||
+          hasOrder
+        )
+      );
+    },
     getUpdatedAt: (st) => Number(st?.updatedAt) || 0,
     serialize: (st) => serializeLedgerForSync(st),
+    buildPayload: (st, nowTs, deviceId) => {
+      const snap = getLedgerWithOrderSnapshot(st);
+      return {
+        ...snap,
+        updatedAt: nowTs,
+        deviceId
+      };
+    },
     parseRemote: (raw) => ({
       accounts: Array.isArray(raw.accounts) ? raw.accounts : [],
       categories: Array.isArray(raw.categories) ? raw.categories : [],
       transactions: Array.isArray(raw.transactions) ? raw.transactions : [],
       transfers: Array.isArray(raw.transfers) ? raw.transfers : [],
+      categoryOrder: raw.categoryOrder && typeof raw.categoryOrder === 'object' ? raw.categoryOrder : {},
       updatedAt: Number(raw.updatedAt) || 0
     }),
+    mergeWithLocal: (localSt, remoteSt) => {
+      const localOrder = getCategoryOrderMapSafe();
+      const mergedOrder = mergeOrderMap(localOrder, remoteSt.categoryOrder);
+      return {
+        accounts: mergeArrayById(localSt.accounts, remoteSt.accounts),
+        categories: mergeArrayById(localSt.categories, remoteSt.categories),
+        transactions: mergeArrayById(localSt.transactions, remoteSt.transactions),
+        transfers: mergeArrayById(localSt.transfers, remoteSt.transfers),
+        categoryOrder: mergedOrder,
+        updatedAt: Math.max(Number(localSt.updatedAt) || 0, Number(remoteSt.updatedAt) || 0)
+      };
+    },
     applyRemoteState: (remoteState, meta) => {
       appState = {
-        accounts: remoteState.accounts,
-        categories: remoteState.categories,
-        transactions: remoteState.transactions,
-        transfers: remoteState.transfers,
+        accounts: Array.isArray(remoteState.accounts) ? remoteState.accounts : [],
+        categories: Array.isArray(remoteState.categories) ? remoteState.categories : [],
+        transactions: Array.isArray(remoteState.transactions) ? remoteState.transactions : [],
+        transfers: Array.isArray(remoteState.transfers) ? remoteState.transfers : [],
         updatedAt: Number(meta?.updatedAt || remoteState.updatedAt || Date.now())
       };
+      if (remoteState.categoryOrder && typeof remoteState.categoryOrder === 'object') {
+        setCategoryOrderMapSafe(remoteState.categoryOrder);
+      }
       saveState(true);
       if (typeof renderAll === 'function') {
         renderAll();
@@ -549,9 +636,7 @@ function computePeriodMetrics(startStr, endStr) {
   const netProfit = totalIncome - totalExpense;
   const totalWealthCreated = totalNewInflow - totalExpense;
   const freeCashAfterEssential = totalIncome - essentialExpense;
-  // 自由现金流（扣除全部消费与偿债支出后真正可自由支配的余粮）
   const freeCashFlow = totalNewInflow - totalExpense - totalRepay;
-  // 实际流动现金池净变动（不计入锁定/外部未进流动池的差异，直观反映真实余粮）
   const netCashFlow = totalNewInflow - totalExpense - totalRepay;
 
   const savingsRate = totalNewInflow > 0
@@ -637,7 +722,6 @@ function computeRecentPeriodsAverage(bounds, count = 3) {
 }
 
 function computeFinancialHealthMetrics(snap, metrics, bounds) {
-  // 1. 计算近3个月（含当前基准月）月均维持性支出，用于精确估算应急生存月数 (Runway)
   let total3mEssential = 0;
   let activeMonths = 0;
   for (let i = 0; i < 3; i++) {
@@ -684,7 +768,6 @@ function computeFinancialHealthMetrics(snap, metrics, bounds) {
     }
   }
 
-  // 2. 刚性消费比 (维持性支出 / 周期新增总流入) & 弹性消费占比
   const totalInflow = metrics.totalNewInflow;
   const essentialRatio = totalInflow > 0
     ? Number(((metrics.essentialExpense / totalInflow) * 100).toFixed(1))
@@ -704,7 +787,6 @@ function computeFinancialHealthMetrics(snap, metrics, bounds) {
     }
   }
 
-  // 3. 债务覆盖倍数 (流动资金 / 总负债)
   const debtCoverRatio = snap.totalDebt > 0
     ? Number((snap.liquidCash / snap.totalDebt).toFixed(2))
     : null;
@@ -788,7 +870,6 @@ function computeWealthTrendSeries(bounds, pointsCount = 6) {
     return series;
   }
 
-  // 默认月度模式：回溯最近 pointsCount 个自然月（含当前选定月份）
   for (let i = pointsCount - 1; i >= 0; i--) {
     let y = currentYear;
     let m = currentMonth - i;
