@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>智简账本 · 个人资产与现金流管理</title>
-  <link rel="stylesheet" href="style.css?v=35" />
+  <link rel="stylesheet" href="style.css?v=36" />
 </head>
 <body>
 
@@ -201,29 +201,29 @@
           <div class="ach-tags-row" id="achBadgesRow"></div>
         </div>
 
-        <!-- 1. 核心资产概览与配置结构 -->
+        <!-- 1. 资产概览与配置结构 -->
         <div class="detail-card">
-          <div class="detail-card-title">
-            <span id="detailOverviewTitle">核心资产概览 (截止该月末)</span>
-            <span class="badge-live-tag">实时历史回溯</span>
+          <div class="detail-card-title overview-head-clean">
+            <span id="detailOverviewTitle">资产概览</span>
+            <span class="overview-endpoint-hint" id="detailEndpointHint">截止该月末</span>
           </div>
-          <div class="overview-summary-grid tabular-nums">
-            <div class="stat-box">
-              <div class="stat-box-label" id="detailTotalAssetsLabel">该周期总资产 (资产账户之和)</div>
-              <div class="stat-box-val text-asset" id="detailTotalAssets">0.00</div>
+
+          <div class="overview-summary-clean tabular-nums">
+            <div class="overview-metric">
+              <div class="overview-metric-label">净资产</div>
+              <div class="overview-metric-val is-primary" id="detailNetWorth">0.00</div>
             </div>
-            <div class="stat-box highlight-net">
-              <div class="stat-box-label">净资产 (总资产 - 总负债)</div>
-              <div class="stat-box-val" id="detailNetWorth" style="color: #6EE7B7;">0.00</div>
+            <div class="overview-metric-divider"></div>
+            <div class="overview-metric">
+              <div class="overview-metric-label" id="detailTotalAssetsLabel">总资产</div>
+              <div class="overview-metric-val is-secondary" id="detailTotalAssets">0.00</div>
             </div>
           </div>
 
-          <!-- 资产配置比例条（流动资金 / 投资持仓 / 长期锁仓） -->
-          <div id="assetAllocationBarWrap" class="asset-alloc-box"></div>
+          <!-- 资产配置比例条（无内框，极简对齐） -->
+          <div id="assetAllocationBarWrap" class="asset-alloc-clean"></div>
 
-          <div style="font-size: 13px; font-weight: 700; color: var(--text-secondary); margin: 14px 0 6px;">
-            持有的各个小账户明细列表
-          </div>
+          <div class="overview-sub-heading">账户明细</div>
           <div id="detailAccountsList"></div>
         </div>
 
@@ -1088,8 +1088,8 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=35"></script>
-  <script src="ui.js?v=35"></script>
+  <script src="finance.js?v=36"></script>
+  <script src="ui.js?v=36"></script>
   <script type="module" src="cloud.js"></script>
 </body>
 </html>

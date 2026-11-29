@@ -827,7 +827,9 @@ function renderHomeView() {
 function renderDetailView() {
   const bounds = getReportPeriodBounds();
   document.getElementById('detailMonthLabel').textContent = bounds.label;
-  document.getElementById('detailOverviewTitle').textContent = `核心资产概览 (${bounds.endPointTitle})`;
+  document.getElementById('detailOverviewTitle').textContent = '资产概览';
+  const endpointHintEl = document.getElementById('detailEndpointHint');
+  if (endpointHintEl) endpointHintEl.textContent = bounds.endPointTitle;
   document.getElementById('detailGrowthLabel').textContent = bounds.growthLabel;
 
   const snap = computeAssetsSnapshot(bounds.endStr);
@@ -875,28 +877,27 @@ function renderDetailView() {
       const liqPct = (snap.liquidCash / snap.totalAssets) * 100;
       const invPct = (snap.investAssets / snap.totalAssets) * 100;
       const lockPct = Math.max(0, 100 - liqPct - invPct);
+      const liqRound = Math.round(liqPct);
+      const invRound = Math.round(invPct);
+      const lockRound = Math.max(0, 100 - liqRound - invRound);
       allocWrap.innerHTML = `
-        <div style="display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-secondary);">
-          <span><strong>总资产配置结构</strong></span>
-          <span>流动 · 投资 · 锁仓</span>
-        </div>
-        <div class="alloc-stacked-bar">
+        <div class="alloc-stacked-bar alloc-bar-clean">
           <div class="alloc-seg-liquid" style="width: ${liqPct.toFixed(1)}%;"></div>
           <div class="alloc-seg-invest" style="width: ${invPct.toFixed(1)}%;"></div>
           <div class="alloc-seg-locked" style="width: ${lockPct.toFixed(1)}%;"></div>
         </div>
-        <div class="alloc-legend-grid tabular-nums">
-          <div class="alloc-legend-item">
-            <span style="color: #34D399;">●</span> 流动资金 (${liqPct.toFixed(0)}%)
-            <strong>${formatMoney(snap.liquidCash)}</strong>
+        <div class="alloc-legend-clean tabular-nums">
+          <div class="alloc-legend-col">
+            <div class="alloc-legend-top"><i class="alloc-dot" style="background: #34D399;"></i>流动 <span>${liqRound}%</span></div>
+            <div class="alloc-legend-amt">${formatMoney(snap.liquidCash)}</div>
           </div>
-          <div class="alloc-legend-item">
-            <span style="color: #60A5FA;">●</span> 投资持仓 (${invPct.toFixed(0)}%)
-            <strong>${formatMoney(snap.investAssets)}</strong>
+          <div class="alloc-legend-col">
+            <div class="alloc-legend-top"><i class="alloc-dot" style="background: #60A5FA;"></i>投资 <span>${invRound}%</span></div>
+            <div class="alloc-legend-amt">${formatMoney(snap.investAssets)}</div>
           </div>
-          <div class="alloc-legend-item">
-            <span style="color: #A78BFA;">●</span> 公积金/定期 (${lockPct.toFixed(0)}%)
-            <strong>${formatMoney(snap.lockedAssets)}</strong>
+          <div class="alloc-legend-col">
+            <div class="alloc-legend-top"><i class="alloc-dot" style="background: #A78BFA;"></i>锁仓 <span>${lockRound}%</span></div>
+            <div class="alloc-legend-amt">${formatMoney(snap.lockedAssets)}</div>
           </div>
         </div>
       `;

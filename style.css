@@ -3714,3 +3714,132 @@ button:active {
 #detailView .achievement-banner {
   margin-top: 6px;
 }
+
+/* ==========================================================================
+   v36：资产概览卡片去套娃极简重构（无内嵌重边框、左右并排数字、三列严格对齐）
+   ========================================================================== */
+.overview-head-clean {
+  margin-bottom: 12px !important;
+}
+
+.overview-endpoint-hint {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.overview-summary-clean {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 2px 2px 14px;
+}
+
+.overview-metric {
+  flex: 1;
+  min-width: 0;
+}
+
+.overview-metric-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 3px;
+}
+
+.overview-metric-val {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 600px) {
+  .overview-metric-val {
+    font-size: 26px;
+  }
+}
+
+.overview-metric-val.is-primary {
+  color: #6EE7B7;
+}
+
+.overview-metric-val.is-secondary {
+  color: var(--text-primary);
+}
+
+.overview-metric-divider {
+  width: 1px;
+  height: 34px;
+  background: var(--border-color);
+  flex-shrink: 0;
+}
+
+.asset-alloc-clean {
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+  margin-bottom: 4px;
+}
+
+.alloc-bar-clean {
+  height: 6px !important;
+  margin: 0 0 11px !important;
+  gap: 2px;
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.alloc-legend-clean {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.alloc-legend-col {
+  min-width: 0;
+}
+
+.alloc-legend-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.alloc-legend-top span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.alloc-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.alloc-legend-amt {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-top: 3px;
+  padding-left: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.overview-sub-heading {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin: 14px 0 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
