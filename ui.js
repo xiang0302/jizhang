@@ -37,12 +37,6 @@ function saveCategoryOrderForKind(kind, orderIds) {
     const map = getSavedCategoryOrderMap();
     map[kind] = orderIds;
     localStorage.setItem(CATEGORY_ORDER_STORAGE_KEY, JSON.stringify(map));
-    if (appState) {
-      appState.updatedAt = Date.now();
-    }
-    if (typeof window.scheduleCloudPush === 'function') {
-      window.scheduleCloudPush('ledger');
-    }
   } catch (e) {}
 }
 
@@ -88,8 +82,6 @@ function cycleHomeLayoutMode() {
 }
 
 let suppressCardClickUntil = 0;
-let activeCardDragSession = null;
-let globalDragListenersBound = false;
 
 function showDragStatusBanner(text) {
   let banner = document.getElementById('dragStatusBanner');
@@ -107,26 +99,7 @@ function hideDragStatusBanner() {
   if (banner) banner.remove();
 }
 
-function ensureGlobalDragMouseListeners() {
-  if (globalDragListenersBound) return;
-  globalDragListenersBound = true;
-
-  window.addEventListener('mousemove', (e) => {
-    if (activeCardDragSession && typeof activeCardDragSession.onMove === 'function') {
-      activeCardDragSession.onMove(e);
-    }
-  });
-
-  window.addEventListener('mouseup', () => {
-    if (activeCardDragSession && typeof activeCardDragSession.onEnd === 'function') {
-      activeCardDragSession.onEnd();
-    }
-  });
-}
-
 function bindHomeCardLongPressDrag() {
-  ensureGlobalDragMouseListeners();
-
   const grids = document.querySelectorAll('#homeCategoriesList .categories-grid[data-kind]');
   grids.forEach(gridEl => {
     const kind = gridEl.getAttribute('data-kind');
@@ -267,9 +240,21 @@ function bindHomeCardLongPressDrag() {
       }
     };
 
+    const onTouchStart = (e) => {
+      if (e.target.closest('button')) return;
+      const card = e.target.closest('.category-grid-card[data-cat-id]');
+      if (!card) return;
+      const pt = getPoint(e);
+      startX = pt.x;
+      startY = pt.y;
+      clearTimer();
+      pressTimer = setTimeout(() => {
+        startDragMode(card, pt);
+      }, 280);
+    };
+
     const onTouchEnd = () => {
       clearTimer();
-      activeCardDragSession = null;
       if (!draggingCard) return;
 
       if (floatingClone) {
@@ -290,18 +275,7 @@ function bindHomeCardLongPressDrag() {
       showToast('已保存新的排列顺序');
     };
 
-    gridEl.addEventListener('touchstart', (e) => {
-      if (e.target.closest('button')) return;
-      const card = e.target.closest('.category-grid-card[data-cat-id]');
-      if (!card) return;
-      const pt = getPoint(e);
-      startX = pt.x;
-      startY = pt.y;
-      clearTimer();
-      pressTimer = setTimeout(() => {
-        startDragMode(card, pt);
-      }, 280);
-    }, { passive: true });
+    gridEl.addEventListener('touchstart', onTouchStart, { passive: true });
     gridEl.addEventListener('touchmove', onTouchMove, { passive: false });
     gridEl.addEventListener('touchend', onTouchEnd);
     gridEl.addEventListener('touchcancel', onTouchEnd);
@@ -314,9 +288,10 @@ function bindHomeCardLongPressDrag() {
       startX = pt.x;
       startY = pt.y;
       clearTimer();
-      activeCardDragSession = { onMove: onTouchMove, onEnd: onTouchEnd };
       pressTimer = setTimeout(() => startDragMode(card, pt), 280);
     });
+    window.addEventListener('mousemove', onTouchMove);
+    window.addEventListener('mouseup', onTouchEnd);
   });
 }
 
@@ -349,9 +324,7 @@ async function initApp() {
       accounts: Array.isArray(loaded.accounts) ? loaded.accounts : [],
       categories: Array.isArray(loaded.categories) ? loaded.categories : [],
       transactions: Array.isArray(loaded.transactions) ? loaded.transactions : [],
-      transfers: Array.isArray(loaded.transfers) ? loaded.transfers : [],
-      deletedIds: loaded.deletedIds && typeof loaded.deletedIds === 'object' ? loaded.deletedIds : {},
-      updatedAt: Number(loaded.updatedAt) || 0
+      transfers: Array.isArray(loaded.transfers) ? loaded.transfers : []
     };
     saveState(true);
   } else {
@@ -366,14 +339,14 @@ async function initApp() {
   bindAccountBalanceSync();
   renderAll();
 
-  if (typeof registerLedgerCloudModule === 'function') {
-    registerLedgerCloudModule();
-  }
   if (typeof window.initFirebaseCloudSync === 'function') {
     window.initFirebaseCloudSync();
   }
 }
 
+/* ==========================================================================
+   视图渲染 (Home View & Detail View & 财报级 PDF 选项导出)
+   ========================================================================== */
 function formatMoney(num) {
   const val = Number(num) || 0;
   return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -443,6 +416,7 @@ function changeReportPeriod(delta) {
   renderAll();
 }
 
+/* PDF 导出选项弹窗控制 */
 function openPdfExportModal() {
   const yearSel = document.getElementById('pdfYearSelect');
   const yearsSet = new Set([currentYear, 2025, 2026, 2027]);
@@ -516,6 +490,7 @@ function switchView(viewName, focusSection = null) {
   if (ledgerEl) ledgerEl.classList.toggle('hidden', viewName !== 'ledger');
   if (growthEl) growthEl.classList.toggle('hidden', viewName !== 'growth');
 
+  // 底部双主界面 Dock 仅在「财务账本主页」与「个人成长主页」展示，二级详情/流水页自动隐去保持沉浸
   if (dockEl) {
     dockEl.classList.toggle('hidden', viewName !== 'home' && viewName !== 'growth');
   }
@@ -527,6 +502,7 @@ function switchView(viewName, focusSection = null) {
   } else if (viewName === 'ledger') {
     renderLedgerPageView();
   } else if (viewName === 'growth') {
+    // 第二个主界面已激活，第 3 步将在此挂载实时任务打卡渲染
   } else {
     renderHomeView();
   }
@@ -649,14 +625,6 @@ function renderInvestPanel(snap) {
         ? `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(2)}%)` : ''}`
         : '--';
 
-      const histList = Array.isArray(a.valuationHistory) ? [...a.valuationHistory].reverse().slice(0, 4) : [];
-      const histHtml = histList.length > 0
-        ? `<div class="invest-hist-strip tabular-nums">
-             <span class="invest-hist-label">估值轨迹:</span>
-             ${histList.map(h => `<span class="invest-hist-chip">${escapeHtml(h.date)} · ${formatMoney(h.value)}</span>`).join('')}
-           </div>`
-        : '';
-
       return `
         <div class="invest-row" ${list.length === 1 ? 'style="border-top: none; margin-top: 0; padding-top: 2px;"' : ''}>
           <div class="invest-row-top">
@@ -681,8 +649,7 @@ function renderInvestPanel(snap) {
               <div class="progress-fill" style="width: ${Math.min(share, 100)}%; background: #60A5FA;"></div>
             </div>
           </div>
-          ${histHtml}
-          ${valued ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">最新现值更新于 ${escapeHtml(a.valueDate || '')}</div>` : ''}
+          ${valued ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">现值更新于 ${escapeHtml(a.valueDate || '')}</div>` : ''}
         </div>
       `;
     }).join('');
@@ -739,6 +706,7 @@ function renderHomeView() {
   document.getElementById('homeNetWorth').textContent = formatMoney(snap.netWorth);
   document.getElementById('homeTotalDebt').textContent = snap.totalDebt > 0 ? '-' + formatMoney(snap.totalDebt) : '0.00';
 
+  // 更新总资产卡片上的本月增量胶囊与储蓄率
   const deltaBadge = document.getElementById('homeMonthDeltaBadge');
   if (deltaBadge) {
     const wc = mMetrics.totalWealthCreated;
@@ -751,6 +719,7 @@ function renderHomeView() {
     savingsEl.style.color = mMetrics.savingsRate >= 30 ? '#6EE7B7' : (mMetrics.savingsRate >= 0 ? '#93C5FD' : '#FCA5A5');
   }
 
+  // 更新净资产里程碑段位进度条
   const badgeEl = document.getElementById('homeMilestoneBadge');
   const targetEl = document.getElementById('homeMilestoneTarget');
   const barEl = document.getElementById('homeMilestoneBar');
@@ -762,6 +731,7 @@ function renderHomeView() {
     barEl.style.width = `${milestone.progressPct}%`;
   }
 
+  // 更新本月战报速览条
   const pulseNetEl = document.getElementById('pulseNetCreated');
   if (pulseNetEl) {
     const wc = mMetrics.totalWealthCreated;
@@ -773,6 +743,7 @@ function renderHomeView() {
   const pulseExpEl = document.getElementById('pulseExpense');
   if (pulseExpEl) pulseExpEl.textContent = formatMoney(mMetrics.totalExpense);
 
+  // 1. 渲染我的小账户卡片
   const gridEl = document.getElementById('homeAccountsGrid');
   if (snap.accountDetails.length === 0) {
     gridEl.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">暂无小账户，点击右上角“+ 添加小账户”开始配置</div>`;
@@ -806,8 +777,10 @@ function renderHomeView() {
     }).join('');
   }
 
+  // 2. 渲染我的投资面板
   renderInvestPanel(snap);
 
+  // 3. 按大类板块与自定义排序渲染当月记账项目栏
   const mKey = getMonthKey(currentYear, currentMonth);
   const listEl = document.getElementById('homeCategoriesList');
   applyHomeLayoutMode(currentHomeLayoutMode);
@@ -862,6 +835,7 @@ function renderDetailView() {
   const metrics = computePeriodMetrics(bounds.startStr, bounds.endStr);
   const milestone = computeWealthMilestone(snap.netWorth);
 
+  // 渲染顶部周期财富成绩单横幅
   const headlineEl = document.getElementById('achBannerHeadline');
   const rateBigEl = document.getElementById('achSavingsRateBig');
   const badgesRowEl = document.getElementById('achBadgesRow');
@@ -891,6 +865,7 @@ function renderDetailView() {
   document.getElementById('detailTotalAssets').textContent = formatMoney(snap.totalAssets);
   document.getElementById('detailNetWorth').textContent = formatMoney(snap.netWorth);
 
+  // 渲染资产配置比例条
   const allocWrap = document.getElementById('assetAllocationBarWrap');
   if (allocWrap) {
     if (snap.totalAssets <= 0) {
@@ -985,7 +960,7 @@ function renderDetailView() {
 
         if (acc.isInvestment && !isDebt) {
           const cost = Number(acc.costBalance) || 0;
-          const valued = Boolean(acc.hasValuationAtDate) || (acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue)));
+          const valued = acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue));
           const val = valued ? Number(acc.currentBalance) : cost;
           const pnl = valued ? Number((val - cost).toFixed(2)) : 0;
           const pnlPct = valued && cost > 0 ? ((pnl / cost) * 100).toFixed(2) : null;
@@ -1100,18 +1075,25 @@ function renderDetailView() {
     growthEl.style.color = rate >= 0 ? '#34D399' : '#F87171';
   }
 
+  // 渲染第 3 板块：资金来源结构占比环图
   document.getElementById('detailTotalInflowBadge').textContent = `周期总流入: +${formatMoney(metrics.totalNewInflow)}`;
   renderFundSourcesDonut(metrics, snap);
 
   const prevBounds = getPreviousPeriodBounds(bounds);
   const prevMetrics = computePeriodMetrics(prevBounds.startStr, prevBounds.endStr);
 
+  // 渲染第 4 板块：支出占比图表与洞察双卡
   document.getElementById('detailTotalExpenseBadge').textContent = `总支出: ${formatMoney(metrics.totalExpense)}`;
   document.getElementById('donutCenterTotal').textContent = formatMoney(metrics.totalExpense);
   renderExpenseDonutChart(metrics, prevMetrics);
 
+  // 渲染第 5 板块：丰富版现金流与利润表（日均节奏 + 近3期均值 + 较上期差额与% + 点击展开项目构成）
   renderRichCashflowSection(metrics, prevMetrics, bounds);
+
+  // 渲染净资产爬坡与收支对比趋势图
   renderWealthAndCashflowTrends(bounds);
+
+  // 同步更新财报级打印 DOM
   buildPrintFinancialStatement(bounds);
 }
 
@@ -1146,7 +1128,6 @@ function deleteTransferFromDetail(trId) {
     '撤销账户互转',
     '确定要撤销这笔账户互转记录吗？撤销后对应转出与转入账户余额将自动恢复。',
     function () {
-      markEntityDeleted(trId);
       appState.transfers = appState.transfers.filter(t => t.id !== trId);
       saveState();
       renderAll();
@@ -1234,6 +1215,7 @@ function renderFundSourcesDonut(metrics, snap) {
   const circumference = 2 * Math.PI * r;
   let accumulatedOffset = 0;
 
+  // 最多单独展示前 6 项，其余合并为「其他来源」，保证圆环与图例清爽美观
   const topItems = list.length > 6 ? list.slice(0, 6) : list;
   const restItems = list.length > 6 ? list.slice(6) : [];
   const donutItems = topItems.map((item, idx) => ({
@@ -1331,6 +1313,7 @@ function renderFundDetailsSection(metrics, snap) {
     activeTagEl.textContent = extraParts.length > 0 ? `${baseLabel} · ${extraParts.join(' · ')}` : baseLabel;
   }
 
+  // 同步更新账户筛选下拉框选项
   const accFilterSel = document.getElementById('ledgerAccountFilter');
   if (accFilterSel) {
     const prevVal = ledgerAccountFilter;
@@ -1373,6 +1356,7 @@ function renderFundDetailsSection(metrics, snap) {
       .map(t => ({ ...t, _isTransfer: false }));
   }
 
+  // 按账户筛选
   if (ledgerAccountFilter && ledgerAccountFilter !== 'all') {
     combinedItems = combinedItems.filter(item => {
       if (item._isTransfer) {
@@ -1382,6 +1366,7 @@ function renderFundDetailsSection(metrics, snap) {
     });
   }
 
+  // 按关键词搜索（项目名 / 账户名 / 备注）
   if (ledgerSearchQuery) {
     combinedItems = combinedItems.filter(item => {
       let label = '';
@@ -1529,7 +1514,7 @@ function buildPrintFinancialStatement(targetBounds = null) {
     let kindDesc = isDebt ? '负债类账户' : (acc.isInvestment ? '投资权益类账户' : (isNonLiquidAccountName(acc.name) ? '长期锁仓资产' : '高流动性资产'));
     if (acc.isInvestment && !isDebt) {
       const cost = Number(acc.costBalance) || 0;
-      const valued = Boolean(acc.hasValuationAtDate) || (acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue)));
+      const valued = acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue));
       if (valued) {
         const pnl = Number((acc.currentBalance - cost).toFixed(2));
         kindDesc += ` (累计本金 ${formatMoney(cost)}，盈亏 ${pnl >= 0 ? '+' : '-'}${formatMoney(Math.abs(pnl))})`;
@@ -1898,6 +1883,9 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
   breakdownEl.innerHTML = html;
 }
 
+/* ==========================================================================
+   交互逻辑：小账户添加、起始金额设置、删除确认、互转与投资账户管理
+   ========================================================================== */
 function selectAssetPoolType(poolType) {
   const val = poolType === 'locked' ? 'locked' : 'liquid';
   document.getElementById('accAssetPoolInput').value = val;
@@ -2005,7 +1993,6 @@ function saveAccountForm(e) {
   const poolType = type === 'asset'
     ? (document.getElementById('accAssetPoolInput').value === 'locked' ? 'locked' : 'liquid')
     : 'liquid';
-  const now = Date.now();
 
   if (!editId) {
     appState.accounts.push({
@@ -2013,8 +2000,7 @@ function saveAccountForm(e) {
       name,
       type,
       poolType,
-      initialBalance: Number(Math.abs(inputInitVal).toFixed(2)),
-      updatedAt: now
+      initialBalance: Number(Math.abs(inputInitVal).toFixed(2))
     });
     showToast(`已创建小账户「${name}」`);
   } else {
@@ -2025,7 +2011,6 @@ function saveAccountForm(e) {
         acc.poolType = poolType;
       }
       acc.initialBalance = Number(inputInitVal.toFixed(2));
-      acc.updatedAt = now;
       showToast(`已更新账户「${name}」起始金额`);
     }
   }
@@ -2055,24 +2040,14 @@ function confirmDeleteAccount(deleteHistory) {
   const id = pendingDeleteAccountId;
   if (!id) return;
 
-  markEntityDeleted(id);
-
   if (deleteHistory) {
-    appState.transactions.forEach(t => {
-      if (t.accountId === id || t.fromAccountId === id) markEntityDeleted(t.id);
-    });
-    appState.transfers.forEach(t => {
-      if (t.fromAccountId === id || t.toAccountId === id) markEntityDeleted(t.id);
-    });
     appState.transactions = appState.transactions.filter(t => t.accountId !== id && t.fromAccountId !== id);
     appState.transfers = appState.transfers.filter(t => t.fromAccountId !== id && t.toAccountId !== id);
   }
 
   appState.categories.forEach(c => {
-    let changed = false;
-    if (c.defaultAccountId === id) { c.defaultAccountId = ''; changed = true; }
-    if (c.fromAccountId === id) { c.fromAccountId = null; changed = true; }
-    if (changed) c.updatedAt = Date.now();
+    if (c.defaultAccountId === id) c.defaultAccountId = '';
+    if (c.fromAccountId === id) c.fromAccountId = null;
   });
 
   appState.accounts = appState.accounts.filter(a => a.id !== id);
@@ -2084,6 +2059,7 @@ function confirmDeleteAccount(deleteHistory) {
   showToast(deleteHistory ? '已删除账户及相关记录，余额已重算' : '已仅删除账户本身，历史记录已保留');
 }
 
+/* 投资账户新增、更新现值与取消标记 */
 function fillInvestFields() {
   const id = document.getElementById('invAccSelect').value;
   const acc = appState.accounts.find(a => a.id === id);
@@ -2132,15 +2108,12 @@ function saveNewInvest(e) {
     return;
   }
 
-  const now = Date.now();
   const acc = {
     id: generateId('acc'),
     name,
     type: 'asset',
     initialBalance: Number(cost.toFixed(2)),
-    isInvestment: true,
-    valuationHistory: [],
-    updatedAt: now
+    isInvestment: true
   };
   if (valueStr !== '') {
     const value = parseFloat(valueStr);
@@ -2148,7 +2121,8 @@ function saveNewInvest(e) {
       showToast('请输入有效的现值');
       return;
     }
-    recordInvestValuationPoint(acc, date || getTodayISO(), value, now);
+    acc.marketValue = Number(value.toFixed(2));
+    acc.valueDate = date;
   }
 
   appState.accounts.push(acc);
@@ -2162,19 +2136,18 @@ function saveInvestForm(e) {
   e.preventDefault();
   const acc = appState.accounts.find(a => a.id === document.getElementById('invAccSelect').value);
   const value = parseFloat(document.getElementById('invValueInput').value);
-  const date = document.getElementById('invDateInput').value || getTodayISO();
+  const date = document.getElementById('invDateInput').value;
   if (!acc || isNaN(value) || value < 0) {
     showToast('请输入有效的现值');
     return;
   }
-  const now = Date.now();
   acc.isInvestment = true;
-  recordInvestValuationPoint(acc, date, value, now);
-  acc.updatedAt = now;
+  acc.marketValue = Number(value.toFixed(2));
+  acc.valueDate = date;
   saveState();
   closeModal('investModal');
   renderAll();
-  showToast(`已记录「${acc.name}」${date} 现值`);
+  showToast(`已更新「${acc.name}」现值`);
 }
 
 function removeInvestFlag(accId) {
@@ -2187,8 +2160,6 @@ function removeInvestFlag(accId) {
       acc.isInvestment = false;
       delete acc.marketValue;
       delete acc.valueDate;
-      delete acc.valuationHistory;
-      acc.updatedAt = Date.now();
       saveState();
       renderAll();
       showToast('已取消投资账户标记');
@@ -2248,8 +2219,7 @@ function saveTransferForm(e) {
     toAccountId: toId,
     amount: Number(amount.toFixed(2)),
     date,
-    note,
-    updatedAt: Date.now()
+    note
   });
 
   saveState();
@@ -2290,7 +2260,6 @@ function openTransferHistoryModal() {
 }
 
 function deleteTransfer(trId) {
-  markEntityDeleted(trId);
   appState.transfers = appState.transfers.filter(t => t.id !== trId);
   saveState();
   openTransferHistoryModal();
@@ -2298,6 +2267,9 @@ function deleteTransfer(trId) {
   showToast('已撤销该笔账户互转');
 }
 
+/* ==========================================================================
+   交互逻辑：创建/编辑/删除记账项目
+   ========================================================================== */
 function populateAccountSelect(selectId, selectedId = null) {
   const el = document.getElementById(selectId);
   if (appState.accounts.length === 0) {
@@ -2404,8 +2376,7 @@ function saveCategoryForm(e) {
 
   if (!name) return;
 
-  const now = Date.now();
-  const payload = { name, kind, updatedAt: now };
+  const payload = { name, kind };
   if (kind === 'expense') {
     payload.subType = document.getElementById('expSubTypeInput').value;
     payload.defaultAccountId = document.getElementById('expDefaultAccountSelect').value;
@@ -2440,7 +2411,6 @@ function saveCategoryForm(e) {
         if (tx.categoryId === editId) {
           tx.categoryNameSnapshot = name;
           if (kind === 'expense') tx.subType = payload.subType;
-          tx.updatedAt = now;
         }
       });
       showToast(`已更新项目「${name}」`);
@@ -2465,7 +2435,6 @@ function confirmDeleteCategory(deleteHistory) {
   const cat = appState.categories.find(c => c.id === pendingDeleteCategoryId);
   const catName = cat ? cat.name : '已删除项目';
 
-  markEntityDeleted(pendingDeleteCategoryId);
   appState.categories = appState.categories.filter(c => c.id !== pendingDeleteCategoryId);
   if (cat && cat.kind) {
     const cleanedOrder = getSortedCategoriesForKind(cat.kind)
@@ -2475,16 +2444,12 @@ function confirmDeleteCategory(deleteHistory) {
   }
 
   if (deleteHistory) {
-    appState.transactions.forEach(t => {
-      if (t.categoryId === pendingDeleteCategoryId) markEntityDeleted(t.id);
-    });
     appState.transactions = appState.transactions.filter(t => t.categoryId !== pendingDeleteCategoryId);
     showToast('已删除项目及所有历史账单，余额已重算');
   } else {
     appState.transactions.forEach(t => {
       if (t.categoryId === pendingDeleteCategoryId) {
         t.categoryNameSnapshot = catName;
-        t.updatedAt = Date.now();
       }
     });
     showToast('已仅删除项目本身，历史数据已保留在报表中');
@@ -2496,6 +2461,9 @@ function confirmDeleteCategory(deleteHistory) {
   renderAll();
 }
 
+/* ==========================================================================
+   交互逻辑：日常极速记账 & 明细查改撤销
+   ========================================================================== */
 function openQuickRecordModal(catId) {
   const cat = appState.categories.find(c => c.id === catId);
   if (!cat) return;
@@ -2591,8 +2559,7 @@ function saveQuickRecordForm(e) {
     accountId: primaryAccountId,
     sourceMode: cat.sourceMode || 'external',
     fromAccountId,
-    note,
-    updatedAt: Date.now()
+    note
   });
 
   saveState();
@@ -2705,7 +2672,6 @@ function saveEditSingleTx() {
   tx.date = newDate;
   tx.accountId = newAccId;
   tx.note = newNote;
-  tx.updatedAt = Date.now();
 
   saveState();
   cancelEditSingleTx();
@@ -2715,7 +2681,6 @@ function saveEditSingleTx() {
 }
 
 function deleteSingleTx(txId) {
-  markEntityDeleted(txId);
   appState.transactions = appState.transactions.filter(t => t.id !== txId);
   saveState();
   openTxHistoryModal(activeHistoryCategoryId);
@@ -2723,27 +2688,11 @@ function deleteSingleTx(txId) {
   showToast('已删除该笔错账，对应小账户余额已退回');
 }
 
-function buildPrunedBackupPayload() {
-  const activeIds = new Set([
-    ...appState.accounts.map(a => a.id),
-    ...appState.categories.map(c => c.id),
-    ...appState.transactions.map(t => t.id),
-    ...appState.transfers.map(tr => tr.id)
-  ]);
-  const prunedDeleted = {};
-  if (appState.deletedIds && typeof appState.deletedIds === 'object') {
-    for (const [id, ts] of Object.entries(appState.deletedIds)) {
-      if (!activeIds.has(id)) prunedDeleted[id] = ts;
-    }
-  }
-  return {
-    ...appState,
-    deletedIds: prunedDeleted
-  };
-}
-
+/* ==========================================================================
+   数据安全：JSON 备份导出、导入恢复与清空重置
+   ========================================================================== */
 function exportBackupJSON() {
-  const dataStr = JSON.stringify(buildPrunedBackupPayload(), null, 2);
+  const dataStr = JSON.stringify(appState, null, 2);
   const blob = new Blob([dataStr], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -2767,14 +2716,11 @@ function importBackupJSON(event) {
         showToast('备份文件格式无效，请选择正确的 JSON 备份');
         return;
       }
-      const now = Date.now();
       appState = {
-        accounts: imported.accounts.map(x => ({ ...x, updatedAt: now })),
-        categories: imported.categories.map(x => ({ ...x, updatedAt: now })),
-        transactions: imported.transactions.map(x => ({ ...x, updatedAt: now })),
-        transfers: (Array.isArray(imported.transfers) ? imported.transfers : []).map(x => ({ ...x, updatedAt: now })),
-        deletedIds: imported.deletedIds && typeof imported.deletedIds === 'object' ? imported.deletedIds : {},
-        updatedAt: now
+        accounts: imported.accounts,
+        categories: imported.categories,
+        transactions: imported.transactions,
+        transfers: Array.isArray(imported.transfers) ? imported.transfers : []
       };
       saveState();
       renderAll();
@@ -2792,21 +2738,16 @@ function promptClearAllData() {
     '清空所有数据重置',
     '确定要清空当前所有小账户、记账项目及历史流水吗？清空后所有数据将恢复为零且无法撤销。',
     function () {
-      const allIds = [
-        ...appState.accounts.map(a => a.id),
-        ...appState.categories.map(c => c.id),
-        ...appState.transactions.map(t => t.id),
-        ...appState.transfers.map(tr => tr.id)
-      ];
-      resetToEmptyState(true);
-      allIds.forEach(id => markEntityDeleted(id));
-      saveState();
+      resetToEmptyState();
       renderAll();
       showToast('已清空所有数据，账本已恢复为零');
     }
   );
 }
 
+/* ==========================================================================
+   通用弹窗控制与辅助工具
+   ========================================================================== */
 function toggleModalDeleteBtn(formSelector, show, labelText = '', onClickFn = null) {
   const formEl = formSelector.startsWith('#')
     ? document.querySelector(formSelector)
@@ -2898,14 +2839,6 @@ function formatCompactAxisNum(num) {
   return `${sign}${abs.toFixed(0)}`;
 }
 
-let selectedTrendPointIdx = null;
-
-function selectTrendPoint(idx) {
-  selectedTrendPointIdx = (selectedTrendPointIdx === idx) ? null : idx;
-  const bounds = getReportPeriodBounds();
-  renderWealthAndCashflowTrends(bounds);
-}
-
 function renderWealthAndCashflowTrends(bounds) {
   const series = computeWealthTrendSeries(bounds, 6);
   const titleEl = document.getElementById('detailTrendTitle');
@@ -2914,10 +2847,6 @@ function renderWealthAndCashflowTrends(bounds) {
   const cfHost = document.getElementById('cashflowBarTrendChart');
 
   if (!netHost || !cfHost || series.length === 0) return;
-
-  if (selectedTrendPointIdx !== null && (selectedTrendPointIdx < 0 || selectedTrendPointIdx >= series.length)) {
-    selectedTrendPointIdx = null;
-  }
 
   const unitWord = bounds.mode === 'year' ? '年' : (bounds.mode === 'week' ? '周' : '月');
   if (titleEl) {
@@ -2931,10 +2860,7 @@ function renderWealthAndCashflowTrends(bounds) {
     badgeEl.textContent = `近6${unitWord}净资产变动 ${spanDelta >= 0 ? '+' : '-'}${formatMoney(Math.abs(spanDelta))}`;
   }
 
-  const activeIdx = selectedTrendPointIdx !== null ? selectedTrendPointIdx : series.length - 1;
-  const activeItem = series[activeIdx];
-  const activeDeltaSign = activeItem.netDelta >= 0 ? '+' : '-';
-
+  // 图 A：净资产走势 SVG 折线面积图
   const W = 340, H = 165;
   const padL = 42, padR = 12, padT = 22, padB = 26;
   const plotW = W - padL - padR;
@@ -2973,16 +2899,13 @@ function renderWealthAndCashflowTrends(bounds) {
   }).join('');
 
   const nodesSvg = pts.map((p, i) => {
-    const isSelected = i === activeIdx;
-    const rDot = isSelected ? 5 : 3.2;
-    const fillDot = isSelected ? '#FCD34D' : '#34D399';
+    const isCurrent = i === pts.length - 1;
+    const rDot = isCurrent ? 4.5 : 3.2;
+    const fillDot = isCurrent ? '#FCD34D' : '#34D399';
     return `
-      <g style="cursor: pointer;" onclick="selectTrendPoint(${i})">
-        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="12" fill="transparent" />
-        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rDot}" fill="${fillDot}" stroke="#070B14" stroke-width="1.5" />
-        <text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" text-anchor="middle" fill="${isSelected ? '#FCD34D' : '#CBD5E1'}" font-size="8.5" font-weight="${isSelected ? '800' : '600'}">${formatCompactAxisNum(p.item.netWorth)}</text>
-        <text x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isSelected ? '#6EE7B7' : '#94A3B8'}" font-size="9.5" font-weight="${isSelected ? '700' : '500'}">${escapeHtml(p.item.label)}</text>
-      </g>
+      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rDot}" fill="${fillDot}" stroke="#070B14" stroke-width="1.5" />
+      <text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" text-anchor="middle" fill="${isCurrent ? '#FCD34D' : '#CBD5E1'}" font-size="8.5" font-weight="${isCurrent ? '800' : '600'}">${formatCompactAxisNum(p.item.netWorth)}</text>
+      <text x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? '#6EE7B7' : '#94A3B8'}" font-size="9.5" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(p.item.label)}</text>
     `;
   }).join('');
 
@@ -2999,12 +2922,9 @@ function renderWealthAndCashflowTrends(bounds) {
       <path d="${linePath}" fill="none" stroke="#34D399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
       ${nodesSvg}
     </svg>
-    <div class="trend-inspect-bar tabular-nums">
-      <span><strong>${escapeHtml(activeItem.fullLabel)}</strong> · 净资产 ${formatMoney(activeItem.netWorth)}</span>
-      <span style="color: ${activeItem.netDelta >= 0 ? '#34D399' : '#F87171'};">较前${unitWord} ${activeDeltaSign}${formatMoney(Math.abs(activeItem.netDelta))}</span>
-    </div>
   `;
 
+  // 图 B：资金流入 vs 支出双柱对比图
   const maxCf = Math.max(
     ...series.map(s => Math.max(s.inflow, s.expense)),
     100
@@ -3027,15 +2947,12 @@ function renderWealthAndCashflowTrends(bounds) {
     const exH = Math.max(1.5, (s.expense / maxCf) * plotH);
     const inY = padT + plotH - inH;
     const exY = padT + plotH - exH;
-    const isSelected = i === activeIdx;
+    const isCurrent = i === series.length - 1;
 
     return `
-      <g style="cursor: pointer;" onclick="selectTrendPoint(${i})">
-        <rect x="${(cx - slotW / 2).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH.toFixed(1)}" fill="${isSelected ? 'rgba(96,165,250,0.08)' : 'transparent'}" rx="3" />
-        <rect x="${(cx - barW - 1).toFixed(1)}" y="${(s.inflow > 0 ? inY : padT + plotH).toFixed(1)}" width="${barW}" height="${(s.inflow > 0 ? inH : 0).toFixed(1)}" rx="2" fill="#60A5FA" opacity="${s.inflow > 0 ? (isSelected ? '1' : '0.78') : '0.15'}" />
-        <rect x="${(cx + 1).toFixed(1)}" y="${(s.expense > 0 ? exY : padT + plotH).toFixed(1)}" width="${barW}" height="${(s.expense > 0 ? exH : 0).toFixed(1)}" rx="2" fill="#FBBF24" opacity="${s.expense > 0 ? (isSelected ? '1' : '0.78') : '0.15'}" />
-        <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isSelected ? '#93C5FD' : '#94A3B8'}" font-size="9.5" font-weight="${isSelected ? '700' : '500'}">${escapeHtml(s.label)}</text>
-      </g>
+      <rect x="${(cx - barW - 1).toFixed(1)}" y="${(s.inflow > 0 ? inY : padT + plotH).toFixed(1)}" width="${barW}" height="${(s.inflow > 0 ? inH : 0).toFixed(1)}" rx="2" fill="#60A5FA" opacity="${s.inflow > 0 ? '0.92' : '0.15'}" />
+      <rect x="${(cx + 1).toFixed(1)}" y="${(s.expense > 0 ? exY : padT + plotH).toFixed(1)}" width="${barW}" height="${(s.expense > 0 ? exH : 0).toFixed(1)}" rx="2" fill="#FBBF24" opacity="${s.expense > 0 ? '0.92' : '0.15'}" />
+      <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? '#93C5FD' : '#94A3B8'}" font-size="9.5" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(s.label)}</text>
     `;
   }).join('');
 
@@ -3045,10 +2962,6 @@ function renderWealthAndCashflowTrends(bounds) {
       <line x1="${padL}" y1="${(padT + plotH).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH).toFixed(1)}" stroke="rgba(148,163,184,0.28)" />
       ${barsSvg}
     </svg>
-    <div class="trend-inspect-bar tabular-nums">
-      <span style="color: #93C5FD;">流入 +${formatMoney(activeItem.inflow)}</span>
-      <span style="color: #FBBF24;">支出 ${formatMoney(activeItem.expense)}</span>
-    </div>
   `;
 }
 

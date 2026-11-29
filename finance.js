@@ -29,23 +29,8 @@ let appState = {
   accounts: [],
   categories: [],
   transactions: [],
-  transfers: [],
-  deletedIds: {},
-  updatedAt: 0
+  transfers: []
 };
-
-function markEntityDeleted(id) {
-  if (!id) return;
-  if (!appState.deletedIds || typeof appState.deletedIds !== 'object') {
-    appState.deletedIds = {};
-  }
-  appState.deletedIds[id] = Date.now();
-  const entries = Object.entries(appState.deletedIds);
-  if (entries.length > 500) {
-    entries.sort((a, b) => Number(b[1]) - Number(a[1]));
-    appState.deletedIds = Object.fromEntries(entries.slice(0, 500));
-  }
-}
 
 /* ==========================================================================
    财富里程碑段位阶梯（动态激励与阶段成就目标）
@@ -90,7 +75,7 @@ function computeWealthMilestone(netWorth) {
 }
 
 /* ==========================================================================
-   双引擎本地存储读写 (localStorage + IndexedDB + 云端增量合并桥接)
+   双引擎本地存储读写 (localStorage + IndexedDB + 云端桥接)
    ========================================================================== */
 const IDB_NAME = 'ZhijianLedgerDB';
 const IDB_STORE = 'ledger_store';
@@ -143,212 +128,20 @@ function resetToEmptyState(skipCloud = false) {
     accounts: [],
     categories: [],
     transactions: [],
-    transfers: [],
-    deletedIds: {},
-    updatedAt: skipCloud ? 0 : Date.now()
+    transfers: []
   };
   saveState(skipCloud);
 }
 
 function saveState(skipCloud = false) {
-  if (!skipCloud) {
-    appState.updatedAt = Date.now();
-  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
   } catch (e) {}
   writeToIDB(appState);
 
   if (!skipCloud && typeof window.scheduleCloudPush === 'function') {
-    window.scheduleCloudPush('ledger');
+    window.scheduleCloudPush();
   }
-}
-
-function getCategoryOrderMapSafe() {
-  try {
-    const raw = localStorage.getItem('zhijian_category_sort_order_v1');
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch (e) {
-    return {};
-  }
-}
-
-function setCategoryOrderMapSafe(map) {
-  try {
-    localStorage.setItem('zhijian_category_sort_order_v1', JSON.stringify(map || {}));
-  } catch (e) {}
-}
-
-function getLedgerWithOrderSnapshot(st = appState) {
-  return {
-    accounts: Array.isArray(st?.accounts) ? st.accounts : [],
-    categories: Array.isArray(st?.categories) ? st.categories : [],
-    transactions: Array.isArray(st?.transactions) ? st.transactions : [],
-    transfers: Array.isArray(st?.transfers) ? st.transfers : [],
-    deletedIds: st?.deletedIds && typeof st.deletedIds === 'object' ? st.deletedIds : {},
-    categoryOrder: getCategoryOrderMapSafe()
-  };
-}
-
-function serializeLedgerForSync(st) {
-  return JSON.stringify(getLedgerWithOrderSnapshot(st));
-}
-
-function mergeDeletedMaps(localDel = {}, remoteDel = {}) {
-  const merged = {};
-  const allKeys = new Set([
-    ...Object.keys(localDel || {}),
-    ...Object.keys(remoteDel || {})
-  ]);
-  for (const id of allKeys) {
-    const t1 = Number(localDel?.[id]) || 0;
-    const t2 = Number(remoteDel?.[id]) || 0;
-    const maxT = Math.max(t1, t2);
-    if (maxT > 0) merged[id] = maxT;
-  }
-  const entries = Object.entries(merged);
-  if (entries.length > 500) {
-    entries.sort((a, b) => Number(b[1]) - Number(a[1]));
-    return Object.fromEntries(entries.slice(0, 500));
-  }
-  return merged;
-}
-
-function mergeValuationHistory(localHist = [], remoteHist = []) {
-  const byDate = new Map();
-  for (const h of (Array.isArray(remoteHist) ? remoteHist : [])) {
-    if (!h || !h.date || !isFinite(Number(h.value))) continue;
-    byDate.set(h.date, { date: h.date, value: Number(Number(h.value).toFixed(2)), updatedAt: Number(h.updatedAt) || 0 });
-  }
-  for (const h of (Array.isArray(localHist) ? localHist : [])) {
-    if (!h || !h.date || !isFinite(Number(h.value))) continue;
-    const prev = byDate.get(h.date);
-    if (!prev || (Number(h.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) {
-      byDate.set(h.date, { date: h.date, value: Number(Number(h.value).toFixed(2)), updatedAt: Number(h.updatedAt) || 0 });
-    }
-  }
-  return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
-}
-
-function mergeArrayById(localArr = [], remoteArr = [], deletedMap = {}) {
-  const map = new Map();
-
-  for (const item of (Array.isArray(remoteArr) ? remoteArr : [])) {
-    if (!item || !item.id) continue;
-    const delTs = Number(deletedMap[item.id]) || 0;
-    const itemTs = Number(item.updatedAt) || 0;
-    if (delTs > 0 && delTs >= itemTs) continue;
-    map.set(item.id, { ...item });
-  }
-
-  for (const item of (Array.isArray(localArr) ? localArr : [])) {
-    if (!item || !item.id) continue;
-    const delTs = Number(deletedMap[item.id]) || 0;
-    const itemTs = Number(item.updatedAt) || 0;
-    if (delTs > 0 && delTs >= itemTs) continue;
-
-    const existing = map.get(item.id);
-    if (!existing) {
-      map.set(item.id, { ...item });
-    } else {
-      const remoteTs = Number(existing.updatedAt) || 0;
-      const mergedItem = itemTs >= remoteTs ? { ...existing, ...item } : { ...item, ...existing };
-      if (Array.isArray(item.valuationHistory) || Array.isArray(existing.valuationHistory)) {
-        mergedItem.valuationHistory = mergeValuationHistory(item.valuationHistory, existing.valuationHistory);
-      }
-      map.set(item.id, mergedItem);
-    }
-  }
-
-  return Array.from(map.values());
-}
-
-function mergeOrderMap(localOrder = {}, remoteOrder = {}) {
-  const merged = { ...(remoteOrder || {}) };
-  for (const [kind, ids] of Object.entries(localOrder || {})) {
-    if (!Array.isArray(ids) || ids.length === 0) continue;
-    const base = Array.isArray(merged[kind]) ? merged[kind] : [];
-    const combined = [...ids];
-    for (const id of base) {
-      if (!combined.includes(id)) combined.push(id);
-    }
-    merged[kind] = combined;
-  }
-  return merged;
-}
-
-function registerLedgerCloudModule() {
-  if (typeof window.registerCloudModule !== 'function') return;
-  window.registerCloudModule('ledger', {
-    label: '资产账本',
-    getState: () => appState,
-    hasData: (st) => {
-      const orderObj = getCategoryOrderMapSafe();
-      const hasOrder = Object.values(orderObj).some(arr => Array.isArray(arr) && arr.length > 0);
-      const hasDeleted = st?.deletedIds && Object.keys(st.deletedIds).length > 0;
-      return Boolean(
-        st && (
-          (st.accounts && st.accounts.length > 0) ||
-          (st.categories && st.categories.length > 0) ||
-          (st.transactions && st.transactions.length > 0) ||
-          (st.transfers && st.transfers.length > 0) ||
-          hasOrder ||
-          hasDeleted
-        )
-      );
-    },
-    getUpdatedAt: (st) => Number(st?.updatedAt) || 0,
-    serialize: (st) => serializeLedgerForSync(st),
-    buildPayload: (st, nowTs, deviceId) => {
-      const snap = getLedgerWithOrderSnapshot(st);
-      return {
-        ...snap,
-        updatedAt: nowTs,
-        deviceId
-      };
-    },
-    parseRemote: (raw) => ({
-      accounts: Array.isArray(raw.accounts) ? raw.accounts : [],
-      categories: Array.isArray(raw.categories) ? raw.categories : [],
-      transactions: Array.isArray(raw.transactions) ? raw.transactions : [],
-      transfers: Array.isArray(raw.transfers) ? raw.transfers : [],
-      deletedIds: raw.deletedIds && typeof raw.deletedIds === 'object' ? raw.deletedIds : {},
-      categoryOrder: raw.categoryOrder && typeof raw.categoryOrder === 'object' ? raw.categoryOrder : {},
-      updatedAt: Number(raw.updatedAt) || 0
-    }),
-    mergeWithLocal: (localSt, remoteSt) => {
-      const mergedDeleted = mergeDeletedMaps(localSt.deletedIds, remoteSt.deletedIds);
-      const localOrder = getCategoryOrderMapSafe();
-      const mergedOrder = mergeOrderMap(localOrder, remoteSt.categoryOrder);
-      return {
-        accounts: mergeArrayById(localSt.accounts, remoteSt.accounts, mergedDeleted),
-        categories: mergeArrayById(localSt.categories, remoteSt.categories, mergedDeleted),
-        transactions: mergeArrayById(localSt.transactions, remoteSt.transactions, mergedDeleted),
-        transfers: mergeArrayById(localSt.transfers, remoteSt.transfers, mergedDeleted),
-        deletedIds: mergedDeleted,
-        categoryOrder: mergedOrder,
-        updatedAt: Math.max(Number(localSt.updatedAt) || 0, Number(remoteSt.updatedAt) || 0)
-      };
-    },
-    applyRemoteState: (remoteState, meta) => {
-      appState = {
-        accounts: Array.isArray(remoteState.accounts) ? remoteState.accounts : [],
-        categories: Array.isArray(remoteState.categories) ? remoteState.categories : [],
-        transactions: Array.isArray(remoteState.transactions) ? remoteState.transactions : [],
-        transfers: Array.isArray(remoteState.transfers) ? remoteState.transfers : [],
-        deletedIds: remoteState.deletedIds && typeof remoteState.deletedIds === 'object' ? remoteState.deletedIds : {},
-        updatedAt: Number(meta?.updatedAt || remoteState.updatedAt || Date.now())
-      };
-      if (remoteState.categoryOrder && typeof remoteState.categoryOrder === 'object') {
-        setCategoryOrderMapSafe(remoteState.categoryOrder);
-      }
-      saveState(true);
-      if (typeof renderAll === 'function') {
-        renderAll();
-      }
-    }
-  });
 }
 
 function generateId(prefix) {
@@ -358,64 +151,6 @@ function generateId(prefix) {
 /* ==========================================================================
    实时余额与历史快照核心引擎 (Single Source of Truth)
    ========================================================================== */
-function recordInvestValuationPoint(acc, dateStr, valueNum, ts = Date.now()) {
-  if (!acc || !dateStr || !isFinite(Number(valueNum))) return;
-  const cleanVal = Number(Number(valueNum).toFixed(2));
-  const list = Array.isArray(acc.valuationHistory) ? [...acc.valuationHistory] : [];
-  const idx = list.findIndex(item => item && item.date === dateStr);
-  const entry = { date: dateStr, value: cleanVal, updatedAt: ts };
-  if (idx >= 0) {
-    list[idx] = entry;
-  } else {
-    list.push(entry);
-  }
-  list.sort((a, b) => a.date.localeCompare(b.date));
-  acc.valuationHistory = list;
-
-  const latest = list[list.length - 1];
-  if (latest) {
-    acc.marketValue = latest.value;
-    acc.valueDate = latest.date;
-  }
-}
-
-function resolveInvestMarketValueAtDate(acc, upToDateStr = null) {
-  if (!acc || !acc.isInvestment) return null;
-  const hist = Array.isArray(acc.valuationHistory) ? acc.valuationHistory : [];
-
-  if (!upToDateStr) {
-    if (hist.length > 0) {
-      const last = hist[hist.length - 1];
-      if (last && isFinite(Number(last.value))) return Number(last.value);
-    }
-    if (acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue))) {
-      return Number(acc.marketValue);
-    }
-    return null;
-  }
-
-  if (hist.length > 0) {
-    let matched = null;
-    for (const h of hist) {
-      if (h && h.date && h.date <= upToDateStr && isFinite(Number(h.value))) {
-        matched = Number(h.value);
-      }
-    }
-    if (matched !== null) return matched;
-  }
-
-  const mv = Number(acc.marketValue);
-  if (
-    acc.marketValue != null &&
-    acc.marketValue !== '' &&
-    isFinite(mv) &&
-    upToDateStr >= (acc.valueDate || '')
-  ) {
-    return mv;
-  }
-  return null;
-}
-
 function isLockedPoolAccount(accOrName) {
   if (!accOrName) return false;
   if (typeof accOrName === 'object') {
@@ -557,7 +292,7 @@ function calculateAccountBalance(accountId, upToDateStr = null) {
         balance += isLiability ? -amt : amt;
       }
       if (tx.sourceMode === 'internal' && tx.fromAccountId === accountId) {
-        const fromAcc = appState.accounts.find(a => a.id === tx.fromAccountId);
+        const fromAcc = appState.accounts.find(a => a.id === accountId);
         if (fromAcc) {
           balance += (fromAcc.type === 'liability') ? amt : -amt;
         }
@@ -590,15 +325,18 @@ function computeAssetsSnapshot(upToDateStr = null) {
     const rawBal = calculateAccountBalance(acc.id, upToDateStr);
     let effectiveBal = rawBal;
     let costBalance = rawBal;
-    let hasValuationAtDate = false;
 
     if (acc.type === 'liability') {
       totalDebt += rawBal;
     } else if (acc.isInvestment) {
-      const resolvedMv = resolveInvestMarketValueAtDate(acc, upToDateStr);
-      if (resolvedMv !== null && isFinite(resolvedMv)) {
-        effectiveBal = Number(resolvedMv.toFixed(2));
-        hasValuationAtDate = true;
+      const mv = Number(acc.marketValue);
+      if (
+        acc.marketValue != null &&
+        acc.marketValue !== '' &&
+        isFinite(mv) &&
+        (!upToDateStr || upToDateStr >= (acc.valueDate || ''))
+      ) {
+        effectiveBal = Number(mv.toFixed(2));
       }
       totalAssets += effectiveBal;
       investAssets += effectiveBal;
@@ -614,8 +352,7 @@ function computeAssetsSnapshot(upToDateStr = null) {
     return {
       ...acc,
       costBalance: Number(costBalance.toFixed(2)),
-      currentBalance: Number(effectiveBal.toFixed(2)),
-      hasValuationAtDate
+      currentBalance: Number(effectiveBal.toFixed(2))
     };
   });
 
@@ -760,7 +497,9 @@ function computePeriodMetrics(startStr, endStr) {
   const netProfit = totalIncome - totalExpense;
   const totalWealthCreated = totalNewInflow - totalExpense;
   const freeCashAfterEssential = totalIncome - essentialExpense;
+  // 自由现金流（扣除全部消费与偿债支出后真正可自由支配的余粮）
   const freeCashFlow = totalNewInflow - totalExpense - totalRepay;
+  // 实际流动现金池净变动（不计入锁定/外部未进流动池的差异，直观反映真实余粮）
   const netCashFlow = totalNewInflow - totalExpense - totalRepay;
 
   const savingsRate = totalNewInflow > 0
@@ -846,6 +585,7 @@ function computeRecentPeriodsAverage(bounds, count = 3) {
 }
 
 function computeFinancialHealthMetrics(snap, metrics, bounds) {
+  // 1. 计算近3个月（含当前基准月）月均维持性支出，用于精确估算应急生存月数 (Runway)
   let total3mEssential = 0;
   let activeMonths = 0;
   for (let i = 0; i < 3; i++) {
@@ -892,6 +632,7 @@ function computeFinancialHealthMetrics(snap, metrics, bounds) {
     }
   }
 
+  // 2. 刚性消费比 (维持性支出 / 周期新增总流入) & 弹性消费占比
   const totalInflow = metrics.totalNewInflow;
   const essentialRatio = totalInflow > 0
     ? Number(((metrics.essentialExpense / totalInflow) * 100).toFixed(1))
@@ -911,6 +652,7 @@ function computeFinancialHealthMetrics(snap, metrics, bounds) {
     }
   }
 
+  // 3. 债务覆盖倍数 (流动资金 / 总负债)
   const debtCoverRatio = snap.totalDebt > 0
     ? Number((snap.liquidCash / snap.totalDebt).toFixed(2))
     : null;
@@ -994,6 +736,7 @@ function computeWealthTrendSeries(bounds, pointsCount = 6) {
     return series;
   }
 
+  // 默认月度模式：回溯最近 pointsCount 个自然月（含当前选定月份）
   for (let i = pointsCount - 1; i >= 0; i--) {
     let y = currentYear;
     let m = currentMonth - i;
