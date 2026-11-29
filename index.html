@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>智简账本 · 个人资产与现金流管理</title>
-  <link rel="stylesheet" href="style.css?v=34" />
+  <link rel="stylesheet" href="style.css?v=35" />
 </head>
 <body>
 
@@ -172,17 +172,17 @@
           </div>
         </div>
 
-        <!-- 详情页顶部多维度周期切换器（按年 / 按月 / 按周） -->
-        <div class="month-switcher-bar" style="margin-top: 0; flex-direction: column; gap: 10px;">
+        <!-- 详情页顶部极简周期切换条（无外框卡片，仅保留按键与日期） -->
+        <div class="detail-period-bar">
           <div class="period-tabs no-print">
-            <button type="button" class="period-tab-btn" id="tabPeriodYear" onclick="setReportPeriodMode('year')">每年</button>
-            <button type="button" class="period-tab-btn active" id="tabPeriodMonth" onclick="setReportPeriodMode('month')">每月</button>
-            <button type="button" class="period-tab-btn" id="tabPeriodWeek" onclick="setReportPeriodMode('week')">每个星期</button>
+            <button type="button" class="period-tab-btn" id="tabPeriodYear" onclick="setReportPeriodMode('year')">年</button>
+            <button type="button" class="period-tab-btn active" id="tabPeriodMonth" onclick="setReportPeriodMode('month')">月</button>
+            <button type="button" class="period-tab-btn" id="tabPeriodWeek" onclick="setReportPeriodMode('week')">周</button>
           </div>
-          <div class="month-nav-group" style="margin: 0 auto;">
-            <button class="month-arrow-btn no-print" onclick="changeReportPeriod(-1)">&lt;</button>
-            <span class="current-month-label tabular-nums" id="detailMonthLabel" style="min-width: 195px;">2026年11月</span>
-            <button class="month-arrow-btn no-print" onclick="changeReportPeriod(1)">&gt;</button>
+          <div class="month-nav-group">
+            <button class="month-arrow-btn no-print" onclick="changeReportPeriod(-1)" aria-label="上一期">&lt;</button>
+            <span class="current-month-label tabular-nums" id="detailMonthLabel">2026年11月</span>
+            <button class="month-arrow-btn no-print" onclick="changeReportPeriod(1)" aria-label="下一期">&gt;</button>
           </div>
         </div>
 
@@ -1088,8 +1088,8 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=34"></script>
-  <script src="ui.js?v=34"></script>
+  <script src="finance.js?v=35"></script>
+  <script src="ui.js?v=35"></script>
   <script type="module" src="cloud.js"></script>
 </body>
 </html>
