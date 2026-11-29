@@ -911,28 +911,28 @@ function renderDetailView() {
     const pools = [
       {
         key: 'liquid',
-        title: '高流动性现金池',
+        title: '流动资金',
         dotColor: '#34D399',
         isDebtPool: false,
         items: snap.accountDetails.filter(a => a.type !== 'liability' && !a.isInvestment && !isLockedPoolAccount(a))
       },
       {
         key: 'invest',
-        title: '投资权益池',
+        title: '投资持仓',
         dotColor: '#60A5FA',
         isDebtPool: false,
         items: snap.accountDetails.filter(a => a.type !== 'liability' && a.isInvestment)
       },
       {
         key: 'locked',
-        title: '稳健 / 长期锁仓池 (公积金·定期·锁仓)',
+        title: '长期锁仓',
         dotColor: '#A78BFA',
         isDebtPool: false,
         items: snap.accountDetails.filter(a => a.type !== 'liability' && !a.isInvestment && isLockedPoolAccount(a))
       },
       {
         key: 'debt',
-        title: '负债账户池',
+        title: '负债账户',
         dotColor: '#F87171',
         isDebtPool: true,
         items: snap.accountDetails.filter(a => a.type === 'liability')
@@ -942,8 +942,8 @@ function renderDetailView() {
     detailAccEl.innerHTML = pools.map(pool => {
       const poolSum = pool.items.reduce((s, a) => s + (Number(a.currentBalance) || 0), 0);
       const poolShareText = pool.isDebtPool
-        ? (snap.totalAssets > 0 ? `负债率 ${((poolSum / snap.totalAssets) * 100).toFixed(1)}%` : '负债项')
-        : (snap.totalAssets > 0 ? `占总资产 ${((poolSum / snap.totalAssets) * 100).toFixed(1)}%` : '0.0%');
+        ? (snap.totalAssets > 0 ? `负债率 ${((poolSum / snap.totalAssets) * 100).toFixed(1)}%` : '')
+        : (snap.totalAssets > 0 ? `${((poolSum / snap.totalAssets) * 100).toFixed(1)}%` : '0%');
       const poolSumDisplay = pool.isDebtPool
         ? (poolSum > 0 ? '-' + formatMoney(poolSum) : '0.00')
         : formatMoney(poolSum);
@@ -953,11 +953,9 @@ function renderDetailView() {
         const displayBal = isDebt
           ? (acc.currentBalance > 0 ? '-' + formatMoney(acc.currentBalance) : '0.00')
           : formatMoney(acc.currentBalance);
-        const shareStr = (!isDebt && snap.totalAssets > 0)
-          ? ` · 占比 ${((acc.currentBalance / snap.totalAssets) * 100).toFixed(1)}%`
+        const sharePctStr = (!isDebt && snap.totalAssets > 0)
+          ? `${((acc.currentBalance / snap.totalAssets) * 100).toFixed(1)}%`
           : '';
-
-        let subHtml = `<div style="font-size: 11px; color: var(--text-muted);">初始设定: ${formatMoney(acc.initialBalance)}${shareStr}</div>`;
 
         if (acc.isInvestment && !isDebt) {
           const cost = Number(acc.costBalance) || 0;
@@ -965,61 +963,62 @@ function renderDetailView() {
           const val = valued ? Number(acc.currentBalance) : cost;
           const pnl = valued ? Number((val - cost).toFixed(2)) : 0;
           const pnlPct = valued && cost > 0 ? ((pnl / cost) * 100).toFixed(2) : null;
-          let pillClass = 'neutral';
-          let pnlLabel = '未录入现值 · 暂按本金计';
+          let pnlClass = 'is-flat';
+          let pnlText = '未录入现值';
           if (valued) {
             if (pnl >= 0) {
-              pillClass = 'gain';
-              pnlLabel = `盈亏 +${formatMoney(pnl)}${pnlPct !== null ? ` (+${pnlPct}%)` : ''}`;
+              pnlClass = 'is-gain';
+              pnlText = `+${formatMoney(pnl)}${pnlPct !== null ? ` (+${pnlPct}%)` : ''}`;
             } else {
-              pillClass = 'loss';
-              pnlLabel = `盈亏 -${formatMoney(Math.abs(pnl))}${pnlPct !== null ? ` (${pnlPct}%)` : ''}`;
+              pnlClass = 'is-loss';
+              pnlText = `-${formatMoney(Math.abs(pnl))}${pnlPct !== null ? ` (${pnlPct}%)` : ''}`;
             }
           }
-          subHtml = `
-            <div class="invest-detail-subline tabular-nums">
-              <span>本金 <strong>${formatMoney(cost)}</strong></span>
-              <span>·</span>
-              <span>现值 <strong>${valued ? formatMoney(val) : '--'}</strong></span>
-              <span class="invest-pnl-pill ${pillClass}">${pnlLabel}</span>
-              ${shareStr ? `<span style="color: var(--text-muted);">${shareStr.replace(' · ', '')}</span>` : ''}
+          return `
+            <div class="acc-clean-row">
+              <div class="acc-clean-left">
+                <div class="acc-clean-name-line">
+                  <span class="acc-clean-name">${escapeHtml(acc.name)}</span>
+                  <button type="button" class="acc-clean-action no-print" onclick="openInvestModal('${acc.id}')">更新现值</button>
+                </div>
+                <div class="acc-clean-sub tabular-nums">本金 ${formatMoney(cost)}${sharePctStr ? ` · 占 ${sharePctStr}` : ''}</div>
+              </div>
+              <div class="acc-clean-right tabular-nums">
+                <div class="acc-clean-bal">${displayBal}</div>
+                <div class="acc-clean-pnl ${pnlClass}">${pnlText}</div>
+              </div>
             </div>
           `;
         }
 
-        const actionBtnHtml = (acc.isInvestment && !isDebt)
-          ? `<button class="btn btn-sm btn-secondary no-print" onclick="openInvestModal('${acc.id}')">更新现值</button>`
-          : ``;
-
         return `
-          <div class="detail-account-row">
-            <div style="min-width: 0; flex: 1;">
-              <div style="font-weight: 700; font-size: 14px;">${escapeHtml(acc.name)}</div>
-              ${subHtml}
+          <div class="acc-clean-row">
+            <div class="acc-clean-left">
+              <div class="acc-clean-name">${escapeHtml(acc.name)}</div>
+              ${sharePctStr ? `<div class="acc-clean-sub tabular-nums">占总资产 ${sharePctStr}</div>` : ''}
             </div>
-            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0;">
-              <span class="tabular-nums ${isDebt ? 'text-debt' : 'text-asset'}" style="font-weight: 800; font-size: 15px;">${displayBal}</span>
-              ${actionBtnHtml}
+            <div class="acc-clean-right tabular-nums">
+              <div class="acc-clean-bal ${isDebt ? 'text-debt' : ''}">${displayBal}</div>
             </div>
           </div>
         `;
       }).join('');
 
       return `
-        <div class="account-pool-group" data-pool="${pool.key}">
-          <div class="account-pool-head" onclick="this.parentElement.classList.toggle('collapsed')">
-            <div class="account-pool-title-wrap">
+        <div class="acc-pool-clean" data-pool="${pool.key}">
+          <div class="acc-pool-clean-head" onclick="this.parentElement.classList.toggle('collapsed')">
+            <div class="acc-pool-clean-left">
               <span class="pool-dot" style="background: ${pool.dotColor};"></span>
-              <span class="account-pool-title">${pool.title}</span>
-              <span class="account-pool-count">(${pool.items.length})</span>
+              <span class="acc-pool-clean-title">${pool.title}</span>
+              <span class="acc-pool-clean-count">${pool.items.length}</span>
             </div>
-            <div class="account-pool-right tabular-nums">
-              <span class="account-pool-share">${poolShareText}</span>
-              <span class="account-pool-sum ${pool.isDebtPool ? 'text-debt' : 'text-asset'}">${poolSumDisplay}</span>
-              <span class="pool-chevron">▼</span>
+            <div class="acc-pool-clean-right tabular-nums">
+              ${poolShareText ? `<span class="acc-pool-clean-share">${poolShareText}</span>` : ''}
+              <span class="acc-pool-clean-sum ${pool.isDebtPool ? 'text-debt' : ''}">${poolSumDisplay}</span>
+              <span class="pool-chevron">▾</span>
             </div>
           </div>
-          <div class="account-pool-body">
+          <div class="acc-pool-clean-body">
             ${rowsHtml}
           </div>
         </div>
