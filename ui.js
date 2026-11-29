@@ -280,6 +280,12 @@ function bindHomeCardLongPressDrag() {
     gridEl.addEventListener('touchend', onTouchEnd);
     gridEl.addEventListener('touchcancel', onTouchEnd);
 
+    const onMouseEnd = () => {
+      window.removeEventListener('mousemove', onTouchMove);
+      window.removeEventListener('mouseup', onMouseEnd);
+      onTouchEnd();
+    };
+
     gridEl.addEventListener('mousedown', (e) => {
       if (e.button !== 0 || e.target.closest('button')) return;
       const card = e.target.closest('.category-grid-card[data-cat-id]');
@@ -288,10 +294,10 @@ function bindHomeCardLongPressDrag() {
       startX = pt.x;
       startY = pt.y;
       clearTimer();
+      window.addEventListener('mousemove', onTouchMove);
+      window.addEventListener('mouseup', onMouseEnd);
       pressTimer = setTimeout(() => startDragMode(card, pt), 280);
     });
-    window.addEventListener('mousemove', onTouchMove);
-    window.addEventListener('mouseup', onTouchEnd);
   });
 }
 
@@ -2598,6 +2604,31 @@ function startEditSingleTx(txId) {
   document.getElementById('editTxDate').value = tx.date;
   populateAccountSelect('editTxAccount', tx.accountId);
   document.getElementById('editTxNote').value = tx.note || '';
+
+  const accLabelEl = document.getElementById('editTxAccountLabel');
+  const fromGroupEl = document.getElementById('editTxFromGroup');
+  const fromLabelEl = document.getElementById('editTxFromLabel');
+  const fromSelEl = document.getElementById('editTxFromAccount');
+
+  if (tx.kind === 'deposit' && tx.sourceMode === 'internal') {
+    if (accLabelEl) accLabelEl.textContent = '存入目标账户';
+    if (fromLabelEl) fromLabelEl.textContent = '扣款来源账户';
+    populateAccountSelect('editTxFromAccount', tx.fromAccountId);
+    if (fromGroupEl) fromGroupEl.classList.remove('hidden');
+  } else if (tx.kind === 'repay') {
+    if (accLabelEl) accLabelEl.textContent = '偿还负债账户';
+    if (fromLabelEl) fromLabelEl.textContent = '扣款资产账户 (可选)';
+    populateAccountSelect('editTxFromAccount', tx.fromAccountId);
+    if (fromSelEl) {
+      fromSelEl.insertAdjacentHTML('afterbegin', '<option value="">不扣减资产账户 (仅减少欠债)</option>');
+      fromSelEl.value = tx.fromAccountId || '';
+    }
+    if (fromGroupEl) fromGroupEl.classList.remove('hidden');
+  } else {
+    if (accLabelEl) accLabelEl.textContent = '关联账户';
+    if (fromGroupEl) fromGroupEl.classList.add('hidden');
+  }
+
   const editBox = document.getElementById('editSingleTxBox');
   editBox.classList.remove('hidden');
   const actionRow = editBox.querySelector('div:last-child');
@@ -2638,9 +2669,25 @@ function saveEditSingleTx() {
     return;
   }
 
+  let newFromAccId = tx.fromAccountId || null;
+  if (tx.kind === 'deposit' && tx.sourceMode === 'internal') {
+    newFromAccId = document.getElementById('editTxFromAccount').value;
+    if (newFromAccId === newAccId) {
+      showToast('存入目标账户与扣款来源账户不能相同');
+      return;
+    }
+  } else if (tx.kind === 'repay') {
+    newFromAccId = document.getElementById('editTxFromAccount').value || null;
+    if (newFromAccId && newFromAccId === newAccId) {
+      showToast('偿还负债账户与扣款账户不能相同');
+      return;
+    }
+  }
+
   tx.amount = Number(newAmt.toFixed(2));
   tx.date = newDate;
   tx.accountId = newAccId;
+  tx.fromAccountId = newFromAccId;
   tx.note = newNote;
 
   saveState();

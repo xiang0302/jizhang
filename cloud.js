@@ -235,7 +235,12 @@ window.handleGoogleSignOut = function () {
   );
 };
 
+let isCloudSyncInitialized = false;
+
 window.initFirebaseCloudSync = function () {
+  if (isCloudSyncInitialized) return;
+  isCloudSyncInitialized = true;
+
   getRedirectResult(auth)
     .then((result) => {
       if (result && result.user) {

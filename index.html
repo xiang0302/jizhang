@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>智简账本 · 个人资产与现金流管理</title>
-  <link rel="stylesheet" href="style.css?v=44" />
+  <link rel="stylesheet" href="style.css?v=45" />
 </head>
 <body>
 
@@ -995,8 +995,12 @@
           </div>
         </div>
         <div style="margin-bottom: 8px;">
-          <label class="form-label" style="font-size: 11px;">关联账户</label>
+          <label class="form-label" id="editTxAccountLabel" style="font-size: 11px;">关联账户</label>
           <select id="editTxAccount" class="form-control" style="padding: 8px 10px;"></select>
+        </div>
+        <div id="editTxFromGroup" class="hidden" style="margin-bottom: 8px;">
+          <label class="form-label" id="editTxFromLabel" style="font-size: 11px;">扣款来源账户</label>
+          <select id="editTxFromAccount" class="form-control" style="padding: 8px 10px;"></select>
         </div>
         <div style="margin-bottom: 10px;">
           <label class="form-label" style="font-size: 11px;">备注</label>
@@ -1120,8 +1124,8 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=44"></script>
-  <script src="ui.js?v=44"></script>
+  <script src="finance.js?v=45"></script>
+  <script src="ui.js?v=45"></script>
   <script type="module" src="cloud.js"></script>
 </body>
 </html>
