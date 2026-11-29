@@ -3417,3 +3417,64 @@ button:active {
   font-size: 10px !important;
   margin-top: 1px !important;
 }
+
+/* ==========================================================================
+   v32：仅缩小资金池（流动池 / 权益池 / 长期锁仓池）卡片与文字比例，其余保持原样
+   ========================================================================== */
+.account-pool-group {
+  margin-top: 8px !important;
+  border-radius: 10px !important;
+}
+
+.account-pool-head {
+  padding: 6px 10px !important;
+}
+
+.account-pool-title {
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+}
+
+.account-pool-count,
+.account-pool-share {
+  font-size: 10px !important;
+}
+
+.account-pool-sum {
+  font-size: 12px !important;
+}
+
+.account-pool-body {
+  padding: 0 10px !important;
+}
+
+.account-pool-body .detail-account-row {
+  padding: 7px 0 !important;
+  gap: 8px !important;
+}
+
+.account-pool-body .detail-account-row > div:first-child > div:first-child {
+  font-size: 12.5px !important;
+}
+
+.account-pool-body .detail-account-row > div:first-child > div:nth-child(2),
+.account-pool-body .invest-detail-subline {
+  font-size: 10px !important;
+  margin-top: 2px !important;
+}
+
+.account-pool-body .invest-pnl-pill {
+  font-size: 9.5px !important;
+  padding: 1px 5px !important;
+}
+
+.account-pool-body .detail-account-row > div:last-child > span {
+  font-size: 13px !important;
+}
+
+.account-pool-body .detail-account-row .btn-sm {
+  min-height: 24px !important;
+  padding: 2px 7px !important;
+  font-size: 10.5px !important;
+  border-radius: 6px !important;
+}

@@ -987,9 +987,8 @@ function renderDetailView() {
         }
 
         const actionBtnHtml = (acc.isInvestment && !isDebt)
-          ? `<button class="btn btn-sm btn-secondary no-print" onclick="openInvestModal('${acc.id}')">更新现值</button>
-             <button class="btn btn-sm btn-secondary no-print" onclick="openEditAccountModal('${acc.id}')">校准</button>`
-          : `<button class="btn btn-sm btn-secondary no-print" onclick="openEditAccountModal('${acc.id}')">修改/校准</button>`;
+          ? `<button class="btn btn-sm btn-secondary no-print" onclick="openInvestModal('${acc.id}')">更新现值</button>`
+          : ``;
 
         return `
           <div class="detail-account-row">
