@@ -139,19 +139,28 @@ function bindHomeCardLongPressDrag() {
       offsetX = pt.x - rect.left;
       offsetY = pt.y - rect.top;
 
-      floatingClone = card.cloneNode(true);
-      floatingClone.classList.add('drag-floating-clone');
-      floatingClone.style.width = cardW + 'px';
-      floatingClone.style.height = cardH + 'px';
-      floatingClone.style.left = rect.left + 'px';
-      floatingClone.style.top = rect.top + 'px';
+      const layoutWrapper = document.createElement('div');
+      layoutWrapper.className = 'drag-clone-scope layout-' + currentHomeLayoutMode;
+      layoutWrapper.style.cssText = `position:fixed; left:${rect.left}px; top:${rect.top}px; width:${cardW}px; height:${cardH}px; z-index:9999; pointer-events:none; margin:0;`;
+
+      const clonedCard = card.cloneNode(true);
+      clonedCard.classList.add('drag-floating-clone');
+      clonedCard.style.width = '100%';
+      clonedCard.style.height = '100%';
+      layoutWrapper.appendChild(clonedCard);
+      floatingClone = layoutWrapper;
       document.body.appendChild(floatingClone);
 
       gridEl.classList.add('is-sorting');
       draggingCard.classList.add('card-placeholder');
 
+      let cardName = '项目';
       const nameEl = card.querySelector('.category-name');
-      const cardName = nameEl ? nameEl.textContent.trim() : '项目';
+      if (nameEl) {
+        const tmpName = nameEl.cloneNode(true);
+        tmpName.querySelectorAll('.milestone-rank-chip').forEach(el => el.remove());
+        cardName = tmpName.textContent.trim() || '项目';
+      }
       showDragStatusBanner(`拖动中：「${cardName}」 · 拖到目标卡片上松手`);
 
       suppressCardClickUntil = Date.now() + 800;

@@ -3356,3 +3356,64 @@ button:active {
     gap: 10px !important;
   }
 }
+
+/* ==========================================================================
+   v29：修复长按拖动克隆卡片脱离布局作用域导致文字偏离/溢出边框问题
+   ========================================================================== */
+.drag-clone-scope {
+  transform: scale(1.04);
+  transform-origin: center center;
+}
+
+.drag-clone-scope .drag-floating-clone {
+  position: relative !important;
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  transform: none !important;
+  box-sizing: border-box !important;
+}
+
+.drag-clone-scope.layout-milestone .category-grid-card {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 9px 12px 11px 12px !important;
+  gap: 8px !important;
+  border-radius: 12px !important;
+  border-left: 3px solid #34D399 !important;
+}
+
+.drag-clone-scope.layout-milestone .category-grid-card .category-icon-box {
+  width: 28px !important;
+  height: 28px !important;
+  font-size: 12.5px !important;
+  border-radius: 8px !important;
+}
+
+.drag-clone-scope.layout-milestone .category-grid-card .category-name {
+  font-size: 14px !important;
+  margin-bottom: 1px !important;
+}
+
+.drag-clone-scope.layout-milestone .category-grid-card .tag-pill {
+  font-size: 9.5px !important;
+  padding: 1px 6px !important;
+}
+
+.drag-clone-scope.layout-milestone .category-grid-card .cat-grid-bottom {
+  text-align: right !important;
+  padding-top: 0 !important;
+}
+
+.drag-clone-scope.layout-milestone .category-grid-card .category-month-sum {
+  font-size: 15.5px !important;
+  line-height: 1.15 !important;
+}
+
+.drag-clone-scope.layout-milestone .category-grid-card .category-sub {
+  font-size: 10px !important;
+  margin-top: 1px !important;
+}
