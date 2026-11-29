@@ -1665,7 +1665,7 @@ function buildPrintFinancialStatement(targetBounds = null) {
     </div>
 
     <div class="stmt-section">
-      <div class="stmt-section-title">表三：${bounds.reportTitlePrefix}损益与自由现金流量表</div>
+      <div class="stmt-section-title">表三：${bounds.reportTitlePrefix}收支与结余明细表</div>
       <table class="stmt-table">
         <thead>
           <tr>
@@ -1676,7 +1676,7 @@ function buildPrintFinancialStatement(targetBounds = null) {
         </thead>
         <tbody>
           <tr>
-            <td><strong>一、${bounds.reportTitlePrefix}营业/常规总收入</strong></td>
+            <td><strong>一、${bounds.reportTitlePrefix}日常总收入</strong></td>
             <td>所选周期内全部“收入”类项目入账总和</td>
             <td class="num">+${formatMoney(metrics.totalIncome)}</td>
           </tr>
@@ -1686,8 +1686,8 @@ function buildPrintFinancialStatement(targetBounds = null) {
             <td class="num">-${formatMoney(metrics.totalExpense)}</td>
           </tr>
           <tr>
-            <td><strong>三、${bounds.reportTitlePrefix}净利润</strong></td>
-            <td>总收入 - 总支出（内部存入与还债不扣减净利润）</td>
+            <td><strong>三、${bounds.reportTitlePrefix}收支净结余</strong></td>
+            <td>总收入 - 总支出（内部存入与还债不计入日常花销）</td>
             <td class="num">${metrics.netProfit >= 0 ? '+' : ''}${formatMoney(metrics.netProfit)}</td>
           </tr>
           <tr>
@@ -3018,121 +3018,107 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
     dailyNetEl.textContent = `${metrics.dailyNet >= 0 ? '+' : '-'}${formatMoney(Math.abs(metrics.dailyNet))}/天`;
     dailyNetEl.style.color = metrics.dailyNet >= 0 ? '#34D399' : '#F87171';
   }
-  if (avgInEl) avgInEl.textContent = `近3期均流入 ${formatMoney(avg3.avgInflow)}`;
-  if (avgExEl) avgExEl.textContent = `近3期均支出 ${formatMoney(avg3.avgExpense)}`;
+  if (avgInEl) avgInEl.textContent = `近3期均进账 ${formatMoney(avg3.avgInflow)}`;
+  if (avgExEl) avgExEl.textContent = `近3期均花销 ${formatMoney(avg3.avgExpense)}`;
   if (daysEl) daysEl.textContent = `按本周期 ${metrics.periodDays} 天折算`;
 
   const tbody = document.getElementById('richCashflowTableBody');
   if (!tbody) return;
 
   const essInflowPct = metrics.totalNewInflow > 0 ? ((metrics.essentialExpense / metrics.totalNewInflow) * 100).toFixed(1) : '0.0';
-  const internalMoveTotal = Number((metrics.internalDeposit + metrics.totalTransfer).toFixed(2));
-  const prevInternalMoveTotal = Number(((prevMetrics.internalDeposit || 0) + (prevMetrics.totalTransfer || 0)).toFixed(2));
+
+  const incomeRows = [
+    {
+      key: 'allInflow',
+      title: '本期总进账',
+      note: `所有新增资金（近3期均值 ${formatMoney(avg3.avgInflow)}）`,
+      valText: `+${formatMoney(metrics.totalNewInflow)}`,
+      valColor: '#34D399',
+      deltaHtml: formatMomDeltaHtml(metrics.totalNewInflow, prevMetrics.totalNewInflow, true),
+      items: metrics.categoryBreakdowns.allInflow,
+      baseTotal: metrics.totalNewInflow
+    },
+    {
+      key: 'income',
+      title: '日常收入',
+      note: '工资、副业、分红等常规入账',
+      valText: `+${formatMoney(metrics.totalIncome)}`,
+      valColor: '#6EE7B7',
+      deltaHtml: formatMomDeltaHtml(metrics.totalIncome, prevMetrics.totalIncome, true),
+      items: metrics.categoryBreakdowns.income,
+      baseTotal: metrics.totalIncome
+    }
+  ];
+
+  // 有外部存入记录时才展示，避免多出无意义的 0.00 行
+  if (metrics.externalDeposit > 0 || (prevMetrics.externalDeposit || 0) > 0) {
+    incomeRows.push({
+      key: 'externalDeposit',
+      title: '外部存入',
+      note: '不经日常钱包直接入账的资金（如公司代缴EPF）',
+      valText: `+${formatMoney(metrics.externalDeposit)}`,
+      valColor: '#818CF8',
+      deltaHtml: formatMomDeltaHtml(metrics.externalDeposit, prevMetrics.externalDeposit, true),
+      items: metrics.categoryBreakdowns.externalDeposit,
+      baseTotal: metrics.externalDeposit
+    });
+  }
+
+  const expenseRows = [
+    {
+      key: 'essential',
+      title: '必要开支 (刚需)',
+      note: `占总进账 ${essInflowPct}% · 维持日常生活的基本花销`,
+      valText: `-${formatMoney(metrics.essentialExpense)}`,
+      valColor: 'var(--essential-slate)',
+      deltaHtml: formatMomDeltaHtml(metrics.essentialExpense, prevMetrics.essentialExpense, false),
+      items: metrics.categoryBreakdowns.essential,
+      baseTotal: metrics.essentialExpense
+    },
+    {
+      key: 'discretionary',
+      title: '非必要消费 (弹性)',
+      note: `占总花销 ${metrics.discretionaryExpenseRatio}% · 娱乐、购物等可省开支`,
+      valText: `-${formatMoney(metrics.discretionaryExpense)}`,
+      valColor: 'var(--discretionary-amber)',
+      deltaHtml: formatMomDeltaHtml(metrics.discretionaryExpense, prevMetrics.discretionaryExpense, false),
+      items: metrics.categoryBreakdowns.discretionary,
+      baseTotal: metrics.discretionaryExpense
+    }
+  ];
+
+  // 有还债记录时才展示
+  if (metrics.totalRepay > 0 || (prevMetrics.totalRepay || 0) > 0) {
+    expenseRows.push({
+      key: 'repay',
+      title: '还债支出',
+      note: '归还信用卡或贷款本金',
+      valText: `-${formatMoney(metrics.totalRepay)}`,
+      valColor: '#A5B4FC',
+      deltaHtml: formatMomDeltaHtml(metrics.totalRepay, prevMetrics.totalRepay, true),
+      items: metrics.categoryBreakdowns.repay,
+      baseTotal: metrics.totalRepay
+    });
+  }
 
   const sections = [
+    { groupTitle: '一、钱从哪来', rows: incomeRows },
+    { groupTitle: '二、钱花哪去', rows: expenseRows },
     {
-      groupTitle: '一、资金流入与内部调拨结构',
-      rows: [
-        {
-          key: 'allInflow',
-          title: '周期新增总流入',
-          note: `常规收入 + 外部直接存入（近3期均值 ${formatMoney(avg3.avgInflow)}）`,
-          valText: `+${formatMoney(metrics.totalNewInflow)}`,
-          valColor: '#34D399',
-          deltaHtml: formatMomDeltaHtml(metrics.totalNewInflow, prevMetrics.totalNewInflow, true),
-          items: metrics.categoryBreakdowns.allInflow,
-          baseTotal: metrics.totalNewInflow
-        },
-        {
-          key: 'income',
-          title: '常规营业收入',
-          note: '工资、主副业及常规入账项目总和',
-          valText: `+${formatMoney(metrics.totalIncome)}`,
-          valColor: '#6EE7B7',
-          deltaHtml: formatMomDeltaHtml(metrics.totalIncome, prevMetrics.totalIncome, true),
-          items: metrics.categoryBreakdowns.income,
-          baseTotal: metrics.totalIncome
-        },
-        {
-          key: 'externalDeposit',
-          title: '外部直接注入',
-          note: '不经日常钱包直接增加净资产的存入（如公司代缴EPF）',
-          valText: `+${formatMoney(metrics.externalDeposit)}`,
-          valColor: '#818CF8',
-          deltaHtml: formatMomDeltaHtml(metrics.externalDeposit, prevMetrics.externalDeposit, true),
-          items: metrics.categoryBreakdowns.externalDeposit,
-          baseTotal: metrics.externalDeposit
-        },
-        {
-          key: 'internalDeposit',
-          title: '内部转存与账户调拨 (参考)',
-          note: `内部转存 ${formatMoney(metrics.internalDeposit)} + 账户互转 ${formatMoney(metrics.totalTransfer)}（左手倒右手，不计入新收入）`,
-          valText: formatMoney(internalMoveTotal),
-          valColor: '#94A3B8',
-          deltaHtml: formatMomDeltaHtml(internalMoveTotal, prevInternalMoveTotal, true),
-          items: metrics.categoryBreakdowns.internalDeposit,
-          baseTotal: metrics.internalDeposit
-        }
-      ]
-    },
-    {
-      groupTitle: '二、支出去向与消费节奏',
-      rows: [
-        {
-          key: 'essential',
-          title: '维持性支出 (刚需)',
-          note: `占周期总流入 ${essInflowPct}% · 保障基本生活运转的必需开支`,
-          valText: `-${formatMoney(metrics.essentialExpense)}`,
-          valColor: 'var(--essential-slate)',
-          deltaHtml: formatMomDeltaHtml(metrics.essentialExpense, prevMetrics.essentialExpense, false),
-          items: metrics.categoryBreakdowns.essential,
-          baseTotal: metrics.essentialExpense
-        },
-        {
-          key: 'discretionary',
-          title: '非必要支出 (弹性)',
-          note: `占总支出 ${metrics.discretionaryExpenseRatio}% · 占总流入 ${metrics.discretionaryInflowRatio}%`,
-          valText: `-${formatMoney(metrics.discretionaryExpense)}`,
-          valColor: 'var(--discretionary-amber)',
-          deltaHtml: formatMomDeltaHtml(metrics.discretionaryExpense, prevMetrics.discretionaryExpense, false),
-          items: metrics.categoryBreakdowns.discretionary,
-          baseTotal: metrics.discretionaryExpense
-        },
-        {
-          key: 'repay',
-          title: '偿还负债支出',
-          note: '用于归还信用卡或贷款本金的资金流出',
-          valText: `-${formatMoney(metrics.totalRepay)}`,
-          valColor: '#A5B4FC',
-          deltaHtml: formatMomDeltaHtml(metrics.totalRepay, prevMetrics.totalRepay, true),
-          items: metrics.categoryBreakdowns.repay,
-          baseTotal: metrics.totalRepay
-        }
-      ]
-    },
-    {
-      groupTitle: '三、核心盈利与自由现金流 (FCF)',
+      groupTitle: '三、最终留存',
       rows: [
         {
           key: null,
-          title: '账面营业净利润',
-          note: '常规营业收入 - 总支出（不含外部代缴及内部转存）',
-          valText: `${metrics.netProfit >= 0 ? '+' : ''}${formatMoney(metrics.netProfit)}`,
-          valColor: metrics.netProfit >= 0 ? '#34D399' : '#F87171',
-          deltaHtml: formatMomDeltaHtml(metrics.netProfit, prevMetrics.netProfit, true)
-        },
-        {
-          key: null,
-          title: '扣除维持性开支后可用现金',
-          note: '常规营业收入 - 维持性支出（真实生活自由支配空间）',
+          title: '扣除必要开支后余额',
+          note: '日常收入 - 必要开支（真正能自由支配的空间）',
           valText: `${metrics.freeCashAfterEssential >= 0 ? '+' : ''}${formatMoney(metrics.freeCashAfterEssential)}`,
           valColor: metrics.freeCashAfterEssential >= 0 ? '#60A5FA' : '#F87171',
           deltaHtml: formatMomDeltaHtml(metrics.freeCashAfterEssential, prevMetrics.freeCashAfterEssential, true)
         },
         {
           key: null,
-          title: '自由现金流 (FCF / 净现金增加额)',
-          note: `总流入 - 总支出 - 还债（近3期均值 ${formatMoney(avg3.avgNetDelta)}，真正可拿去投资储蓄的余粮）`,
+          title: '本期实际结余',
+          note: `总进账 - 总花销${metrics.totalRepay > 0 ? ' - 还债' : ''}（近3期均值 ${formatMoney(avg3.avgNetDelta)}）`,
           valText: `${metrics.freeCashFlow >= 0 ? '+' : ''}${formatMoney(metrics.freeCashFlow)}`,
           valColor: metrics.freeCashFlow >= 0 ? '#34D399' : '#F87171',
           deltaHtml: formatMomDeltaHtml(metrics.freeCashFlow, prevMetrics.freeCashFlow, true),
@@ -3140,8 +3126,8 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
         },
         {
           key: 'deposit',
-          title: '周期储蓄率 & 强制存入累计',
-          note: `本期强制存入累计 ${formatMoney(metrics.totalDeposit)}（含外部与内部转存）`,
+          title: '本期储蓄率',
+          note: `本期已存入累计 ${formatMoney(metrics.totalDeposit)}（含外部与内部转存）`,
           valText: `${metrics.savingsRate.toFixed(1)}%`,
           valColor: metrics.savingsRate >= 30 ? '#6EE7B7' : (metrics.savingsRate >= 0 ? '#93C5FD' : '#FCA5A5'),
           deltaHtml: formatMomDeltaHtml(metrics.savingsRate, prevMetrics.savingsRate, true, true),
@@ -3170,7 +3156,7 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
       ].filter(Boolean).join(' ');
       const clickAttr = canExpand ? `onclick="toggleCashflowDrilldown('${r.key}')"` : '';
       const chevronHtml = canExpand
-        ? `<span class="cf-row-chevron">${isExpanded ? '▲ 收起明细' : `▼ ${r.items.length}项`}</span>`
+        ? `<span class="cf-row-chevron">${isExpanded ? '▲ 收起' : `▼ ${r.items.length}项`}</span>`
         : '';
 
       htmlParts.push(`

@@ -442,7 +442,7 @@ function computePeriodMetrics(startStr, endStr) {
       if (!inflowBySource[srcKey]) {
         inflowBySource[srcKey] = {
           name: label,
-          sourceType: '主营/常规收入',
+          sourceType: '日常收入',
           targetAccounts: new Set(),
           count: 0,
           amount: 0
