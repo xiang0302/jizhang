@@ -88,6 +88,8 @@ function cycleHomeLayoutMode() {
 }
 
 let suppressCardClickUntil = 0;
+let activeCardDragSession = null;
+let globalDragListenersBound = false;
 
 function showDragStatusBanner(text) {
   let banner = document.getElementById('dragStatusBanner');
@@ -105,7 +107,26 @@ function hideDragStatusBanner() {
   if (banner) banner.remove();
 }
 
+function ensureGlobalDragMouseListeners() {
+  if (globalDragListenersBound) return;
+  globalDragListenersBound = true;
+
+  window.addEventListener('mousemove', (e) => {
+    if (activeCardDragSession && typeof activeCardDragSession.onMove === 'function') {
+      activeCardDragSession.onMove(e);
+    }
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (activeCardDragSession && typeof activeCardDragSession.onEnd === 'function') {
+      activeCardDragSession.onEnd();
+    }
+  });
+}
+
 function bindHomeCardLongPressDrag() {
+  ensureGlobalDragMouseListeners();
+
   const grids = document.querySelectorAll('#homeCategoriesList .categories-grid[data-kind]');
   grids.forEach(gridEl => {
     const kind = gridEl.getAttribute('data-kind');
@@ -246,21 +267,9 @@ function bindHomeCardLongPressDrag() {
       }
     };
 
-    const onTouchStart = (e) => {
-      if (e.target.closest('button')) return;
-      const card = e.target.closest('.category-grid-card[data-cat-id]');
-      if (!card) return;
-      const pt = getPoint(e);
-      startX = pt.x;
-      startY = pt.y;
-      clearTimer();
-      pressTimer = setTimeout(() => {
-        startDragMode(card, pt);
-      }, 280);
-    };
-
     const onTouchEnd = () => {
       clearTimer();
+      activeCardDragSession = null;
       if (!draggingCard) return;
 
       if (floatingClone) {
@@ -281,7 +290,18 @@ function bindHomeCardLongPressDrag() {
       showToast('已保存新的排列顺序');
     };
 
-    gridEl.addEventListener('touchstart', onTouchStart, { passive: true });
+    gridEl.addEventListener('touchstart', (e) => {
+      if (e.target.closest('button')) return;
+      const card = e.target.closest('.category-grid-card[data-cat-id]');
+      if (!card) return;
+      const pt = getPoint(e);
+      startX = pt.x;
+      startY = pt.y;
+      clearTimer();
+      pressTimer = setTimeout(() => {
+        startDragMode(card, pt);
+      }, 280);
+    }, { passive: true });
     gridEl.addEventListener('touchmove', onTouchMove, { passive: false });
     gridEl.addEventListener('touchend', onTouchEnd);
     gridEl.addEventListener('touchcancel', onTouchEnd);
@@ -294,10 +314,9 @@ function bindHomeCardLongPressDrag() {
       startX = pt.x;
       startY = pt.y;
       clearTimer();
+      activeCardDragSession = { onMove: onTouchMove, onEnd: onTouchEnd };
       pressTimer = setTimeout(() => startDragMode(card, pt), 280);
     });
-    window.addEventListener('mousemove', onTouchMove);
-    window.addEventListener('mouseup', onTouchEnd);
   });
 }
 
@@ -331,6 +350,7 @@ async function initApp() {
       categories: Array.isArray(loaded.categories) ? loaded.categories : [],
       transactions: Array.isArray(loaded.transactions) ? loaded.transactions : [],
       transfers: Array.isArray(loaded.transfers) ? loaded.transfers : [],
+      deletedIds: loaded.deletedIds && typeof loaded.deletedIds === 'object' ? loaded.deletedIds : {},
       updatedAt: Number(loaded.updatedAt) || 0
     };
     saveState(true);
@@ -1117,6 +1137,7 @@ function deleteTransferFromDetail(trId) {
     '撤销账户互转',
     '确定要撤销这笔账户互转记录吗？撤销后对应转出与转入账户余额将自动恢复。',
     function () {
+      markEntityDeleted(trId);
       appState.transfers = appState.transfers.filter(t => t.id !== trId);
       saveState();
       renderAll();
@@ -2025,14 +2046,24 @@ function confirmDeleteAccount(deleteHistory) {
   const id = pendingDeleteAccountId;
   if (!id) return;
 
+  markEntityDeleted(id);
+
   if (deleteHistory) {
+    appState.transactions.forEach(t => {
+      if (t.accountId === id || t.fromAccountId === id) markEntityDeleted(t.id);
+    });
+    appState.transfers.forEach(t => {
+      if (t.fromAccountId === id || t.toAccountId === id) markEntityDeleted(t.id);
+    });
     appState.transactions = appState.transactions.filter(t => t.accountId !== id && t.fromAccountId !== id);
     appState.transfers = appState.transfers.filter(t => t.fromAccountId !== id && t.toAccountId !== id);
   }
 
   appState.categories.forEach(c => {
-    if (c.defaultAccountId === id) c.defaultAccountId = '';
-    if (c.fromAccountId === id) c.fromAccountId = null;
+    let changed = false;
+    if (c.defaultAccountId === id) { c.defaultAccountId = ''; changed = true; }
+    if (c.fromAccountId === id) { c.fromAccountId = null; changed = true; }
+    if (changed) c.updatedAt = Date.now();
   });
 
   appState.accounts = appState.accounts.filter(a => a.id !== id);
@@ -2248,6 +2279,7 @@ function openTransferHistoryModal() {
 }
 
 function deleteTransfer(trId) {
+  markEntityDeleted(trId);
   appState.transfers = appState.transfers.filter(t => t.id !== trId);
   saveState();
   openTransferHistoryModal();
@@ -2422,6 +2454,7 @@ function confirmDeleteCategory(deleteHistory) {
   const cat = appState.categories.find(c => c.id === pendingDeleteCategoryId);
   const catName = cat ? cat.name : '已删除项目';
 
+  markEntityDeleted(pendingDeleteCategoryId);
   appState.categories = appState.categories.filter(c => c.id !== pendingDeleteCategoryId);
   if (cat && cat.kind) {
     const cleanedOrder = getSortedCategoriesForKind(cat.kind)
@@ -2431,6 +2464,9 @@ function confirmDeleteCategory(deleteHistory) {
   }
 
   if (deleteHistory) {
+    appState.transactions.forEach(t => {
+      if (t.categoryId === pendingDeleteCategoryId) markEntityDeleted(t.id);
+    });
     appState.transactions = appState.transactions.filter(t => t.categoryId !== pendingDeleteCategoryId);
     showToast('已删除项目及所有历史账单，余额已重算');
   } else {
@@ -2668,6 +2704,7 @@ function saveEditSingleTx() {
 }
 
 function deleteSingleTx(txId) {
+  markEntityDeleted(txId);
   appState.transactions = appState.transactions.filter(t => t.id !== txId);
   saveState();
   openTxHistoryModal(activeHistoryCategoryId);
@@ -2700,12 +2737,14 @@ function importBackupJSON(event) {
         showToast('备份文件格式无效，请选择正确的 JSON 备份');
         return;
       }
+      const now = Date.now();
       appState = {
-        accounts: imported.accounts,
-        categories: imported.categories,
-        transactions: imported.transactions,
-        transfers: Array.isArray(imported.transfers) ? imported.transfers : [],
-        updatedAt: Date.now()
+        accounts: imported.accounts.map(x => ({ ...x, updatedAt: now })),
+        categories: imported.categories.map(x => ({ ...x, updatedAt: now })),
+        transactions: imported.transactions.map(x => ({ ...x, updatedAt: now })),
+        transfers: (Array.isArray(imported.transfers) ? imported.transfers : []).map(x => ({ ...x, updatedAt: now })),
+        deletedIds: {},
+        updatedAt: now
       };
       saveState();
       renderAll();
@@ -2723,7 +2762,15 @@ function promptClearAllData() {
     '清空所有数据重置',
     '确定要清空当前所有小账户、记账项目及历史流水吗？清空后所有数据将恢复为零且无法撤销。',
     function () {
-      resetToEmptyState();
+      const allIds = [
+        ...appState.accounts.map(a => a.id),
+        ...appState.categories.map(c => c.id),
+        ...appState.transactions.map(t => t.id),
+        ...appState.transfers.map(tr => tr.id)
+      ];
+      resetToEmptyState(true);
+      allIds.forEach(id => markEntityDeleted(id));
+      saveState();
       renderAll();
       showToast('已清空所有数据，账本已恢复为零');
     }
