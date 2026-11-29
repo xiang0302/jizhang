@@ -1,5 +1,5 @@
 /* ==========================================================================
-   cloud.js — 多模块 Google 云同步引擎 (双向删除同步 + 增量合并 + 防抖补推)
+   cloud.js — 多模块 Google 云同步引擎 (增量合并 + 防抖补推 + 自动降级登录)
    ========================================================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {
@@ -246,7 +246,6 @@ async function pushModuleToCloud(moduleKey, immediate = false) {
   }
 
   rt.isPushing = true;
-  rt.pendingPush = false;
   const nowTs = Date.now();
   const docRef = getModuleDocRef(currentCloudUser.uid, moduleKey, cfg);
 
@@ -259,6 +258,7 @@ async function pushModuleToCloud(moduleKey, immediate = false) {
   try {
     await setDoc(docRef, basePayload, { merge: true });
     rt.lastSyncedJson = serialized;
+    rt.pendingPush = false;
     notifyModuleStatus(moduleKey, 'synced', `云端已同步 (${formatHHMM(nowTs)})`);
   } catch (err) {
     rt.pendingPush = true;
@@ -312,7 +312,7 @@ async function connectModuleWithUser(moduleKey, user) {
       const remoteUpdatedAt = Number(rawDoc.updatedAt) || extractModuleUpdatedAt(moduleKey, remoteData) || 0;
       const remoteJson = serializeModuleData(moduleKey, remoteData);
 
-      if ((remoteHasData || localHasData) && typeof cfg.mergeWithLocal === 'function') {
+      if (remoteHasData && localHasData && typeof cfg.mergeWithLocal === 'function') {
         const merged = cfg.mergeWithLocal(localState, remoteData);
         const mergedJson = serializeModuleData(moduleKey, merged);
 
@@ -448,13 +448,11 @@ window.scheduleCloudPush = function (moduleKey = 'ledger') {
     return;
   }
 
-  if (rt.status.state !== 'syncing') {
-    notifyModuleStatus(moduleKey, 'syncing', '正在保存更改...');
-  }
+  notifyModuleStatus(moduleKey, 'syncing', '正在保存更改...');
   clearTimeout(rt.pushTimer);
   rt.pushTimer = setTimeout(() => {
     pushModuleToCloud(moduleKey, false);
-  }, 500);
+  }, 450);
 };
 
 window.retryCloudSyncNow = async function () {
