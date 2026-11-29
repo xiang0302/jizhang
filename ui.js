@@ -324,7 +324,8 @@ async function initApp() {
       accounts: Array.isArray(loaded.accounts) ? loaded.accounts : [],
       categories: Array.isArray(loaded.categories) ? loaded.categories : [],
       transactions: Array.isArray(loaded.transactions) ? loaded.transactions : [],
-      transfers: Array.isArray(loaded.transfers) ? loaded.transfers : []
+      transfers: Array.isArray(loaded.transfers) ? loaded.transfers : [],
+      updatedAt: Number(loaded.updatedAt) || 0
     };
     saveState(true);
   } else {
@@ -339,6 +340,9 @@ async function initApp() {
   bindAccountBalanceSync();
   renderAll();
 
+  if (typeof registerLedgerCloudModule === 'function') {
+    registerLedgerCloudModule();
+  }
   if (typeof window.initFirebaseCloudSync === 'function') {
     window.initFirebaseCloudSync();
   }

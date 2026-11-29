@@ -29,7 +29,8 @@ let appState = {
   accounts: [],
   categories: [],
   transactions: [],
-  transfers: []
+  transfers: [],
+  updatedAt: 0
 };
 
 /* ==========================================================================
@@ -128,20 +129,71 @@ function resetToEmptyState(skipCloud = false) {
     accounts: [],
     categories: [],
     transactions: [],
-    transfers: []
+    transfers: [],
+    updatedAt: skipCloud ? 0 : Date.now()
   };
   saveState(skipCloud);
 }
 
 function saveState(skipCloud = false) {
+  if (!skipCloud) {
+    appState.updatedAt = Date.now();
+  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
   } catch (e) {}
   writeToIDB(appState);
 
   if (!skipCloud && typeof window.scheduleCloudPush === 'function') {
-    window.scheduleCloudPush();
+    window.scheduleCloudPush('ledger');
   }
+}
+
+function serializeLedgerForSync(st) {
+  return JSON.stringify({
+    accounts: Array.isArray(st?.accounts) ? st.accounts : [],
+    categories: Array.isArray(st?.categories) ? st.categories : [],
+    transactions: Array.isArray(st?.transactions) ? st.transactions : [],
+    transfers: Array.isArray(st?.transfers) ? st.transfers : []
+  });
+}
+
+function registerLedgerCloudModule() {
+  if (typeof window.registerCloudModule !== 'function') return;
+  window.registerCloudModule('ledger', {
+    label: '资产账本',
+    getState: () => appState,
+    hasData: (st) => Boolean(
+      st && (
+        (st.accounts && st.accounts.length > 0) ||
+        (st.categories && st.categories.length > 0) ||
+        (st.transactions && st.transactions.length > 0) ||
+        (st.transfers && st.transfers.length > 0)
+      )
+    ),
+    getUpdatedAt: (st) => Number(st?.updatedAt) || 0,
+    serialize: (st) => serializeLedgerForSync(st),
+    parseRemote: (raw) => ({
+      accounts: Array.isArray(raw.accounts) ? raw.accounts : [],
+      categories: Array.isArray(raw.categories) ? raw.categories : [],
+      transactions: Array.isArray(raw.transactions) ? raw.transactions : [],
+      transfers: Array.isArray(raw.transfers) ? raw.transfers : [],
+      updatedAt: Number(raw.updatedAt) || 0
+    }),
+    applyRemoteState: (remoteState, meta) => {
+      appState = {
+        accounts: remoteState.accounts,
+        categories: remoteState.categories,
+        transactions: remoteState.transactions,
+        transfers: remoteState.transfers,
+        updatedAt: Number(meta?.updatedAt || remoteState.updatedAt || Date.now())
+      };
+      saveState(true);
+      if (typeof renderAll === 'function') {
+        renderAll();
+      }
+    }
+  });
 }
 
 function generateId(prefix) {
