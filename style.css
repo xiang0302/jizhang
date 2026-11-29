@@ -3478,3 +3478,172 @@ button:active {
   font-size: 10.5px !important;
   border-radius: 6px !important;
 }
+
+/* ==========================================================================
+   v33：丰富版现金流与利润表样式（日均节奏条 + 分组行 + 环比% + 点击展开明细）
+   ========================================================================== */
+.cf-rhythm-strip {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  background: rgba(9, 14, 26, 0.52);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 10px 8px;
+  margin-bottom: 12px;
+}
+
+.cf-rhythm-cell {
+  flex: 1;
+  text-align: center;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.cf-rhythm-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+
+.cf-rhythm-val {
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cf-rhythm-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cf-rhythm-divider {
+  width: 1px;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+
+.cf-group-divider-row td {
+  background: rgba(24, 34, 53, 0.72) !important;
+  color: #93C5FD !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  padding: 7px 8px !important;
+  letter-spacing: 0.3px;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.cf-expandable-row {
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.cf-expandable-row:hover td {
+  background: rgba(59, 130, 246, 0.06);
+}
+
+.cf-highlight-row td {
+  background: rgba(16, 185, 129, 0.07);
+}
+
+.cf-row-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cf-row-chevron {
+  font-size: 10px;
+  font-weight: 700;
+  color: #60A5FA;
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(96, 165, 250, 0.25);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.cf-delta-cell {
+  vertical-align: middle;
+}
+
+.mom-pct-sub {
+  display: block;
+  font-size: 10px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.cf-drilldown-row td {
+  padding: 4px 4px 12px !important;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.cf-drilldown-box {
+  background: rgba(9, 14, 26, 0.62);
+  border: 1px solid rgba(96, 165, 250, 0.24);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cf-drilldown-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding-bottom: 5px;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.14);
+}
+
+.cf-drilldown-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.cf-drilldown-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cf-drilldown-name {
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cf-drilldown-meta {
+  font-size: 10px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 1px 5px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.cf-drilldown-right {
+  text-align: right;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cf-drilldown-pct {
+  font-size: 10.5px;
+  color: #93C5FD;
+  margin-left: 5px;
+}

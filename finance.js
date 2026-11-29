@@ -389,6 +389,11 @@ function getAccountMonthInflow(accId) {
 
 function computePeriodMetrics(startStr, endStr) {
   const periodTxs = appState.transactions.filter(tx => tx.date && tx.date >= startStr && tx.date <= endStr);
+  const periodTransfers = appState.transfers.filter(tr => tr.date && tr.date >= startStr && tr.date <= endStr);
+
+  const sDt = parseDateISO(startStr);
+  const eDt = parseDateISO(endStr);
+  const periodDays = Math.max(1, Math.round((eDt - sDt) / (1000 * 60 * 60 * 24)) + 1);
 
   let totalIncome = 0;
   let externalDeposit = 0;
@@ -397,9 +402,31 @@ function computePeriodMetrics(startStr, endStr) {
   let discretionaryExpense = 0;
   let totalDeposit = 0;
   let totalRepay = 0;
+  let totalTransfer = 0;
+
+  for (const tr of periodTransfers) {
+    totalTransfer += Number(tr.amount) || 0;
+  }
 
   const expenseByCategory = {};
   const inflowBySource = {};
+  const breakdownGroups = {
+    income: {},
+    externalDeposit: {},
+    internalDeposit: {},
+    essential: {},
+    discretionary: {},
+    deposit: {},
+    repay: {}
+  };
+
+  const pushGroupItem = (groupKey, label, amt, meta = '') => {
+    if (!breakdownGroups[groupKey][label]) {
+      breakdownGroups[groupKey][label] = { name: label, amount: 0, count: 0, meta };
+    }
+    breakdownGroups[groupKey][label].amount += amt;
+    breakdownGroups[groupKey][label].count += 1;
+  };
 
   for (const tx of periodTxs) {
     const amt = Number(tx.amount) || 0;
@@ -410,6 +437,7 @@ function computePeriodMetrics(startStr, endStr) {
 
     if (tx.kind === 'income') {
       totalIncome += amt;
+      pushGroupItem('income', label, amt, targetAccName);
       const srcKey = `income_${label}`;
       if (!inflowBySource[srcKey]) {
         inflowBySource[srcKey] = {
@@ -426,8 +454,10 @@ function computePeriodMetrics(startStr, endStr) {
     } else if (tx.kind === 'expense') {
       if (tx.subType === 'discretionary') {
         discretionaryExpense += amt;
+        pushGroupItem('discretionary', label, amt, targetAccName);
       } else {
         essentialExpense += amt;
+        pushGroupItem('essential', label, amt, targetAccName);
       }
       if (!expenseByCategory[label]) {
         expenseByCategory[label] = { name: label, amount: 0, subType: tx.subType || 'essential' };
@@ -435,8 +465,10 @@ function computePeriodMetrics(startStr, endStr) {
       expenseByCategory[label].amount += amt;
     } else if (tx.kind === 'deposit') {
       totalDeposit += amt;
+      pushGroupItem('deposit', label, amt, tx.sourceMode === 'internal' ? '内部转存' : '外部存入');
       if (tx.sourceMode !== 'internal') {
         externalDeposit += amt;
+        pushGroupItem('externalDeposit', label, amt, targetAccName);
         const srcKey = `ext_${label}`;
         if (!inflowBySource[srcKey]) {
           inflowBySource[srcKey] = {
@@ -452,9 +484,11 @@ function computePeriodMetrics(startStr, endStr) {
         inflowBySource[srcKey].targetAccounts.add(targetAccName);
       } else {
         internalDeposit += amt;
+        pushGroupItem('internalDeposit', label, amt, targetAccName);
       }
     } else if (tx.kind === 'repay') {
       totalRepay += amt;
+      pushGroupItem('repay', label, amt, targetAccName);
     }
   }
 
@@ -463,9 +497,28 @@ function computePeriodMetrics(startStr, endStr) {
   const netProfit = totalIncome - totalExpense;
   const totalWealthCreated = totalNewInflow - totalExpense;
   const freeCashAfterEssential = totalIncome - essentialExpense;
+  // 自由现金流（扣除全部消费与偿债支出后真正可自由支配的余粮）
+  const freeCashFlow = totalNewInflow - totalExpense - totalRepay;
+  // 实际流动现金池净变动（不计入锁定/外部未进流动池的差异，直观反映真实余粮）
+  const netCashFlow = totalNewInflow - totalExpense - totalRepay;
+
   const savingsRate = totalNewInflow > 0
     ? Number((((totalNewInflow - totalExpense) / totalNewInflow) * 100).toFixed(1))
     : 0;
+  const discretionaryExpenseRatio = totalExpense > 0
+    ? Number(((discretionaryExpense / totalExpense) * 100).toFixed(1))
+    : 0;
+  const discretionaryInflowRatio = totalNewInflow > 0
+    ? Number(((discretionaryExpense / totalNewInflow) * 100).toFixed(1))
+    : 0;
+
+  const dailyInflow = Number((totalNewInflow / periodDays).toFixed(2));
+  const dailyExpense = Number((totalExpense / periodDays).toFixed(2));
+  const dailyNet = Number((totalWealthCreated / periodDays).toFixed(2));
+
+  const sortGroup = (obj) => Object.values(obj)
+    .map(item => ({ ...item, amount: Number(item.amount.toFixed(2)) }))
+    .sort((a, b) => b.amount - a.amount);
 
   const fundSourcesList = Object.values(inflowBySource)
     .map(item => ({
@@ -477,9 +530,11 @@ function computePeriodMetrics(startStr, endStr) {
 
   return {
     periodTxs,
+    periodDays,
     totalIncome: Number(totalIncome.toFixed(2)),
     externalDeposit: Number(externalDeposit.toFixed(2)),
     internalDeposit: Number(internalDeposit.toFixed(2)),
+    totalTransfer: Number(totalTransfer.toFixed(2)),
     totalNewInflow: Number(totalNewInflow.toFixed(2)),
     essentialExpense: Number(essentialExpense.toFixed(2)),
     discretionaryExpense: Number(discretionaryExpense.toFixed(2)),
@@ -489,9 +544,43 @@ function computePeriodMetrics(startStr, endStr) {
     netProfit: Number(netProfit.toFixed(2)),
     totalWealthCreated: Number(totalWealthCreated.toFixed(2)),
     freeCashAfterEssential: Number(freeCashAfterEssential.toFixed(2)),
+    freeCashFlow: Number(freeCashFlow.toFixed(2)),
+    netCashFlow: Number(netCashFlow.toFixed(2)),
     savingsRate,
+    discretionaryExpenseRatio,
+    discretionaryInflowRatio,
+    dailyInflow,
+    dailyExpense,
+    dailyNet,
     expenseByCategory: Object.values(expenseByCategory).sort((a, b) => b.amount - a.amount),
-    fundSourcesList
+    fundSourcesList,
+    categoryBreakdowns: {
+      income: sortGroup(breakdownGroups.income),
+      externalDeposit: sortGroup(breakdownGroups.externalDeposit),
+      internalDeposit: sortGroup(breakdownGroups.internalDeposit),
+      essential: sortGroup(breakdownGroups.essential),
+      discretionary: sortGroup(breakdownGroups.discretionary),
+      deposit: sortGroup(breakdownGroups.deposit),
+      repay: sortGroup(breakdownGroups.repay),
+      allInflow: [...sortGroup(breakdownGroups.income), ...sortGroup(breakdownGroups.externalDeposit)].sort((a, b) => b.amount - a.amount),
+      allExpense: Object.values(expenseByCategory).map(x => ({ name: x.name, amount: Number(x.amount.toFixed(2)), count: 0, meta: x.subType === 'discretionary' ? '非必要' : '维持' })).sort((a, b) => b.amount - a.amount)
+    }
+  };
+}
+
+function computeRecentPeriodsAverage(bounds, count = 3) {
+  const series = computeWealthTrendSeries(bounds, count);
+  if (!series || series.length === 0) {
+    return { avgInflow: 0, avgExpense: 0, avgNetDelta: 0 };
+  }
+  const n = series.length;
+  const sumIn = series.reduce((s, x) => s + (Number(x.inflow) || 0), 0);
+  const sumEx = series.reduce((s, x) => s + (Number(x.expense) || 0), 0);
+  const sumNet = series.reduce((s, x) => s + ((Number(x.inflow) || 0) - (Number(x.expense) || 0)), 0);
+  return {
+    avgInflow: Number((sumIn / n).toFixed(2)),
+    avgExpense: Number((sumEx / n).toFixed(2)),
+    avgNetDelta: Number((sumNet / n).toFixed(2))
   };
 }
 

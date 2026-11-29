@@ -1087,28 +1087,8 @@ function renderDetailView() {
   document.getElementById('donutCenterTotal').textContent = formatMoney(metrics.totalExpense);
   renderExpenseDonutChart(metrics, prevMetrics);
 
-  // 渲染第 5 板块：现金流与利润表（含较上期环比变动）
-  document.getElementById('tableIncome').textContent = `+${formatMoney(metrics.totalIncome)}`;
-  renderMomDeltaCell('tableIncomeDelta', metrics.totalIncome - prevMetrics.totalIncome, true);
-
-  const netProfitEl = document.getElementById('tableNetProfit');
-  netProfitEl.textContent = `${metrics.netProfit >= 0 ? '+' : ''}${formatMoney(metrics.netProfit)}`;
-  netProfitEl.style.color = metrics.netProfit >= 0 ? '#34D399' : '#F87171';
-  renderMomDeltaCell('tableNetProfitDelta', metrics.netProfit - prevMetrics.netProfit, true);
-
-  document.getElementById('tableEssential').textContent = `-${formatMoney(metrics.essentialExpense)}`;
-  renderMomDeltaCell('tableEssentialDelta', metrics.essentialExpense - prevMetrics.essentialExpense, false);
-
-  document.getElementById('tableDiscretionary').textContent = `-${formatMoney(metrics.discretionaryExpense)}`;
-  renderMomDeltaCell('tableDiscretionaryDelta', metrics.discretionaryExpense - prevMetrics.discretionaryExpense, false);
-
-  const freeCashEl = document.getElementById('tableFreeCash');
-  freeCashEl.textContent = `${metrics.freeCashAfterEssential >= 0 ? '+' : ''}${formatMoney(metrics.freeCashAfterEssential)}`;
-  freeCashEl.style.color = metrics.freeCashAfterEssential >= 0 ? '#60A5FA' : '#F87171';
-  renderMomDeltaCell('tableFreeCashDelta', metrics.freeCashAfterEssential - prevMetrics.freeCashAfterEssential, true);
-
-  document.getElementById('tableDepositTotal').textContent = formatMoney(metrics.totalDeposit);
-  renderMomDeltaCell('tableDepositDelta', metrics.totalDeposit - prevMetrics.totalDeposit, true);
+  // 渲染第 5 板块：丰富版现金流与利润表（日均节奏 + 近3期均值 + 较上期差额与% + 点击展开项目构成）
+  renderRichCashflowSection(metrics, prevMetrics, bounds);
 
   // 渲染净资产爬坡与收支对比趋势图
   renderWealthAndCashflowTrends(bounds);
@@ -2983,4 +2963,257 @@ function renderWealthAndCashflowTrends(bounds) {
       ${barsSvg}
     </svg>
   `;
+}
+
+let expandedCashflowRowKey = null;
+
+function toggleCashflowDrilldown(rowKey) {
+  expandedCashflowRowKey = (expandedCashflowRowKey === rowKey) ? null : rowKey;
+  renderDetailView();
+}
+
+function formatMomDeltaHtml(currVal, prevVal, higherIsGood = true, isPctPoint = false) {
+  const c = Number(currVal) || 0;
+  const p = Number(prevVal) || 0;
+  const diff = Number((c - p).toFixed(2));
+  if (Math.abs(diff) < 0.005) {
+    return `<span class="mom-delta-pill flat">持平 0.00</span>`;
+  }
+  const isPositive = diff > 0;
+  const isGood = higherIsGood ? isPositive : !isPositive;
+  const arrow = isPositive ? '↑' : '↓';
+  const sign = isPositive ? '+' : '-';
+
+  if (isPctPoint) {
+    return `<span class="mom-delta-pill ${isGood ? 'good' : 'warn'}">${sign}${Math.abs(diff).toFixed(1)}% ${arrow}</span>`;
+  }
+
+  let pctStr = '';
+  if (Math.abs(p) >= 0.01) {
+    const pct = ((diff / Math.abs(p)) * 100).toFixed(1);
+    pctStr = `<span class="mom-pct-sub">(${isPositive ? '+' : ''}${pct}%)</span>`;
+  } else {
+    pctStr = `<span class="mom-pct-sub">(新增)</span>`;
+  }
+
+  return `
+    <span class="mom-delta-pill ${isGood ? 'good' : 'warn'}">${sign}${formatMoney(Math.abs(diff))} ${arrow}</span>
+    ${pctStr}
+  `;
+}
+
+function renderRichCashflowSection(metrics, prevMetrics, bounds) {
+  const avg3 = computeRecentPeriodsAverage(bounds, 3);
+
+  const dailyInEl = document.getElementById('cfDailyInflow');
+  const dailyExEl = document.getElementById('cfDailyExpense');
+  const dailyNetEl = document.getElementById('cfDailyNet');
+  const avgInEl = document.getElementById('cfAvgInflowHint');
+  const avgExEl = document.getElementById('cfAvgExpenseHint');
+  const daysEl = document.getElementById('cfPeriodDaysHint');
+
+  if (dailyInEl) dailyInEl.textContent = `+${formatMoney(metrics.dailyInflow)}/天`;
+  if (dailyExEl) dailyExEl.textContent = `${formatMoney(metrics.dailyExpense)}/天`;
+  if (dailyNetEl) {
+    dailyNetEl.textContent = `${metrics.dailyNet >= 0 ? '+' : '-'}${formatMoney(Math.abs(metrics.dailyNet))}/天`;
+    dailyNetEl.style.color = metrics.dailyNet >= 0 ? '#34D399' : '#F87171';
+  }
+  if (avgInEl) avgInEl.textContent = `近3期均流入 ${formatMoney(avg3.avgInflow)}`;
+  if (avgExEl) avgExEl.textContent = `近3期均支出 ${formatMoney(avg3.avgExpense)}`;
+  if (daysEl) daysEl.textContent = `按本周期 ${metrics.periodDays} 天折算`;
+
+  const tbody = document.getElementById('richCashflowTableBody');
+  if (!tbody) return;
+
+  const essInflowPct = metrics.totalNewInflow > 0 ? ((metrics.essentialExpense / metrics.totalNewInflow) * 100).toFixed(1) : '0.0';
+  const internalMoveTotal = Number((metrics.internalDeposit + metrics.totalTransfer).toFixed(2));
+  const prevInternalMoveTotal = Number(((prevMetrics.internalDeposit || 0) + (prevMetrics.totalTransfer || 0)).toFixed(2));
+
+  const sections = [
+    {
+      groupTitle: '一、资金流入与内部调拨结构',
+      rows: [
+        {
+          key: 'allInflow',
+          title: '周期新增总流入',
+          note: `常规收入 + 外部直接存入（近3期均值 ${formatMoney(avg3.avgInflow)}）`,
+          valText: `+${formatMoney(metrics.totalNewInflow)}`,
+          valColor: '#34D399',
+          deltaHtml: formatMomDeltaHtml(metrics.totalNewInflow, prevMetrics.totalNewInflow, true),
+          items: metrics.categoryBreakdowns.allInflow,
+          baseTotal: metrics.totalNewInflow
+        },
+        {
+          key: 'income',
+          title: '常规营业收入',
+          note: '工资、主副业及常规入账项目总和',
+          valText: `+${formatMoney(metrics.totalIncome)}`,
+          valColor: '#6EE7B7',
+          deltaHtml: formatMomDeltaHtml(metrics.totalIncome, prevMetrics.totalIncome, true),
+          items: metrics.categoryBreakdowns.income,
+          baseTotal: metrics.totalIncome
+        },
+        {
+          key: 'externalDeposit',
+          title: '外部直接注入',
+          note: '不经日常钱包直接增加净资产的存入（如公司代缴EPF）',
+          valText: `+${formatMoney(metrics.externalDeposit)}`,
+          valColor: '#818CF8',
+          deltaHtml: formatMomDeltaHtml(metrics.externalDeposit, prevMetrics.externalDeposit, true),
+          items: metrics.categoryBreakdowns.externalDeposit,
+          baseTotal: metrics.externalDeposit
+        },
+        {
+          key: 'internalDeposit',
+          title: '内部转存与账户调拨 (参考)',
+          note: `内部转存 ${formatMoney(metrics.internalDeposit)} + 账户互转 ${formatMoney(metrics.totalTransfer)}（左手倒右手，不计入新收入）`,
+          valText: formatMoney(internalMoveTotal),
+          valColor: '#94A3B8',
+          deltaHtml: formatMomDeltaHtml(internalMoveTotal, prevInternalMoveTotal, true),
+          items: metrics.categoryBreakdowns.internalDeposit,
+          baseTotal: metrics.internalDeposit
+        }
+      ]
+    },
+    {
+      groupTitle: '二、支出去向与消费节奏',
+      rows: [
+        {
+          key: 'essential',
+          title: '维持性支出 (刚需)',
+          note: `占周期总流入 ${essInflowPct}% · 保障基本生活运转的必需开支`,
+          valText: `-${formatMoney(metrics.essentialExpense)}`,
+          valColor: 'var(--essential-slate)',
+          deltaHtml: formatMomDeltaHtml(metrics.essentialExpense, prevMetrics.essentialExpense, false),
+          items: metrics.categoryBreakdowns.essential,
+          baseTotal: metrics.essentialExpense
+        },
+        {
+          key: 'discretionary',
+          title: '非必要支出 (弹性)',
+          note: `占总支出 ${metrics.discretionaryExpenseRatio}% · 占总流入 ${metrics.discretionaryInflowRatio}%`,
+          valText: `-${formatMoney(metrics.discretionaryExpense)}`,
+          valColor: 'var(--discretionary-amber)',
+          deltaHtml: formatMomDeltaHtml(metrics.discretionaryExpense, prevMetrics.discretionaryExpense, false),
+          items: metrics.categoryBreakdowns.discretionary,
+          baseTotal: metrics.discretionaryExpense
+        },
+        {
+          key: 'repay',
+          title: '偿还负债支出',
+          note: '用于归还信用卡或贷款本金的资金流出',
+          valText: `-${formatMoney(metrics.totalRepay)}`,
+          valColor: '#A5B4FC',
+          deltaHtml: formatMomDeltaHtml(metrics.totalRepay, prevMetrics.totalRepay, true),
+          items: metrics.categoryBreakdowns.repay,
+          baseTotal: metrics.totalRepay
+        }
+      ]
+    },
+    {
+      groupTitle: '三、核心盈利与自由现金流 (FCF)',
+      rows: [
+        {
+          key: null,
+          title: '账面营业净利润',
+          note: '常规营业收入 - 总支出（不含外部代缴及内部转存）',
+          valText: `${metrics.netProfit >= 0 ? '+' : ''}${formatMoney(metrics.netProfit)}`,
+          valColor: metrics.netProfit >= 0 ? '#34D399' : '#F87171',
+          deltaHtml: formatMomDeltaHtml(metrics.netProfit, prevMetrics.netProfit, true)
+        },
+        {
+          key: null,
+          title: '扣除维持性开支后可用现金',
+          note: '常规营业收入 - 维持性支出（真实生活自由支配空间）',
+          valText: `${metrics.freeCashAfterEssential >= 0 ? '+' : ''}${formatMoney(metrics.freeCashAfterEssential)}`,
+          valColor: metrics.freeCashAfterEssential >= 0 ? '#60A5FA' : '#F87171',
+          deltaHtml: formatMomDeltaHtml(metrics.freeCashAfterEssential, prevMetrics.freeCashAfterEssential, true)
+        },
+        {
+          key: null,
+          title: '自由现金流 (FCF / 净现金增加额)',
+          note: `总流入 - 总支出 - 还债（近3期均值 ${formatMoney(avg3.avgNetDelta)}，真正可拿去投资储蓄的余粮）`,
+          valText: `${metrics.freeCashFlow >= 0 ? '+' : ''}${formatMoney(metrics.freeCashFlow)}`,
+          valColor: metrics.freeCashFlow >= 0 ? '#34D399' : '#F87171',
+          deltaHtml: formatMomDeltaHtml(metrics.freeCashFlow, prevMetrics.freeCashFlow, true),
+          highlightRow: true
+        },
+        {
+          key: 'deposit',
+          title: '周期储蓄率 & 强制存入累计',
+          note: `本期强制存入累计 ${formatMoney(metrics.totalDeposit)}（含外部与内部转存）`,
+          valText: `${metrics.savingsRate.toFixed(1)}%`,
+          valColor: metrics.savingsRate >= 30 ? '#6EE7B7' : (metrics.savingsRate >= 0 ? '#93C5FD' : '#FCA5A5'),
+          deltaHtml: formatMomDeltaHtml(metrics.savingsRate, prevMetrics.savingsRate, true, true),
+          items: metrics.categoryBreakdowns.deposit,
+          baseTotal: metrics.totalDeposit
+        }
+      ]
+    }
+  ];
+
+  let htmlParts = [];
+  for (const sec of sections) {
+    htmlParts.push(`
+      <tr class="cf-group-divider-row">
+        <td colspan="3">${escapeHtml(sec.groupTitle)}</td>
+      </tr>
+    `);
+
+    for (const r of sec.rows) {
+      const canExpand = Boolean(r.key && Array.isArray(r.items) && r.items.length > 0);
+      const isExpanded = canExpand && expandedCashflowRowKey === r.key;
+      const rowClasses = [
+        canExpand ? 'cf-expandable-row' : '',
+        r.highlightRow ? 'cf-highlight-row' : '',
+        isExpanded ? 'is-expanded' : ''
+      ].filter(Boolean).join(' ');
+      const clickAttr = canExpand ? `onclick="toggleCashflowDrilldown('${r.key}')"` : '';
+      const chevronHtml = canExpand
+        ? `<span class="cf-row-chevron">${isExpanded ? '▲ 收起明细' : `▼ ${r.items.length}项`}</span>`
+        : '';
+
+      htmlParts.push(`
+        <tr class="${rowClasses}" ${clickAttr}>
+          <td>
+            <div class="cf-row-title-line">
+              <strong>${escapeHtml(r.title)}</strong>
+              ${chevronHtml}
+            </div>
+            <span class="table-sub-note">${escapeHtml(r.note)}</span>
+          </td>
+          <td class="num-col" style="color: ${r.valColor}; font-weight: 800;">${r.valText}</td>
+          <td class="num-col cf-delta-cell">${r.deltaHtml}</td>
+        </tr>
+      `);
+
+      if (isExpanded) {
+        const subItemsHtml = r.items.map(sub => {
+          const pct = r.baseTotal > 0 ? ((sub.amount / r.baseTotal) * 100).toFixed(1) + '%' : '';
+          return `
+            <div class="cf-drilldown-item">
+              <div class="cf-drilldown-left">
+                <span class="cf-drilldown-name">${escapeHtml(sub.name)}</span>
+                ${sub.meta ? `<span class="cf-drilldown-meta">${escapeHtml(sub.meta)}</span>` : ''}
+              </div>
+              <div class="cf-drilldown-right tabular-nums">
+                <strong>${formatMoney(sub.amount)}</strong>
+                ${pct ? `<span class="cf-drilldown-pct">${pct}</span>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        htmlParts.push(`
+          <tr class="cf-drilldown-row">
+            <td colspan="3">
+              <div class="cf-drilldown-box">${subItemsHtml}</div>
+            </td>
+          </tr>
+        `);
+      }
+    }
+  }
+
+  tbody.innerHTML = htmlParts.join('');
 }

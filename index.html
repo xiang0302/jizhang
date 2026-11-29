@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>智简账本 · 个人资产与现金流管理</title>
-  <link rel="stylesheet" href="style.css?v=32" />
+  <link rel="stylesheet" href="style.css?v=33" />
 </head>
 <body>
 
@@ -325,70 +325,43 @@
           </div>
         </div>
 
-        <!-- 5. 周期现金流与利润表 -->
+        <!-- 5. 周期现金流与利润表（全维度拆解 + 较上期金额/百分比 + 近3期均值 + 点击行展开明细） -->
         <div class="detail-card">
           <div class="detail-card-title">
             <span id="detailFinanceTableTitle">现金流与利润表</span>
-            <span class="badge-live-tag" id="detailMomCompareBadge">含较上期环比变动</span>
+            <span class="badge-live-tag" id="detailMomCompareBadge">含较上期变动与% · 点击行看明细</span>
           </div>
-          <table class="finance-table finance-table-mom tabular-nums">
+
+          <!-- 日均节奏与近3期均值参照条 -->
+          <div class="cf-rhythm-strip tabular-nums" id="cfRhythmStrip">
+            <div class="cf-rhythm-cell">
+              <div class="cf-rhythm-label">日均总流入</div>
+              <div class="cf-rhythm-val text-asset" id="cfDailyInflow">+0.00</div>
+              <div class="cf-rhythm-sub" id="cfAvgInflowHint">近3期均流入 0.00</div>
+            </div>
+            <div class="cf-rhythm-divider"></div>
+            <div class="cf-rhythm-cell">
+              <div class="cf-rhythm-label">日均消费支出</div>
+              <div class="cf-rhythm-val" style="color: #FBBF24;" id="cfDailyExpense">0.00</div>
+              <div class="cf-rhythm-sub" id="cfAvgExpenseHint">近3期均支出 0.00</div>
+            </div>
+            <div class="cf-rhythm-divider"></div>
+            <div class="cf-rhythm-cell">
+              <div class="cf-rhythm-label">日均净积累</div>
+              <div class="cf-rhythm-val" id="cfDailyNet">+0.00</div>
+              <div class="cf-rhythm-sub" id="cfPeriodDaysHint">统计共 30 天</div>
+            </div>
+          </div>
+
+          <table class="finance-table finance-table-mom cf-rich-table tabular-nums">
             <thead>
               <tr>
-                <th>报表项目</th>
+                <th>现金流与损益项目</th>
                 <th class="num-col">本期金额</th>
-                <th class="num-col">较上期变动</th>
+                <th class="num-col">较上期 (差额 / %)</th>
               </tr>
             </thead>
-            <tbody>
-              <tr>
-                <td>
-                  <strong>周期总收入</strong>
-                  <span class="table-sub-note">所选周期内所有“收入”类项目入账总和</span>
-                </td>
-                <td class="num-col text-asset" id="tableIncome">+0.00</td>
-                <td class="num-col" id="tableIncomeDelta">--</td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>净利润</strong>
-                  <span class="table-sub-note">周期总收入 - 周期总支出（“存入”与“还债”不扣减净利润）</span>
-                </td>
-                <td class="num-col" id="tableNetProfit">0.00</td>
-                <td class="num-col" id="tableNetProfitDelta">--</td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>维持性支出</strong>
-                  <span class="table-sub-note">所选周期内刚性生活必需支出总和</span>
-                </td>
-                <td class="num-col" style="color: var(--essential-slate);" id="tableEssential">0.00</td>
-                <td class="num-col" id="tableEssentialDelta">--</td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>非必要支出</strong>
-                  <span class="table-sub-note">所选周期内归类为“非必要”的弹性消费总和</span>
-                </td>
-                <td class="num-col" style="color: var(--discretionary-amber);" id="tableDiscretionary">0.00</td>
-                <td class="num-col" id="tableDiscretionaryDelta">--</td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>扣除维持性开支后可用现金</strong>
-                  <span class="table-sub-note">周期总收入 - 周期维持性支出（真实自由支配现金流）</span>
-                </td>
-                <td class="num-col" style="color: #60A5FA;" id="tableFreeCash">0.00</td>
-                <td class="num-col" id="tableFreeCashDelta">--</td>
-              </tr>
-              <tr>
-                <td>
-                  <strong>强制储蓄 / 存入总额</strong>
-                  <span class="table-sub-note">所选周期内所有“存入”类项目累计（参考项）</span>
-                </td>
-                <td class="num-col" style="color: var(--deposit-indigo);" id="tableDepositTotal">0.00</td>
-                <td class="num-col" id="tableDepositDelta">--</td>
-              </tr>
-            </tbody>
+            <tbody id="richCashflowTableBody"></tbody>
           </table>
         </div>
 
@@ -1115,8 +1088,8 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=32"></script>
-  <script src="ui.js?v=32"></script>
+  <script src="finance.js?v=33"></script>
+  <script src="ui.js?v=33"></script>
   <script type="module" src="cloud.js"></script>
 </body>
 </html>
