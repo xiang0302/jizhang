@@ -1720,20 +1720,6 @@ function buildPrintFinancialStatement(targetBounds = null) {
   `;
 }
 
-function renderMomDeltaCell(elId, diff, higherIsGood = true) {
-  const el = document.getElementById(elId);
-  if (!el) return;
-  const val = Number(diff) || 0;
-  if (Math.abs(val) < 0.005) {
-    el.innerHTML = `<span class="mom-delta-pill flat">持平 0.00</span>`;
-    return;
-  }
-  const isPositive = val > 0;
-  const isGood = higherIsGood ? isPositive : !isPositive;
-  const arrow = isPositive ? '↑' : '↓';
-  const sign = isPositive ? '+' : '-';
-  el.innerHTML = `<span class="mom-delta-pill ${isGood ? 'good' : 'warn'}">${sign}${formatMoney(Math.abs(val))} ${arrow}</span>`;
-}
 
 function renderExpenseDonutChart(metrics, prevMetrics = null) {
   const svg = document.getElementById('expenseDonutSvg');
