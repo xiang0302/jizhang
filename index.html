@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>智简账本 · 个人资产与现金流管理</title>
-  <link rel="stylesheet" href="style.css?v=26" />
+  <link rel="stylesheet" href="style.css?v=28" />
 </head>
 <body>
 
@@ -942,7 +942,10 @@
           <h3 class="modal-title" id="qrCategoryTitle">记一笔</h3>
           <span id="qrCategoryBadge" class="tag-pill" style="margin-top: 4px; display: inline-block;"></span>
         </div>
-        <button class="modal-close" onclick="closeModal('quickRecordModal')">&times;</button>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="switchQuickRecordToEdit()">编辑项目</button>
+          <button class="modal-close" onclick="closeModal('quickRecordModal')">&times;</button>
+        </div>
       </div>
 
       <form onsubmit="saveQuickRecordForm(event)">
@@ -1112,8 +1115,8 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=26"></script>
-  <script src="ui.js?v=26"></script>
+  <script src="finance.js?v=28"></script>
+  <script src="ui.js?v=28"></script>
   <script type="module" src="cloud.js"></script>
 </body>
 </html>

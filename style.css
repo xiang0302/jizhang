@@ -3128,3 +3128,231 @@ button:active {
   border-color: rgba(148, 163, 184, 0.34) !important;
   background: rgba(24, 34, 53, 0.55) !important;
 }
+
+/* ==========================================================================
+   v27：项目栏排法差异化强化 + 阶梯流展示框比例收敛
+   ========================================================================== */
+
+/* 1. 阶梯流 (layout-milestone)：收敛高度与内边距，做精炼紧凑的阶梯进度行 */
+#homeCategoriesList.layout-milestone .categories-grid {
+  grid-template-columns: 1fr !important;
+  gap: 7px !important;
+}
+
+#homeCategoriesList.layout-milestone .category-grid-card {
+  position: relative !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 9px 12px 11px 12px !important;
+  min-height: 54px !important;
+  gap: 8px !important;
+  border-radius: 12px !important;
+  border-left: 3px solid #34D399 !important;
+  background: rgba(16, 23, 38, 0.92) !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+
+#homeCategoriesList.layout-milestone .category-grid-card .cat-grid-top {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+}
+
+#homeCategoriesList.layout-milestone .category-grid-card .category-icon-box {
+  width: 28px !important;
+  height: 28px !important;
+  font-size: 12.5px !important;
+  border-radius: 8px !important;
+}
+
+#homeCategoriesList.layout-milestone .category-grid-card .category-action-btns {
+  display: none !important;
+}
+
+#homeCategoriesList.layout-milestone .category-grid-card .cat-grid-mid {
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+#homeCategoriesList.layout-milestone .category-grid-card .category-name {
+  font-size: 14px !important;
+  margin-bottom: 1px !important;
+}
+
+#homeCategoriesList.layout-milestone .category-grid-card .tag-pill {
+  font-size: 9.5px !important;
+  padding: 1px 6px !important;
+}
+
+#homeCategoriesList.layout-milestone .category-grid-card .cat-grid-bottom {
+  text-align: right !important;
+  flex-shrink: 0 !important;
+  padding-top: 0 !important;
+}
+
+#homeCategoriesList.layout-milestone .category-grid-card .category-month-sum {
+  font-size: 15.5px !important;
+  line-height: 1.15 !important;
+}
+
+#homeCategoriesList.layout-milestone .category-grid-card .category-sub {
+  font-size: 10px !important;
+  margin-top: 1px !important;
+}
+
+#homeCategoriesList.layout-milestone .category-grid-card::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 0 !important;
+  bottom: 0 !important;
+  height: 2.5px !important;
+  width: var(--progress-pct, 0%) !important;
+  background: linear-gradient(90deg, #34D399 0%, #60A5FA 100%) !important;
+  transition: width 0.3s ease !important;
+}
+
+/* 2. 焦点舱 (layout-bento)：首卡横跨两列突出重点，其余保持标准卡片 */
+#homeCategoriesList.layout-bento .categories-grid {
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 10px !important;
+}
+
+@media (min-width: 640px) {
+  #homeCategoriesList.layout-bento .categories-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 12px !important;
+  }
+}
+
+#homeCategoriesList.layout-bento .category-grid-card:first-child {
+  grid-column: span 2 !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 13px 15px !important;
+  background: linear-gradient(125deg, rgba(24, 34, 53, 0.96) 0%, rgba(15, 23, 42, 0.98) 65%, rgba(16, 185, 129, 0.14) 100%) !important;
+  border: 1px solid rgba(252, 211, 77, 0.32) !important;
+}
+
+#homeCategoriesList.layout-bento .category-grid-card:first-child .cat-grid-top {
+  display: contents !important;
+}
+
+#homeCategoriesList.layout-bento .category-grid-card:first-child .category-icon-box {
+  order: 1 !important;
+  width: 36px !important;
+  height: 36px !important;
+}
+
+#homeCategoriesList.layout-bento .category-grid-card:first-child .cat-grid-mid {
+  order: 2 !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+  margin-left: 10px !important;
+}
+
+#homeCategoriesList.layout-bento .category-grid-card:first-child .cat-grid-bottom {
+  order: 3 !important;
+  text-align: right !important;
+  margin-right: 4px !important;
+}
+
+#homeCategoriesList.layout-bento .category-grid-card:first-child .category-month-sum {
+  font-size: 18.5px !important;
+}
+
+#homeCategoriesList.layout-bento .category-grid-card:first-child .category-action-btns {
+  order: 4 !important;
+}
+
+/* 3. 混合排法 (layout-hybrid)：第一块保持双列卡，后续板块切换为紧凑横条清单 */
+#homeCategoriesList.layout-hybrid .cat-section:first-of-type .categories-grid {
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 10px !important;
+}
+
+#homeCategoriesList.layout-hybrid .cat-section:nth-of-type(n+2) .categories-grid {
+  grid-template-columns: 1fr !important;
+  gap: 7px !important;
+}
+
+#homeCategoriesList.layout-hybrid .cat-section:nth-of-type(n+2) .category-grid-card {
+  flex-direction: row !important;
+  align-items: center !important;
+  padding: 10px 12px !important;
+  gap: 10px !important;
+  border-radius: 12px !important;
+}
+
+#homeCategoriesList.layout-hybrid .cat-section:nth-of-type(n+2) .cat-grid-top {
+  display: contents !important;
+}
+
+#homeCategoriesList.layout-hybrid .cat-section:nth-of-type(n+2) .cat-grid-top .category-icon-box {
+  order: 1 !important;
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 13px !important;
+  flex-shrink: 0 !important;
+}
+
+#homeCategoriesList.layout-hybrid .cat-section:nth-of-type(n+2) .cat-grid-mid {
+  order: 2 !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+#homeCategoriesList.layout-hybrid .cat-section:nth-of-type(n+2) .cat-grid-mid .category-name {
+  margin-bottom: 1px !important;
+  font-size: 14px !important;
+}
+
+#homeCategoriesList.layout-hybrid .cat-section:nth-of-type(n+2) .cat-grid-bottom {
+  order: 3 !important;
+  text-align: right !important;
+  flex-shrink: 0 !important;
+  padding-top: 0 !important;
+}
+
+#homeCategoriesList.layout-hybrid .cat-section:nth-of-type(n+2) .cat-grid-bottom .category-month-sum {
+  font-size: 15.5px !important;
+}
+
+#homeCategoriesList.layout-hybrid .cat-section:nth-of-type(n+2) .cat-grid-top .category-action-btns {
+  order: 4 !important;
+  flex-shrink: 0 !important;
+}
+
+/* 4. 双列网格 (layout-grid)：规整对称双列，卡片方正克制 */
+#homeCategoriesList.layout-grid .categories-grid {
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 10px !important;
+}
+
+@media (min-width: 640px) {
+  #homeCategoriesList.layout-grid .categories-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 12px !important;
+  }
+}
+
+#homeCategoriesList.layout-grid .category-grid-card {
+  border-radius: 13px !important;
+  background: rgba(16, 23, 38, 0.92) !important;
+}
+
+/* 5. 三列紧凑网格 (layout-grid3)：紧凑三列，单屏容纳更多项目 */
+#homeCategoriesList.layout-grid3 .categories-grid {
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 7px !important;
+}
+
+@media (min-width: 640px) {
+  #homeCategoriesList.layout-grid3 .categories-grid {
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 10px !important;
+  }
+}
