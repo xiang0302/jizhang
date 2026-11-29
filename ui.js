@@ -530,42 +530,42 @@ function changeMonth(delta) {
 function buildCategoryCardHtml(cat, mKey, sectionTotal = 0, rankIndex = 0) {
   const catMonthTxs = appState.transactions.filter(t => t.categoryId === cat.id && t.date && t.date.startsWith(mKey));
   const monthSum = catMonthTxs.reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
-  const ratioPct = sectionTotal > 0 ? Math.min(100, Math.max(6, (monthSum / sectionTotal) * 100)) : 0;
+  const ratioPct = sectionTotal > 0 ? Math.min(100, Math.max(monthSum > 0 ? 6 : 0, (monthSum / sectionTotal) * 100)) : 0;
 
   let badgeClass = 'badge-essential';
-  let badgeText = '维持性支出';
-  let iconChar = '支';
+  let badgeText = '维持';
+  let accentColor = '#38BDF8';
   let amountColor = 'var(--text-primary)';
   let amountPrefix = '';
 
   if (cat.kind === 'expense') {
     if (cat.subType === 'discretionary') {
       badgeClass = 'badge-discretionary';
-      badgeText = '非必要支出';
-      iconChar = '玩';
+      badgeText = '非必要';
+      accentColor = '#FBBF24';
       amountColor = 'var(--discretionary-amber)';
     } else {
       badgeClass = 'badge-essential';
-      badgeText = '维持性支出';
-      iconChar = '刚';
+      badgeText = '维持';
+      accentColor = '#38BDF8';
     }
     amountPrefix = monthSum > 0 ? '-' : '';
   } else if (cat.kind === 'income') {
     badgeClass = 'badge-income';
     badgeText = '收入';
-    iconChar = '收';
+    accentColor = '#34D399';
     amountColor = '#34D399';
     amountPrefix = monthSum > 0 ? '+' : '';
   } else if (cat.kind === 'deposit') {
     badgeClass = 'badge-deposit';
-    badgeText = cat.sourceMode === 'internal' ? '存入·互转' : '存入·外部';
-    iconChar = '存';
+    badgeText = cat.sourceMode === 'internal' ? '互转存' : '外部存';
+    accentColor = '#818CF8';
     amountColor = 'var(--deposit-indigo)';
     amountPrefix = monthSum > 0 ? '+' : '';
   } else if (cat.kind === 'repay') {
     badgeClass = 'badge-deposit';
-    badgeText = '还债减债';
-    iconChar = '还';
+    badgeText = '还债';
+    accentColor = '#818CF8';
     amountColor = 'var(--deposit-indigo)';
     amountPrefix = monthSum > 0 ? '-' : '';
   }
@@ -575,14 +575,12 @@ function buildCategoryCardHtml(cat, mKey, sectionTotal = 0, rankIndex = 0) {
   const pctText = sectionTotal > 0 && monthSum > 0 ? ` · ${((monthSum / sectionTotal) * 100).toFixed(0)}%` : '';
 
   return `
-    <div class="category-grid-card" data-cat-id="${cat.id}" style="--progress-pct: ${ratioPct.toFixed(1)}%;" onclick="if(Date.now() < suppressCardClickUntil) return; openQuickRecordModal('${cat.id}')">
-      <div class="cat-grid-top">
-        <div class="category-icon-box ${badgeClass}">${iconChar}</div>
-      </div>
-
+    <div class="category-grid-card" data-cat-id="${cat.id}" style="--progress-pct: ${ratioPct.toFixed(1)}%; --cat-accent: ${accentColor};" onclick="if(Date.now() < suppressCardClickUntil) return; openQuickRecordModal('${cat.id}')">
       <div class="cat-grid-mid">
-        <div class="category-name" title="${escapeHtml(cat.name)}">${escapeHtml(cat.name)}<span class="milestone-rank-chip tabular-nums">#${rankIndex + 1}</span></div>
-        <span class="tag-pill ${badgeClass}">${badgeText}</span>
+        <div class="cat-card-head">
+          <div class="category-name" title="${escapeHtml(cat.name)}">${escapeHtml(cat.name)}</div>
+          <span class="tag-pill ${badgeClass}">${badgeText}</span>
+        </div>
       </div>
 
       <div class="cat-grid-bottom">
