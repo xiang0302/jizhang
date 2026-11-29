@@ -3994,3 +3994,55 @@ button:active {
 .acc-clean-pnl.is-flat {
   color: var(--text-muted);
 }
+
+/* ==========================================================================
+   v38：账户明细扁平单列表 + 账户行内分类标签（流动资金 / 投资持仓 / 长期锁仓）
+   ========================================================================== */
+.acc-flat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.acc-flat-list .acc-clean-row {
+  background: rgba(9, 14, 26, 0.42);
+  border: 1px solid rgba(148, 163, 184, 0.1);
+  border-radius: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+}
+
+.acc-flat-list .acc-clean-row:last-child {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+}
+
+.acc-cat-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1.5px 6px;
+  border-radius: 5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.acc-cat-tag.tag-liquid {
+  color: #34D399;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.acc-cat-tag.tag-invest {
+  color: #60A5FA;
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.acc-cat-tag.tag-locked {
+  color: #A78BFA;
+  background: rgba(167, 139, 250, 0.14);
+}
+
+.acc-cat-tag.tag-debt {
+  color: #F87171;
+  background: rgba(248, 113, 113, 0.14);
+}

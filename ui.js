@@ -908,122 +908,78 @@ function renderDetailView() {
   if (snap.accountDetails.length === 0) {
     detailAccEl.innerHTML = `<div class="empty-state">暂无小账户</div>`;
   } else {
-    const pools = [
-      {
-        key: 'liquid',
-        title: '流动资金',
-        dotColor: '#34D399',
-        isDebtPool: false,
-        items: snap.accountDetails.filter(a => a.type !== 'liability' && !a.isInvestment && !isLockedPoolAccount(a))
-      },
-      {
-        key: 'invest',
-        title: '投资持仓',
-        dotColor: '#60A5FA',
-        isDebtPool: false,
-        items: snap.accountDetails.filter(a => a.type !== 'liability' && a.isInvestment)
-      },
-      {
-        key: 'locked',
-        title: '长期锁仓',
-        dotColor: '#A78BFA',
-        isDebtPool: false,
-        items: snap.accountDetails.filter(a => a.type !== 'liability' && !a.isInvestment && isLockedPoolAccount(a))
-      },
-      {
-        key: 'debt',
-        title: '负债账户',
-        dotColor: '#F87171',
-        isDebtPool: true,
-        items: snap.accountDetails.filter(a => a.type === 'liability')
-      }
-    ].filter(p => p.items.length > 0);
+    // 保持与顶部配置条一致的排序：流动资金 -> 投资持仓 -> 长期锁仓 -> 负债
+    const getAccPoolMeta = (acc) => {
+      if (acc.type === 'liability') return { order: 3, label: '负债', cls: 'tag-debt' };
+      if (acc.isInvestment) return { order: 1, label: '投资持仓', cls: 'tag-invest' };
+      if (isLockedPoolAccount(acc)) return { order: 2, label: '长期锁仓', cls: 'tag-locked' };
+      return { order: 0, label: '流动资金', cls: 'tag-liquid' };
+    };
 
-    detailAccEl.innerHTML = pools.map(pool => {
-      const poolSum = pool.items.reduce((s, a) => s + (Number(a.currentBalance) || 0), 0);
-      const poolShareText = pool.isDebtPool
-        ? (snap.totalAssets > 0 ? `负债率 ${((poolSum / snap.totalAssets) * 100).toFixed(1)}%` : '')
-        : (snap.totalAssets > 0 ? `${((poolSum / snap.totalAssets) * 100).toFixed(1)}%` : '0%');
-      const poolSumDisplay = pool.isDebtPool
-        ? (poolSum > 0 ? '-' + formatMoney(poolSum) : '0.00')
-        : formatMoney(poolSum);
+    const sortedAccounts = [...snap.accountDetails].sort((a, b) => {
+      return getAccPoolMeta(a).order - getAccPoolMeta(b).order;
+    });
 
-      const rowsHtml = pool.items.map(acc => {
-        const isDebt = acc.type === 'liability';
-        const displayBal = isDebt
-          ? (acc.currentBalance > 0 ? '-' + formatMoney(acc.currentBalance) : '0.00')
-          : formatMoney(acc.currentBalance);
-        const sharePctStr = (!isDebt && snap.totalAssets > 0)
-          ? `${((acc.currentBalance / snap.totalAssets) * 100).toFixed(1)}%`
-          : '';
+    detailAccEl.innerHTML = `<div class="acc-flat-list">` + sortedAccounts.map(acc => {
+      const meta = getAccPoolMeta(acc);
+      const isDebt = acc.type === 'liability';
+      const displayBal = isDebt
+        ? (acc.currentBalance > 0 ? '-' + formatMoney(acc.currentBalance) : '0.00')
+        : formatMoney(acc.currentBalance);
+      const sharePctStr = (!isDebt && snap.totalAssets > 0)
+        ? `${((acc.currentBalance / snap.totalAssets) * 100).toFixed(1)}%`
+        : '';
 
-        if (acc.isInvestment && !isDebt) {
-          const cost = Number(acc.costBalance) || 0;
-          const valued = acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue));
-          const val = valued ? Number(acc.currentBalance) : cost;
-          const pnl = valued ? Number((val - cost).toFixed(2)) : 0;
-          const pnlPct = valued && cost > 0 ? ((pnl / cost) * 100).toFixed(2) : null;
-          let pnlClass = 'is-flat';
-          let pnlText = '未录入现值';
-          if (valued) {
-            if (pnl >= 0) {
-              pnlClass = 'is-gain';
-              pnlText = `+${formatMoney(pnl)}${pnlPct !== null ? ` (+${pnlPct}%)` : ''}`;
-            } else {
-              pnlClass = 'is-loss';
-              pnlText = `-${formatMoney(Math.abs(pnl))}${pnlPct !== null ? ` (${pnlPct}%)` : ''}`;
-            }
+      if (acc.isInvestment && !isDebt) {
+        const cost = Number(acc.costBalance) || 0;
+        const valued = acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue));
+        const val = valued ? Number(acc.currentBalance) : cost;
+        const pnl = valued ? Number((val - cost).toFixed(2)) : 0;
+        const pnlPct = valued && cost > 0 ? ((pnl / cost) * 100).toFixed(2) : null;
+        let pnlClass = 'is-flat';
+        let pnlText = '未录入现值';
+        if (valued) {
+          if (pnl >= 0) {
+            pnlClass = 'is-gain';
+            pnlText = `+${formatMoney(pnl)}${pnlPct !== null ? ` (+${pnlPct}%)` : ''}`;
+          } else {
+            pnlClass = 'is-loss';
+            pnlText = `-${formatMoney(Math.abs(pnl))}${pnlPct !== null ? ` (${pnlPct}%)` : ''}`;
           }
-          return `
-            <div class="acc-clean-row">
-              <div class="acc-clean-left">
-                <div class="acc-clean-name-line">
-                  <span class="acc-clean-name">${escapeHtml(acc.name)}</span>
-                  <button type="button" class="acc-clean-action no-print" onclick="openInvestModal('${acc.id}')">更新现值</button>
-                </div>
-                <div class="acc-clean-sub tabular-nums">本金 ${formatMoney(cost)}${sharePctStr ? ` · 占 ${sharePctStr}` : ''}</div>
-              </div>
-              <div class="acc-clean-right tabular-nums">
-                <div class="acc-clean-bal">${displayBal}</div>
-                <div class="acc-clean-pnl ${pnlClass}">${pnlText}</div>
-              </div>
-            </div>
-          `;
         }
-
         return `
           <div class="acc-clean-row">
             <div class="acc-clean-left">
-              <div class="acc-clean-name">${escapeHtml(acc.name)}</div>
-              ${sharePctStr ? `<div class="acc-clean-sub tabular-nums">占总资产 ${sharePctStr}</div>` : ''}
+              <div class="acc-clean-name-line">
+                <span class="acc-clean-name">${escapeHtml(acc.name)}</span>
+                <span class="acc-cat-tag ${meta.cls}">${meta.label}</span>
+                <button type="button" class="acc-clean-action no-print" onclick="openInvestModal('${acc.id}')">更新现值</button>
+              </div>
+              <div class="acc-clean-sub tabular-nums">本金 ${formatMoney(cost)}${sharePctStr ? ` · 占 ${sharePctStr}` : ''}</div>
             </div>
             <div class="acc-clean-right tabular-nums">
-              <div class="acc-clean-bal ${isDebt ? 'text-debt' : ''}">${displayBal}</div>
+              <div class="acc-clean-bal">${displayBal}</div>
+              <div class="acc-clean-pnl ${pnlClass}">${pnlText}</div>
             </div>
           </div>
         `;
-      }).join('');
+      }
 
       return `
-        <div class="acc-pool-clean" data-pool="${pool.key}">
-          <div class="acc-pool-clean-head" onclick="this.parentElement.classList.toggle('collapsed')">
-            <div class="acc-pool-clean-left">
-              <span class="pool-dot" style="background: ${pool.dotColor};"></span>
-              <span class="acc-pool-clean-title">${pool.title}</span>
-              <span class="acc-pool-clean-count">${pool.items.length}</span>
+        <div class="acc-clean-row">
+          <div class="acc-clean-left">
+            <div class="acc-clean-name-line">
+              <span class="acc-clean-name">${escapeHtml(acc.name)}</span>
+              <span class="acc-cat-tag ${meta.cls}">${meta.label}</span>
             </div>
-            <div class="acc-pool-clean-right tabular-nums">
-              ${poolShareText ? `<span class="acc-pool-clean-share">${poolShareText}</span>` : ''}
-              <span class="acc-pool-clean-sum ${pool.isDebtPool ? 'text-debt' : ''}">${poolSumDisplay}</span>
-              <span class="pool-chevron">▾</span>
-            </div>
+            ${sharePctStr ? `<div class="acc-clean-sub tabular-nums">占总资产 ${sharePctStr}</div>` : ''}
           </div>
-          <div class="acc-pool-clean-body">
-            ${rowsHtml}
+          <div class="acc-clean-right tabular-nums">
+            <div class="acc-clean-bal ${isDebt ? 'text-debt' : ''}">${displayBal}</div>
           </div>
         </div>
       `;
-    }).join('');
+    }).join('') + `</div>`;
   }
 
   const health = computeFinancialHealthMetrics(snap, metrics, bounds);
