@@ -2927,3 +2927,168 @@ button:active {
   padding: 10px;
   margin-bottom: 10px;
 }
+
+/* ==========================================================================
+   v25 第 1 步：底部悬浮毛玻璃双主界面 Dock + 极简顶部云状态栏 + 个人成长黑卡骨架
+   ========================================================================== */
+.app-container {
+  padding-bottom: 108px !important;
+}
+
+.cloud-sync-bar {
+  background: rgba(16, 23, 38, 0.58) !important;
+  border: 1px solid rgba(148, 163, 184, 0.1) !important;
+  border-radius: 12px !important;
+  padding: 6px 11px !important;
+  margin-bottom: 10px !important;
+  box-shadow: none !important;
+}
+
+.cloud-avatar,
+.cloud-avatar-placeholder {
+  width: 24px !important;
+  height: 24px !important;
+}
+
+.cloud-user-name {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #CBD5E1 !important;
+}
+
+.cloud-sync-badge {
+  font-size: 10.5px !important;
+  color: #64748B !important;
+}
+
+.btn-google-login {
+  padding: 4px 10px !important;
+  font-size: 11px !important;
+  background: rgba(24, 34, 53, 0.65) !important;
+}
+
+/* 黑卡金属质感升级：总资产卡片与成长主卡呼应 */
+.hero-asset-card {
+  background: linear-gradient(145deg, #0B101D 0%, #121D34 52%, #0C2422 100%) !important;
+  border: 1px solid rgba(252, 211, 77, 0.22) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+.growth-hero-card {
+  background: linear-gradient(145deg, #0D111E 0%, #191E36 52%, #241D12 100%) !important;
+  border: 1px solid rgba(252, 211, 77, 0.28) !important;
+  cursor: default !important;
+}
+
+.growth-hero-card:hover {
+  transform: none !important;
+}
+
+.growth-glow-orb {
+  background: radial-gradient(circle, rgba(252, 211, 77, 0.22) 0%, rgba(96, 165, 250, 0.1) 48%, transparent 72%) !important;
+}
+
+.growth-hero-title {
+  font-size: 28px !important;
+  background: linear-gradient(180deg, #FFFFFF 15%, #FDE68A 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+.growth-badge-gold {
+  color: #FCD34D !important;
+  background: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(252, 211, 77, 0.28) !important;
+}
+
+.growth-streak-pill {
+  color: #FCD34D !important;
+  background: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(252, 211, 77, 0.28) !important;
+}
+
+.growth-pillars-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.growth-pillar-item {
+  background: rgba(9, 14, 26, 0.48);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.growth-pillar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.growth-pillar-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.growth-pillar-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* 底部悬浮毛玻璃 Dock */
+.bottom-glass-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  display: flex;
+  justify-content: center;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(7, 11, 20, 0) 0%, rgba(7, 11, 20, 0.86) 45%, rgba(7, 11, 20, 0.96) 100%);
+  pointer-events: none;
+}
+
+.dock-pill-container {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(16, 23, 38, 0.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dock-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 20px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #94A3B8;
+  background: transparent;
+  transition: all 0.2s ease;
+}
+
+.dock-tab-btn:hover {
+  color: #F8FAFC;
+}
+
+.dock-tab-btn.active {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 0.98) 100%);
+  color: #FCD34D;
+  border: 1px solid rgba(252, 211, 77, 0.32);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
