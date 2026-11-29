@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>智简账本 · 个人资产与现金流管理</title>
-  <link rel="stylesheet" href="style.css?v=38" />
+  <link rel="stylesheet" href="style.css?v=39" />
 </head>
 <body>
 
@@ -159,20 +159,24 @@
     <div id="detailView" class="hidden">
       <!-- 屏幕交互容器（打印PDF时自动隐藏，由下方财报专用排版接管） -->
       <div id="screenDetailContainer">
+        <!-- 顶部返回与工具栏 -->
         <div class="detail-header-bar no-print">
           <button class="btn btn-secondary btn-sm" onclick="switchView('home')">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="15 18 9 12 15 6"/></svg>
-            返回记账主页
+            返回主页
           </button>
-          <div style="display: flex; align-items: center; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 6px;">
             <button class="btn btn-accent btn-sm" onclick="openPdfExportModal()">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
-              保存为 PDF (财报版)
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
+              导出 PDF
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm detail-icon-only-btn" onclick="openModal('dataSafetyModal')" title="数据备份与管理" aria-label="数据备份与管理">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
             </button>
           </div>
         </div>
 
-        <!-- 详情页顶部极简周期切换条（无外框卡片，仅保留按键与日期） -->
+        <!-- 详情页顶部极简周期切换条 -->
         <div class="detail-period-bar">
           <div class="period-tabs no-print">
             <button type="button" class="period-tab-btn" id="tabPeriodYear" onclick="setReportPeriodMode('year')">年</button>
@@ -186,206 +190,203 @@
           </div>
         </div>
 
-        <!-- 财报级成就勋章横幅（动态评估周期结余、储蓄率与段位） -->
-        <div class="achievement-banner tabular-nums" id="detailAchievementBanner">
-          <div class="ach-banner-top">
-            <div>
-              <div class="ach-kicker" id="achBannerKicker">PERIOD WEALTH REPORT · 财富成绩单</div>
-              <div class="ach-headline" id="achBannerHeadline">本周期净积累 +0.00</div>
-            </div>
-            <div class="ach-score-ring">
-              <div class="ach-score-num" id="achSavingsRateBig">0%</div>
-              <div class="ach-score-sub">储蓄率</div>
-            </div>
-          </div>
-          <div class="ach-tags-row" id="achBadgesRow"></div>
-        </div>
-
-        <!-- 1. 资产概览与配置结构 -->
-        <div class="detail-card">
-          <div class="detail-card-title overview-head-clean">
-            <span id="detailOverviewTitle">资产概览</span>
+        <!-- 无框核心数字区（直接浮在深色背景上，拉开视觉层级） -->
+        <div class="detail-hero-clean tabular-nums">
+          <div class="detail-hero-eyebrow">
+            <span>净资产</span>
             <span class="overview-endpoint-hint" id="detailEndpointHint">截止该月末</span>
           </div>
-
-          <div class="overview-summary-clean tabular-nums">
-            <div class="overview-metric">
-              <div class="overview-metric-label">净资产</div>
-              <div class="overview-metric-val is-primary" id="detailNetWorth">0.00</div>
+          <div class="detail-hero-networth" id="detailNetWorth">0.00</div>
+          <div class="detail-hero-subrow">
+            <div class="detail-hero-subcell">
+              <span class="detail-hero-sublabel" id="detailTotalAssetsLabel">总资产</span>
+              <strong class="detail-hero-subval" id="detailTotalAssets">0.00</strong>
             </div>
-            <div class="overview-metric-divider"></div>
-            <div class="overview-metric">
-              <div class="overview-metric-label" id="detailTotalAssetsLabel">总资产</div>
-              <div class="overview-metric-val is-secondary" id="detailTotalAssets">0.00</div>
+            <div class="detail-hero-subdiv"></div>
+            <div class="detail-hero-subcell">
+              <span class="detail-hero-sublabel">本期结余</span>
+              <strong class="detail-hero-subval" id="detailHeroSurplus">+0.00</strong>
             </div>
-          </div>
-
-          <!-- 资产配置比例条（无内框，极简对齐） -->
-          <div id="assetAllocationBarWrap" class="asset-alloc-clean"></div>
-
-          <div class="overview-sub-heading">账户明细</div>
-          <div id="detailAccountsList"></div>
-        </div>
-
-        <!-- 2. 财务健康度指标（六维体检仪表盘） -->
-        <div class="detail-card">
-          <div class="detail-card-title">
-            <span>财务健康度指标</span>
-            <span id="detailDebtRatioBadge" class="badge-live-tag">资产负债率: 0.0%</span>
-          </div>
-          <div class="health-grid health-grid-6 tabular-nums">
-            <div class="health-item health-item-accent">
-              <div class="health-item-label">应急生存月数 (Runway)</div>
-              <div class="health-item-val" id="detailRunwayMonths" style="color: #34D399;">--</div>
-              <div class="health-item-sub" id="detailRunwayNote">按近3个月均维持支出测算</div>
-            </div>
-            <div class="health-item">
-              <div class="health-item-label">现金留存 (流动资金余额)</div>
-              <div class="health-item-val text-asset" id="detailCashRetention">0.00</div>
-              <div class="health-item-sub" id="detailMonthSurplusNote">本周期净结余: 0.00</div>
-            </div>
-            <div class="health-item">
-              <div class="health-item-label" id="detailGrowthLabel">财富增加率 (环比上期净资产)</div>
-              <div class="health-item-val" id="detailWealthGrowth">--</div>
-              <div class="health-item-sub" id="detailPrevNetNote">上期净资产: 0.00</div>
-            </div>
-            <div class="health-item">
-              <div class="health-item-label">刚性消费比 (维持支出/流入)</div>
-              <div class="health-item-val" id="detailEssentialRatio" style="color: #38BDF8;">0.0%</div>
-              <div class="health-item-sub" id="detailEssentialNote">衡量基本生活成本压力</div>
-            </div>
-            <div class="health-item">
-              <div class="health-item-label">债务覆盖倍数 (现金/负债)</div>
-              <div class="health-item-val" id="detailDebtCover" style="color: #34D399;">无负债</div>
-              <div class="health-item-sub" id="detailDebtCoverNote">零负债状态 · 财务完全无债</div>
-            </div>
-            <div class="health-item">
-              <div class="health-item-label">总负债 (所有负债账户之和)</div>
-              <div class="health-item-val text-debt" id="detailTotalDebt">0.00</div>
-              <div class="health-item-sub">含信用卡及贷款欠款</div>
+            <div class="detail-hero-subdiv"></div>
+            <div class="detail-hero-subcell">
+              <span class="detail-hero-sublabel">储蓄率</span>
+              <strong class="detail-hero-subval" id="detailHeroSavingsRate">0.0%</strong>
             </div>
           </div>
         </div>
 
-        <!-- 净资产爬坡与收支对比趋势 -->
-        <div class="detail-card">
-          <div class="detail-card-title">
-            <span id="detailTrendTitle">净资产爬坡与收支对比 (近6期)</span>
-            <span class="badge-live-tag" id="detailTrendSummaryBadge">区间净增 +0.00</span>
+        <!-- 三段式主 Tab 导航：资产 / 收支 / 体检 -->
+        <div class="detail-main-tabs no-print" role="tablist">
+          <button type="button" class="detail-main-tab active" id="detailTabBtnAssets" onclick="setDetailTab('assets')">资产</button>
+          <button type="button" class="detail-main-tab" id="detailTabBtnCashflow" onclick="setDetailTab('cashflow')">收支</button>
+          <button type="button" class="detail-main-tab" id="detailTabBtnHealth" onclick="setDetailTab('health')">体检</button>
+        </div>
+
+        <!-- ==================== Tab 1：资产 ==================== -->
+        <div id="detailPaneAssets" class="detail-tab-pane">
+          <div class="detail-card">
+            <div class="detail-card-title overview-head-clean">
+              <span id="detailOverviewTitle">资产配置与账户</span>
+            </div>
+            <div id="assetAllocationBarWrap" class="asset-alloc-clean" style="border-top: none; padding-top: 0;"></div>
+            <div class="overview-sub-heading">账户明细</div>
+            <div id="detailAccountsList"></div>
           </div>
-          <div class="trend-dual-grid">
-            <div class="trend-panel-box">
-              <div class="trend-panel-head">
-                <span class="trend-panel-title">净资产走势</span>
-                <span class="trend-legend-note"><i class="dot-emerald"></i> 净资产</span>
+
+          <div class="detail-card">
+            <div class="detail-card-title">
+              <span id="detailTrendTitle">净资产走势与收支对比 (近6期)</span>
+              <span class="badge-live-tag" id="detailTrendSummaryBadge">区间净增 +0.00</span>
+            </div>
+            <div class="trend-dual-grid">
+              <div class="trend-panel-box">
+                <div class="trend-panel-head">
+                  <span class="trend-panel-title">净资产走势</span>
+                  <span class="trend-legend-note"><i class="dot-emerald"></i> 净资产</span>
+                </div>
+                <div id="netWorthTrendChart" class="svg-trend-host tabular-nums"></div>
               </div>
-              <div id="netWorthTrendChart" class="svg-trend-host tabular-nums"></div>
-            </div>
-            <div class="trend-panel-box">
-              <div class="trend-panel-head">
-                <span class="trend-panel-title">资金流入 vs 支出</span>
-                <span class="trend-legend-note"><i class="dot-blue"></i> 流入 <i class="dot-amber"></i> 支出</span>
-              </div>
-              <div id="cashflowBarTrendChart" class="svg-trend-host tabular-nums"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. 资金来源结构占比 -->
-        <div class="detail-card" id="fundSourcesCard">
-          <div class="detail-card-title">
-            <span>资金来源结构占比</span>
-            <span class="tabular-nums inflow-pill-badge" id="detailTotalInflowBadge">周期总流入: +0.00</span>
-          </div>
-          <div class="source-donut-section" style="margin-bottom: 0;">
-            <div class="source-donut-head">
-              <span class="source-donut-heading">来源分布环图</span>
-              <span class="source-donut-sub" id="fundSourcesInitHint"></span>
-            </div>
-            <div id="fundSourcesDonutWrap" class="source-donut-layout tabular-nums"></div>
-          </div>
-        </div>
-
-        <!-- 4. 周期支出占比分析 -->
-        <div class="detail-card">
-          <div class="detail-card-title">
-            <span id="detailExpenseChartTitle">周期支出占比分析</span>
-            <span class="tabular-nums" style="font-size: 13px; color: var(--text-secondary);" id="detailTotalExpenseBadge">总支出: 0.00</span>
-          </div>
-          <div id="expenseInsightsStrip" class="expense-insights-grid tabular-nums"></div>
-          <div class="chart-layout">
-            <div class="donut-wrapper">
-              <svg id="expenseDonutSvg" width="170" height="170" viewBox="0 0 170 170"></svg>
-              <div class="donut-center-text tabular-nums">
-                <span style="font-size: 11px; color: var(--text-muted);" id="donutCenterLabel">周期总支出</span>
-                <strong style="font-size: 16px; color: var(--text-primary);" id="donutCenterTotal">0.00</strong>
+              <div class="trend-panel-box">
+                <div class="trend-panel-head">
+                  <span class="trend-panel-title">进账 vs 花销</span>
+                  <span class="trend-legend-note"><i class="dot-blue"></i> 进账 <i class="dot-amber"></i> 花销</span>
+                </div>
+                <div id="cashflowBarTrendChart" class="svg-trend-host tabular-nums"></div>
               </div>
             </div>
-            <div class="chart-breakdown" id="expenseBreakdownArea"></div>
           </div>
         </div>
 
-        <!-- 5. 周期收支与结余明细 -->
-        <div class="detail-card">
-          <div class="detail-card-title">
-            <span id="detailFinanceTableTitle">收支与结余明细</span>
-            <span class="badge-live-tag" id="detailMomCompareBadge">含较上期变动 · 点击行看明细</span>
+        <!-- ==================== Tab 2：收支 ==================== -->
+        <div id="detailPaneCashflow" class="detail-tab-pane hidden">
+          <!-- 合并环图：花销占比 / 进账来源 一键切换 -->
+          <div class="detail-card" id="mergedDonutCard">
+            <div class="detail-card-title" style="margin-bottom: 12px;">
+              <div class="inline-seg-toggle">
+                <button type="button" class="inline-seg-btn active" id="chartToggleExpense" onclick="setCashflowDonutTab('expense')">花销占比</button>
+                <button type="button" class="inline-seg-btn" id="chartToggleInflow" onclick="setCashflowDonutTab('inflow')">进账来源</button>
+              </div>
+              <span class="tabular-nums" style="font-size: 12.5px; color: var(--text-secondary);" id="detailTotalExpenseBadge">总支出: 0.00</span>
+              <span class="tabular-nums inflow-pill-badge hidden" id="detailTotalInflowBadge">周期总流入: +0.00</span>
+            </div>
+
+            <!-- 环图子面板 A：花销占比 -->
+            <div id="donutPaneExpense">
+              <div id="expenseInsightsStrip" class="expense-insights-grid tabular-nums"></div>
+              <div class="chart-layout">
+                <div class="donut-wrapper">
+                  <svg id="expenseDonutSvg" width="170" height="170" viewBox="0 0 170 170"></svg>
+                  <div class="donut-center-text tabular-nums">
+                    <span style="font-size: 11px; color: var(--text-muted);" id="donutCenterLabel">周期总花销</span>
+                    <strong style="font-size: 16px; color: var(--text-primary);" id="donutCenterTotal">0.00</strong>
+                  </div>
+                </div>
+                <div class="chart-breakdown" id="expenseBreakdownArea"></div>
+              </div>
+            </div>
+
+            <!-- 环图子面板 B：进账来源 -->
+            <div id="donutPaneInflow" class="hidden">
+              <div class="source-donut-sub" id="fundSourcesInitHint" style="margin-bottom: 10px;"></div>
+              <div id="fundSourcesDonutWrap" class="source-donut-layout tabular-nums"></div>
+            </div>
           </div>
 
-          <!-- 日均节奏与近3期均值参照条 -->
-          <div class="cf-rhythm-strip tabular-nums" id="cfRhythmStrip">
-            <div class="cf-rhythm-cell">
-              <div class="cf-rhythm-label">日均进账</div>
-              <div class="cf-rhythm-val text-asset" id="cfDailyInflow">+0.00</div>
-              <div class="cf-rhythm-sub" id="cfAvgInflowHint">近3期均进账 0.00</div>
+          <!-- 收支与结余明细表 -->
+          <div class="detail-card">
+            <div class="detail-card-title">
+              <span id="detailFinanceTableTitle">收支与结余明细</span>
+              <span class="badge-live-tag" id="detailMomCompareBadge">含较上期变动 · 点击行看明细</span>
             </div>
-            <div class="cf-rhythm-divider"></div>
-            <div class="cf-rhythm-cell">
-              <div class="cf-rhythm-label">日均花销</div>
-              <div class="cf-rhythm-val" style="color: #FBBF24;" id="cfDailyExpense">0.00</div>
-              <div class="cf-rhythm-sub" id="cfAvgExpenseHint">近3期均花销 0.00</div>
-            </div>
-            <div class="cf-rhythm-divider"></div>
-            <div class="cf-rhythm-cell">
-              <div class="cf-rhythm-label">日均留存</div>
-              <div class="cf-rhythm-val" id="cfDailyNet">+0.00</div>
-              <div class="cf-rhythm-sub" id="cfPeriodDaysHint">统计共 30 天</div>
-            </div>
-          </div>
 
-          <table class="finance-table finance-table-mom cf-rich-table tabular-nums">
-            <thead>
-              <tr>
-                <th>收支项目</th>
-                <th class="num-col">本期金额</th>
-                <th class="num-col">较上期</th>
-              </tr>
-            </thead>
-            <tbody id="richCashflowTableBody"></tbody>
-          </table>
+            <div class="cf-rhythm-strip tabular-nums" id="cfRhythmStrip">
+              <div class="cf-rhythm-cell">
+                <div class="cf-rhythm-label">日均进账</div>
+                <div class="cf-rhythm-val text-asset" id="cfDailyInflow">+0.00</div>
+                <div class="cf-rhythm-sub" id="cfAvgInflowHint">近3期均进账 0.00</div>
+              </div>
+              <div class="cf-rhythm-divider"></div>
+              <div class="cf-rhythm-cell">
+                <div class="cf-rhythm-label">日均花销</div>
+                <div class="cf-rhythm-val" style="color: #FBBF24;" id="cfDailyExpense">0.00</div>
+                <div class="cf-rhythm-sub" id="cfAvgExpenseHint">近3期均花销 0.00</div>
+              </div>
+              <div class="cf-rhythm-divider"></div>
+              <div class="cf-rhythm-cell">
+                <div class="cf-rhythm-label">日均留存</div>
+                <div class="cf-rhythm-val" id="cfDailyNet">+0.00</div>
+                <div class="cf-rhythm-sub" id="cfPeriodDaysHint">统计共 30 天</div>
+              </div>
+            </div>
+
+            <table class="finance-table finance-table-mom cf-rich-table tabular-nums">
+              <thead>
+                <tr>
+                  <th>收支项目</th>
+                  <th class="num-col">本期金额</th>
+                  <th class="num-col">较上期</th>
+                </tr>
+              </thead>
+              <tbody id="richCashflowTableBody"></tbody>
+            </table>
+          </div>
         </div>
 
-        <!-- 6. 底部数据安全区 -->
-        <div class="detail-card no-print">
-          <div class="detail-card-title">
-            <span>数据安全备份与恢复（防清理缓存丢失）</span>
+        <!-- ==================== Tab 3：体检 ==================== -->
+        <div id="detailPaneHealth" class="detail-tab-pane hidden">
+          <!-- 阶段成就与段位 -->
+          <div class="achievement-banner tabular-nums" id="detailAchievementBanner" style="margin-top: 0;">
+            <div class="ach-banner-top">
+              <div>
+                <div class="ach-kicker" id="achBannerKicker">PERIOD WEALTH REPORT · 阶段成绩单</div>
+                <div class="ach-headline" id="achBannerHeadline">本周期净积累 +0.00</div>
+              </div>
+              <div class="ach-score-ring">
+                <div class="ach-score-num" id="achSavingsRateBig">0%</div>
+                <div class="ach-score-sub">储蓄率</div>
+              </div>
+            </div>
+            <div class="ach-tags-row" id="achBadgesRow"></div>
           </div>
-          <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">
-            登录 Google 账号后账目会自动同步至您的云端私人空间；您也可以随时手动导出 JSON 备份文件妥善保管。
-          </p>
-          <div style="display: flex; flex-wrap: wrap; gap: 10px;">
-            <button class="btn btn-primary" onclick="exportBackupJSON()">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              导出数据备份 (JSON)
-            </button>
-            <button class="btn btn-secondary" onclick="document.getElementById('importFileInput').click()">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              导入恢复数据
-            </button>
-            <button class="btn btn-danger" onclick="promptClearAllData()">
-              清空所有数据重置
-            </button>
-            <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="importBackupJSON(event)" />
+
+          <!-- 财务健康度六维体检 -->
+          <div class="detail-card">
+            <div class="detail-card-title">
+              <span>财务健康度指标</span>
+              <span id="detailDebtRatioBadge" class="badge-live-tag">资产负债率: 0.0%</span>
+            </div>
+            <div class="health-grid health-grid-6 tabular-nums">
+              <div class="health-item health-item-accent">
+                <div class="health-item-label">应急生存月数 (Runway)</div>
+                <div class="health-item-val" id="detailRunwayMonths" style="color: #34D399;">--</div>
+                <div class="health-item-sub" id="detailRunwayNote">按近3个月均维持支出测算</div>
+              </div>
+              <div class="health-item">
+                <div class="health-item-label">现金留存 (流动资金余额)</div>
+                <div class="health-item-val text-asset" id="detailCashRetention">0.00</div>
+                <div class="health-item-sub" id="detailMonthSurplusNote">本周期净结余: 0.00</div>
+              </div>
+              <div class="health-item">
+                <div class="health-item-label" id="detailGrowthLabel">财富增加率 (环比上期净资产)</div>
+                <div class="health-item-val" id="detailWealthGrowth">--</div>
+                <div class="health-item-sub" id="detailPrevNetNote">上期净资产: 0.00</div>
+              </div>
+              <div class="health-item">
+                <div class="health-item-label">刚性消费比 (维持支出/流入)</div>
+                <div class="health-item-val" id="detailEssentialRatio" style="color: #38BDF8;">0.0%</div>
+                <div class="health-item-sub" id="detailEssentialNote">衡量基本生活成本压力</div>
+              </div>
+              <div class="health-item">
+                <div class="health-item-label">债务覆盖倍数 (现金/负债)</div>
+                <div class="health-item-val" id="detailDebtCover" style="color: #34D399;">无负债</div>
+                <div class="health-item-sub" id="detailDebtCoverNote">零负债状态 · 财务完全无债</div>
+              </div>
+              <div class="health-item">
+                <div class="health-item-label">总负债 (所有负债账户之和)</div>
+                <div class="health-item-val text-debt" id="detailTotalDebt">0.00</div>
+                <div class="health-item-sub">含信用卡及贷款欠款</div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1087,9 +1088,40 @@
     </div>
   </div>
 
+  <!-- ========================================================================
+       模态弹窗 9：数据安全备份、导入与重置（收进详情页右上角设置图标）
+       ======================================================================== -->
+  <div id="dataSafetyModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'dataSafetyModal')">
+    <div class="modal-panel" style="max-width: 420px;">
+      <div class="modal-header">
+        <h3 class="modal-title">数据备份与管理</h3>
+        <button class="modal-close" onclick="closeModal('dataSafetyModal')">&times;</button>
+      </div>
+      <p style="font-size: 12.5px; color: var(--text-secondary); margin-bottom: 16px; line-height: 1.6;">
+        登录 Google 账号后账目会自动同步至云端；你也可以随时手动导出 JSON 备份文件，或从备份恢复。
+      </p>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" class="btn btn-primary" onclick="exportBackupJSON()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          导出数据备份 (JSON)
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('importFileInput').click()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          导入恢复数据
+        </button>
+        <div style="margin-top: 6px; padding-top: 12px; border-top: 1px dashed var(--border-strong);">
+          <button type="button" class="btn btn-danger" style="width: 100%;" onclick="closeModal('dataSafetyModal'); promptClearAllData();">
+            清空所有数据重置
+          </button>
+        </div>
+        <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="importBackupJSON(event)" />
+      </div>
+    </div>
+  </div>
+
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=38"></script>
-  <script src="ui.js?v=38"></script>
+  <script src="finance.js?v=39"></script>
+  <script src="ui.js?v=39"></script>
   <script type="module" src="cloud.js"></script>
 </body>
 </html>

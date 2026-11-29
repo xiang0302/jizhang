@@ -827,7 +827,8 @@ function renderHomeView() {
 function renderDetailView() {
   const bounds = getReportPeriodBounds();
   document.getElementById('detailMonthLabel').textContent = bounds.label;
-  document.getElementById('detailOverviewTitle').textContent = '资产概览';
+  const ovTitleEl = document.getElementById('detailOverviewTitle');
+  if (ovTitleEl) ovTitleEl.textContent = '资产配置与账户';
   const endpointHintEl = document.getElementById('detailEndpointHint');
   if (endpointHintEl) endpointHintEl.textContent = bounds.endPointTitle;
   document.getElementById('detailGrowthLabel').textContent = bounds.growthLabel;
@@ -866,6 +867,18 @@ function renderDetailView() {
 
   document.getElementById('detailTotalAssets').textContent = formatMoney(snap.totalAssets);
   document.getElementById('detailNetWorth').textContent = formatMoney(snap.netWorth);
+
+  const heroSurplusEl = document.getElementById('detailHeroSurplus');
+  if (heroSurplusEl) {
+    const wc = metrics.totalWealthCreated;
+    heroSurplusEl.textContent = `${wc >= 0 ? '+' : '-'}${formatMoney(Math.abs(wc))}`;
+    heroSurplusEl.style.color = wc >= 0 ? '#6EE7B7' : '#F87171';
+  }
+  const heroRateEl = document.getElementById('detailHeroSavingsRate');
+  if (heroRateEl) {
+    heroRateEl.textContent = `${metrics.savingsRate.toFixed(1)}%`;
+    heroRateEl.style.color = metrics.savingsRate >= 30 ? '#6EE7B7' : (metrics.savingsRate >= 0 ? '#93C5FD' : '#FCA5A5');
+  }
 
   // 渲染资产配置比例条
   const allocWrap = document.getElementById('assetAllocationBarWrap');
@@ -3158,4 +3171,47 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
   }
 
   tbody.innerHTML = htmlParts.join('');
+}
+
+/* ==========================================================================
+   v39：资产详情页三段式 Tab (资产 / 收支 / 体检) & 合并环图切换
+   ========================================================================== */
+let currentDetailTab = 'assets';
+let currentCashflowDonutTab = 'expense';
+
+function setDetailTab(tabKey) {
+  const valid = ['assets', 'cashflow', 'health'].includes(tabKey) ? tabKey : 'assets';
+  currentDetailTab = valid;
+
+  const map = {
+    assets: { btn: 'detailTabBtnAssets', pane: 'detailPaneAssets' },
+    cashflow: { btn: 'detailTabBtnCashflow', pane: 'detailPaneCashflow' },
+    health: { btn: 'detailTabBtnHealth', pane: 'detailPaneHealth' }
+  };
+
+  Object.keys(map).forEach(k => {
+    const btnEl = document.getElementById(map[k].btn);
+    const paneEl = document.getElementById(map[k].pane);
+    if (btnEl) btnEl.classList.toggle('active', k === valid);
+    if (paneEl) paneEl.classList.toggle('hidden', k !== valid);
+  });
+}
+
+function setCashflowDonutTab(mode) {
+  const valid = mode === 'inflow' ? 'inflow' : 'expense';
+  currentCashflowDonutTab = valid;
+
+  const btnExp = document.getElementById('chartToggleExpense');
+  const btnInf = document.getElementById('chartToggleInflow');
+  const paneExp = document.getElementById('donutPaneExpense');
+  const paneInf = document.getElementById('donutPaneInflow');
+  const badgeExp = document.getElementById('detailTotalExpenseBadge');
+  const badgeInf = document.getElementById('detailTotalInflowBadge');
+
+  if (btnExp) btnExp.classList.toggle('active', valid === 'expense');
+  if (btnInf) btnInf.classList.toggle('active', valid === 'inflow');
+  if (paneExp) paneExp.classList.toggle('hidden', valid !== 'expense');
+  if (paneInf) paneInf.classList.toggle('hidden', valid !== 'inflow');
+  if (badgeExp) badgeExp.classList.toggle('hidden', valid !== 'expense');
+  if (badgeInf) badgeInf.classList.toggle('hidden', valid !== 'inflow');
 }
