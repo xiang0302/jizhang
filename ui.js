@@ -598,9 +598,8 @@ function renderInvestPanel(snap) {
 
   if (list.length === 0) {
     bodyHtml = `
-      <div class="empty-state">
-        点右上「+ 新增投资账户」创建一个，就能看到本金、现值、盈亏和占总资产比例。<br>
-        每月入金用「存入」项目（目标选这个投资账户，从现金账户转入）或「互转」记录即可。
+      <div class="invest-empty-clean">
+        <span>暂无投资账户，添加后可追踪本金、现值与盈亏</span>
       </div>
     `;
   } else {
@@ -619,37 +618,51 @@ function renderInvestPanel(snap) {
 
       const rate = valued && cost > 0 ? (gain / cost * 100) : null;
       const share = snap.totalAssets > 0 ? (value / snap.totalAssets * 100) : 0;
-      const gainColor = gain >= 0 ? '#34D399' : '#F87171';
-      const gainSign = gain >= 0 ? '+' : '-';
-      const gainText = valued
-        ? `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(2)}%)` : ''}`
-        : '--';
+      const monthInflow = getAccountMonthInflow(a.id);
+
+      let pnlCls = 'is-flat';
+      let pnlText = '待录入现值';
+      if (valued) {
+        const gainSign = gain >= 0 ? '+' : '-';
+        pnlCls = gain >= 0 ? 'is-gain' : 'is-loss';
+        pnlText = `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(2)}%)` : ''}`;
+      }
+
+      const shortDate = a.valueDate && a.valueDate.length === 10 ? a.valueDate.slice(5) : (a.valueDate || '');
 
       return `
-        <div class="invest-row" ${list.length === 1 ? 'style="border-top: none; margin-top: 0; padding-top: 2px;"' : ''}>
-          <div class="invest-row-top">
-            <strong style="font-size: 14px;">${escapeHtml(a.name)}</strong>
-            <div style="display: flex; align-items: center; gap: 6px;">
-              <button class="btn btn-sm btn-secondary" onclick="openInvestModal('${a.id}')">更新现值</button>
-              <button class="icon-btn" title="取消投资账户标记" onclick="removeInvestFlag('${a.id}')">&times;</button>
+        <div class="invest-card-v2">
+          <div class="invest-card-head">
+            <div class="invest-card-title-wrap">
+              <span class="invest-card-name">${escapeHtml(a.name)}</span>
+              ${valued && shortDate ? `<span class="invest-card-date">${escapeHtml(shortDate)} 更新</span>` : ''}
+            </div>
+            <button type="button" class="invest-update-pill" onclick="openInvestModal('${a.id}')">更新现值</button>
+          </div>
+
+          <div class="invest-card-hero tabular-nums">
+            <div class="invest-hero-val">${formatMoney(value)}</div>
+            <span class="invest-hero-pnl ${pnlCls}">${pnlText}</span>
+          </div>
+
+          <div class="invest-card-meta tabular-nums">
+            <div class="invest-meta-cell">
+              <span class="invest-meta-label">投入本金</span>
+              <strong class="invest-meta-val">${formatMoney(cost)}</strong>
+            </div>
+            <div class="invest-meta-cell">
+              <span class="invest-meta-label">${currentMonth}月投入</span>
+              <strong class="invest-meta-val">${formatMoney(monthInflow)}</strong>
+            </div>
+            <div class="invest-meta-cell" style="text-align: right;">
+              <span class="invest-meta-label">占总资产</span>
+              <strong class="invest-meta-val" style="color: #93C5FD;">${share.toFixed(1)}%</strong>
             </div>
           </div>
-          <div class="invest-row-grid tabular-nums">
-            <div>投入本金<b>${formatMoney(cost)}</b></div>
-            <div>${valued ? '现值' : '现值（未录入）'}<b>${valued ? formatMoney(value) : '--'}</b></div>
-            <div>盈亏<b style="color: ${valued ? gainColor : 'var(--text-muted)'};">${gainText}</b></div>
-            <div>${currentMonth}月投入<b>${formatMoney(getAccountMonthInflow(a.id))}</b></div>
+
+          <div class="invest-thin-track">
+            <div class="invest-thin-fill" style="width: ${Math.min(share, 100).toFixed(1)}%;"></div>
           </div>
-          <div style="margin-top: 12px;">
-            <div class="progress-header" style="font-size: 12px;">
-              <span style="color: var(--text-secondary);">占总资产</span>
-              <span class="tabular-nums">${share.toFixed(1)}%</span>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill" style="width: ${Math.min(share, 100)}%; background: #60A5FA;"></div>
-            </div>
-          </div>
-          ${valued ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">现值更新于 ${escapeHtml(a.valueDate || '')}</div>` : ''}
         </div>
       `;
     }).join('');
@@ -659,37 +672,35 @@ function renderInvestPanel(snap) {
     const totalGainSign = gainSum >= 0 ? '+' : '-';
 
     const summaryHtml = list.length > 1 ? `
-      <div class="invest-summary tabular-nums">
-        <div class="invest-stat">
-          <div class="invest-stat-label">投入本金合计</div>
-          <div class="invest-stat-val">${formatMoney(costSum)}</div>
+      <div class="invest-summary-strip tabular-nums">
+        <div class="invest-sum-cell">
+          <span>持仓总现值</span>
+          <strong>${formatMoney(valueSum)}</strong>
         </div>
-        <div class="invest-stat">
-          <div class="invest-stat-label">现值合计</div>
-          <div class="invest-stat-val">${formatMoney(valueSum)}</div>
+        <div class="invest-sum-div"></div>
+        <div class="invest-sum-cell">
+          <span>累计总盈亏</span>
+          <strong style="color: ${totalGainColor};">${totalGainSign}${formatMoney(Math.abs(gainSum))}</strong>
         </div>
-        <div class="invest-stat">
-          <div class="invest-stat-label">总盈亏</div>
-          <div class="invest-stat-val" style="color: ${totalGainColor};">${totalGainSign}${formatMoney(Math.abs(gainSum))}</div>
-        </div>
-        <div class="invest-stat">
-          <div class="invest-stat-label">占总资产</div>
-          <div class="invest-stat-val" style="color: #60A5FA;">${totalShare.toFixed(1)}%</div>
+        <div class="invest-sum-div"></div>
+        <div class="invest-sum-cell">
+          <span>占总资产</span>
+          <strong style="color: #93C5FD;">${totalShare.toFixed(1)}%</strong>
         </div>
       </div>
     ` : '';
 
-    bodyHtml = `${summaryHtml}${rowsHtml}`;
+    bodyHtml = `${summaryHtml}<div class="invest-cards-stack">${rowsHtml}</div>`;
   }
 
   panelEl.innerHTML = `
     <div class="section-header-bar">
       <div class="section-title">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2.2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2.2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
         我的投资
       </div>
       <div class="account-actions">
-        <button class="btn btn-sm btn-primary" onclick="openInvestModal()">+ 新增投资账户</button>
+        <button class="btn btn-sm btn-secondary" onclick="openInvestModal()">+ 新增</button>
       </div>
     </div>
     ${bodyHtml}
@@ -2062,6 +2073,10 @@ function openInvestModal(accId = null) {
   document.getElementById('investModalTitle').textContent = picked && picked.isInvestment ? '更新现值' : '设为投资账户';
   document.getElementById('invDateInput').value = formatDateISO(new Date());
   fillInvestFields();
+  toggleModalDeleteBtn('investForm', Boolean(picked && picked.isInvestment), '取消投资账户标记', function () {
+    closeModal('investModal');
+    removeInvestFlag(accId);
+  });
   openModal('investModal');
 }
 
@@ -2974,6 +2989,9 @@ function formatMomDeltaHtml(currVal, prevVal, higherIsGood = true, isPctPoint = 
 function renderRichCashflowSection(metrics, prevMetrics, bounds) {
   const avg3 = computeRecentPeriodsAverage(bounds, 3);
 
+  const lbl1 = document.getElementById('cfRhythmLabel1');
+  const lbl2 = document.getElementById('cfRhythmLabel2');
+  const lbl3 = document.getElementById('cfRhythmLabel3');
   const dailyInEl = document.getElementById('cfDailyInflow');
   const dailyExEl = document.getElementById('cfDailyExpense');
   const dailyNetEl = document.getElementById('cfDailyNet');
@@ -2981,15 +2999,72 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
   const avgExEl = document.getElementById('cfAvgExpenseHint');
   const daysEl = document.getElementById('cfPeriodDaysHint');
 
-  if (dailyInEl) dailyInEl.textContent = `+${formatMoney(metrics.dailyInflow)}/天`;
-  if (dailyExEl) dailyExEl.textContent = `${formatMoney(metrics.dailyExpense)}/天`;
-  if (dailyNetEl) {
-    dailyNetEl.textContent = `${metrics.dailyNet >= 0 ? '+' : '-'}${formatMoney(Math.abs(metrics.dailyNet))}/天`;
-    dailyNetEl.style.color = metrics.dailyNet >= 0 ? '#34D399' : '#F87171';
+  if (bounds.mode === 'year') {
+    const nowDt = new Date();
+    const monthsDivisor = (currentYear === nowDt.getFullYear()) ? Math.max(1, nowDt.getMonth() + 1) : 12;
+    const mIn = metrics.totalNewInflow / monthsDivisor;
+    const mEx = metrics.totalExpense / monthsDivisor;
+    const mNet = metrics.totalWealthCreated / monthsDivisor;
+
+    if (lbl1) lbl1.textContent = '月均进账';
+    if (lbl2) lbl2.textContent = '月均花销';
+    if (lbl3) lbl3.textContent = '月均留存';
+    if (dailyInEl) {
+      dailyInEl.textContent = `+${formatMoney(mIn)}/月`;
+      dailyInEl.style.color = '#34D399';
+    }
+    if (dailyExEl) {
+      dailyExEl.textContent = `${formatMoney(mEx)}/月`;
+      dailyExEl.style.color = '#FBBF24';
+    }
+    if (dailyNetEl) {
+      dailyNetEl.textContent = `${mNet >= 0 ? '+' : '-'}${formatMoney(Math.abs(mNet))}/月`;
+      dailyNetEl.style.color = mNet >= 0 ? '#34D399' : '#F87171';
+    }
+    if (avgInEl) avgInEl.textContent = `全年 ${formatMoney(metrics.totalNewInflow)}`;
+    if (avgExEl) avgExEl.textContent = `全年 ${formatMoney(metrics.totalExpense)}`;
+    if (daysEl) daysEl.textContent = `按 ${monthsDivisor} 个月折算`;
+  } else if (bounds.mode === 'week') {
+    // 周视图：工资通常按月发，不强算日均进账/留存，改为直观的「本周花销 / 日均花销 / 本周进账」
+    if (lbl1) lbl1.textContent = '本周花销';
+    if (lbl2) lbl2.textContent = '日均花销';
+    if (lbl3) lbl3.textContent = '本周进账';
+    if (dailyInEl) {
+      dailyInEl.textContent = formatMoney(metrics.totalExpense);
+      dailyInEl.style.color = '#FBBF24';
+    }
+    if (dailyExEl) {
+      dailyExEl.textContent = `${formatMoney(metrics.dailyExpense)}/天`;
+      dailyExEl.style.color = '#E2E8F0';
+    }
+    if (dailyNetEl) {
+      dailyNetEl.textContent = `+${formatMoney(metrics.totalNewInflow)}`;
+      dailyNetEl.style.color = metrics.totalNewInflow > 0 ? '#34D399' : 'var(--text-muted)';
+    }
+    if (avgInEl) avgInEl.textContent = `近3周均 ${formatMoney(avg3.avgExpense)}`;
+    if (avgExEl) avgExEl.textContent = `按 7 天折算`;
+    if (daysEl) daysEl.textContent = metrics.totalNewInflow > 0 ? '本周有入账' : '本周无入账';
+  } else {
+    // 月视图：日均进账 / 日均花销 / 日均留存
+    if (lbl1) lbl1.textContent = '日均进账';
+    if (lbl2) lbl2.textContent = '日均花销';
+    if (lbl3) lbl3.textContent = '日均留存';
+    if (dailyInEl) {
+      dailyInEl.textContent = `+${formatMoney(metrics.dailyInflow)}/天`;
+      dailyInEl.style.color = '#34D399';
+    }
+    if (dailyExEl) {
+      dailyExEl.textContent = `${formatMoney(metrics.dailyExpense)}/天`;
+      dailyExEl.style.color = '#FBBF24';
+    }
+    if (dailyNetEl) {
+      dailyNetEl.textContent = `${metrics.dailyNet >= 0 ? '+' : '-'}${formatMoney(Math.abs(metrics.dailyNet))}/天`;
+      dailyNetEl.style.color = metrics.dailyNet >= 0 ? '#34D399' : '#F87171';
+    }
+    if (avgInEl) avgInEl.textContent = `近3月均 ${formatMoney(avg3.avgInflow)}`;
+    if (avgExEl) avgExEl.textContent = `近3月均 ${formatMoney(avg3.avgExpense)}`;
+    if (daysEl) daysEl.textContent = `本月共 ${metrics.periodDays} 天`;
   }
-  if (avgInEl) avgInEl.textContent = `近3期均进账 ${formatMoney(avg3.avgInflow)}`;
-  if (avgExEl) avgExEl.textContent = `近3期均花销 ${formatMoney(avg3.avgExpense)}`;
-  if (daysEl) daysEl.textContent = `按本周期 ${metrics.periodDays} 天折算`;
 
   const tbody = document.getElementById('richCashflowTableBody');
   if (!tbody) return;

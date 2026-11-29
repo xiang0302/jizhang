@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>智简账本 · 个人资产与现金流管理</title>
-  <link rel="stylesheet" href="style.css?v=39" />
+  <link rel="stylesheet" href="style.css?v=43" />
 </head>
 <body>
 
@@ -47,12 +47,12 @@
         <div class="hero-glow-orb"></div>
         <div class="hero-top-row">
           <span class="hero-label">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-            总资产 (所有资产账户之和)
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FCD34D" stroke-width="2.1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            总资产
           </span>
           <span class="hero-cta-badge">
-            资金明细与财报
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+            资产报告
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
           </span>
         </div>
 
@@ -106,8 +106,8 @@
         </div>
       </div>
 
-      <!-- 小账户展示与管理区 -->
-      <section class="accounts-section">
+      <!-- 小账户展示与管理区（去外框，横向悬浮） -->
+      <section class="accounts-section home-accounts-frameless">
         <div class="section-header-bar">
           <div class="section-title">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2.2"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
@@ -115,7 +115,7 @@
           </div>
           <div class="account-actions">
             <button class="btn btn-sm btn-secondary" onclick="switchView('ledger')">
-              资金明细
+              流水
             </button>
             <button class="btn btn-sm btn-secondary" onclick="openTransferModal()">
               互转
@@ -131,8 +131,8 @@
       <!-- 我的投资面板 -->
       <section id="investPanel" class="accounts-section"></section>
 
-      <!-- 主页核心区：月份切换器 + 排法与拖动排序 + 新增项目 -->
-      <div class="month-switcher-bar">
+      <!-- 主页核心区：无框极简月份切换条 + 排法 + 新增项目 -->
+      <div class="month-switcher-bar home-month-frameless">
         <div class="month-nav-group">
           <button class="month-arrow-btn" onclick="changeMonth(-1)" aria-label="上个月">&lt;</button>
           <span class="current-month-label tabular-nums" id="homeMonthLabel">2026年11月</span>
@@ -301,21 +301,21 @@
 
             <div class="cf-rhythm-strip tabular-nums" id="cfRhythmStrip">
               <div class="cf-rhythm-cell">
-                <div class="cf-rhythm-label">日均进账</div>
+                <div class="cf-rhythm-label" id="cfRhythmLabel1">日均进账</div>
                 <div class="cf-rhythm-val text-asset" id="cfDailyInflow">+0.00</div>
-                <div class="cf-rhythm-sub" id="cfAvgInflowHint">近3期均进账 0.00</div>
+                <div class="cf-rhythm-sub" id="cfAvgInflowHint"></div>
               </div>
               <div class="cf-rhythm-divider"></div>
               <div class="cf-rhythm-cell">
-                <div class="cf-rhythm-label">日均花销</div>
+                <div class="cf-rhythm-label" id="cfRhythmLabel2">日均花销</div>
                 <div class="cf-rhythm-val" style="color: #FBBF24;" id="cfDailyExpense">0.00</div>
-                <div class="cf-rhythm-sub" id="cfAvgExpenseHint">近3期均花销 0.00</div>
+                <div class="cf-rhythm-sub" id="cfAvgExpenseHint"></div>
               </div>
               <div class="cf-rhythm-divider"></div>
               <div class="cf-rhythm-cell">
-                <div class="cf-rhythm-label">日均留存</div>
+                <div class="cf-rhythm-label" id="cfRhythmLabel3">日均留存</div>
                 <div class="cf-rhythm-val" id="cfDailyNet">+0.00</div>
-                <div class="cf-rhythm-sub" id="cfPeriodDaysHint">统计共 30 天</div>
+                <div class="cf-rhythm-sub" id="cfPeriodDaysHint"></div>
               </div>
             </div>
 
@@ -697,7 +697,7 @@
         <h3 class="modal-title" id="investModalTitle">更新投资现值</h3>
         <button class="modal-close" onclick="closeModal('investModal')">&times;</button>
       </div>
-      <form onsubmit="saveInvestForm(event)">
+      <form id="investForm" onsubmit="saveInvestForm(event)">
         <div class="form-group">
           <label class="form-label">选择小账户</label>
           <select id="invAccSelect" class="form-control" onchange="fillInvestFields()"></select>
@@ -1120,8 +1120,8 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=39"></script>
-  <script src="ui.js?v=39"></script>
+  <script src="finance.js?v=43"></script>
+  <script src="ui.js?v=43"></script>
   <script type="module" src="cloud.js"></script>
 </body>
 </html>
