@@ -40,7 +40,6 @@ function markEntityDeleted(id) {
     appState.deletedIds = {};
   }
   appState.deletedIds[id] = Date.now();
-  // 只保留最近 500 条删除记录，防止云端文档无限膨胀
   const entries = Object.entries(appState.deletedIds);
   if (entries.length > 500) {
     entries.sort((a, b) => Number(b[1]) - Number(a[1]));
@@ -216,6 +215,22 @@ function mergeDeletedMaps(localDel = {}, remoteDel = {}) {
   return merged;
 }
 
+function mergeValuationHistory(localHist = [], remoteHist = []) {
+  const byDate = new Map();
+  for (const h of (Array.isArray(remoteHist) ? remoteHist : [])) {
+    if (!h || !h.date || !isFinite(Number(h.value))) continue;
+    byDate.set(h.date, { date: h.date, value: Number(Number(h.value).toFixed(2)), updatedAt: Number(h.updatedAt) || 0 });
+  }
+  for (const h of (Array.isArray(localHist) ? localHist : [])) {
+    if (!h || !h.date || !isFinite(Number(h.value))) continue;
+    const prev = byDate.get(h.date);
+    if (!prev || (Number(h.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) {
+      byDate.set(h.date, { date: h.date, value: Number(Number(h.value).toFixed(2)), updatedAt: Number(h.updatedAt) || 0 });
+    }
+  }
+  return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 function mergeArrayById(localArr = [], remoteArr = [], deletedMap = {}) {
   const map = new Map();
 
@@ -238,7 +253,11 @@ function mergeArrayById(localArr = [], remoteArr = [], deletedMap = {}) {
       map.set(item.id, { ...item });
     } else {
       const remoteTs = Number(existing.updatedAt) || 0;
-      map.set(item.id, itemTs >= remoteTs ? { ...existing, ...item } : { ...item, ...existing });
+      const mergedItem = itemTs >= remoteTs ? { ...existing, ...item } : { ...item, ...existing };
+      if (Array.isArray(item.valuationHistory) || Array.isArray(existing.valuationHistory)) {
+        mergedItem.valuationHistory = mergeValuationHistory(item.valuationHistory, existing.valuationHistory);
+      }
+      map.set(item.id, mergedItem);
     }
   }
 
@@ -339,6 +358,64 @@ function generateId(prefix) {
 /* ==========================================================================
    实时余额与历史快照核心引擎 (Single Source of Truth)
    ========================================================================== */
+function recordInvestValuationPoint(acc, dateStr, valueNum, ts = Date.now()) {
+  if (!acc || !dateStr || !isFinite(Number(valueNum))) return;
+  const cleanVal = Number(Number(valueNum).toFixed(2));
+  const list = Array.isArray(acc.valuationHistory) ? [...acc.valuationHistory] : [];
+  const idx = list.findIndex(item => item && item.date === dateStr);
+  const entry = { date: dateStr, value: cleanVal, updatedAt: ts };
+  if (idx >= 0) {
+    list[idx] = entry;
+  } else {
+    list.push(entry);
+  }
+  list.sort((a, b) => a.date.localeCompare(b.date));
+  acc.valuationHistory = list;
+
+  const latest = list[list.length - 1];
+  if (latest) {
+    acc.marketValue = latest.value;
+    acc.valueDate = latest.date;
+  }
+}
+
+function resolveInvestMarketValueAtDate(acc, upToDateStr = null) {
+  if (!acc || !acc.isInvestment) return null;
+  const hist = Array.isArray(acc.valuationHistory) ? acc.valuationHistory : [];
+
+  if (!upToDateStr) {
+    if (hist.length > 0) {
+      const last = hist[hist.length - 1];
+      if (last && isFinite(Number(last.value))) return Number(last.value);
+    }
+    if (acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue))) {
+      return Number(acc.marketValue);
+    }
+    return null;
+  }
+
+  if (hist.length > 0) {
+    let matched = null;
+    for (const h of hist) {
+      if (h && h.date && h.date <= upToDateStr && isFinite(Number(h.value))) {
+        matched = Number(h.value);
+      }
+    }
+    if (matched !== null) return matched;
+  }
+
+  const mv = Number(acc.marketValue);
+  if (
+    acc.marketValue != null &&
+    acc.marketValue !== '' &&
+    isFinite(mv) &&
+    upToDateStr >= (acc.valueDate || '')
+  ) {
+    return mv;
+  }
+  return null;
+}
+
 function isLockedPoolAccount(accOrName) {
   if (!accOrName) return false;
   if (typeof accOrName === 'object') {
@@ -513,18 +590,15 @@ function computeAssetsSnapshot(upToDateStr = null) {
     const rawBal = calculateAccountBalance(acc.id, upToDateStr);
     let effectiveBal = rawBal;
     let costBalance = rawBal;
+    let hasValuationAtDate = false;
 
     if (acc.type === 'liability') {
       totalDebt += rawBal;
     } else if (acc.isInvestment) {
-      const mv = Number(acc.marketValue);
-      if (
-        acc.marketValue != null &&
-        acc.marketValue !== '' &&
-        isFinite(mv) &&
-        (!upToDateStr || upToDateStr >= (acc.valueDate || ''))
-      ) {
-        effectiveBal = Number(mv.toFixed(2));
+      const resolvedMv = resolveInvestMarketValueAtDate(acc, upToDateStr);
+      if (resolvedMv !== null && isFinite(resolvedMv)) {
+        effectiveBal = Number(resolvedMv.toFixed(2));
+        hasValuationAtDate = true;
       }
       totalAssets += effectiveBal;
       investAssets += effectiveBal;
@@ -540,7 +614,8 @@ function computeAssetsSnapshot(upToDateStr = null) {
     return {
       ...acc,
       costBalance: Number(costBalance.toFixed(2)),
-      currentBalance: Number(effectiveBal.toFixed(2))
+      currentBalance: Number(effectiveBal.toFixed(2)),
+      hasValuationAtDate
     };
   });
 

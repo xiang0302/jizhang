@@ -649,6 +649,14 @@ function renderInvestPanel(snap) {
         ? `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(2)}%)` : ''}`
         : '--';
 
+      const histList = Array.isArray(a.valuationHistory) ? [...a.valuationHistory].reverse().slice(0, 4) : [];
+      const histHtml = histList.length > 0
+        ? `<div class="invest-hist-strip tabular-nums">
+             <span class="invest-hist-label">估值轨迹:</span>
+             ${histList.map(h => `<span class="invest-hist-chip">${escapeHtml(h.date)} · ${formatMoney(h.value)}</span>`).join('')}
+           </div>`
+        : '';
+
       return `
         <div class="invest-row" ${list.length === 1 ? 'style="border-top: none; margin-top: 0; padding-top: 2px;"' : ''}>
           <div class="invest-row-top">
@@ -673,7 +681,8 @@ function renderInvestPanel(snap) {
               <div class="progress-fill" style="width: ${Math.min(share, 100)}%; background: #60A5FA;"></div>
             </div>
           </div>
-          ${valued ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">现值更新于 ${escapeHtml(a.valueDate || '')}</div>` : ''}
+          ${histHtml}
+          ${valued ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">最新现值更新于 ${escapeHtml(a.valueDate || '')}</div>` : ''}
         </div>
       `;
     }).join('');
@@ -976,7 +985,7 @@ function renderDetailView() {
 
         if (acc.isInvestment && !isDebt) {
           const cost = Number(acc.costBalance) || 0;
-          const valued = acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue));
+          const valued = Boolean(acc.hasValuationAtDate) || (acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue)));
           const val = valued ? Number(acc.currentBalance) : cost;
           const pnl = valued ? Number((val - cost).toFixed(2)) : 0;
           const pnlPct = valued && cost > 0 ? ((pnl / cost) * 100).toFixed(2) : null;
@@ -1520,7 +1529,7 @@ function buildPrintFinancialStatement(targetBounds = null) {
     let kindDesc = isDebt ? '负债类账户' : (acc.isInvestment ? '投资权益类账户' : (isNonLiquidAccountName(acc.name) ? '长期锁仓资产' : '高流动性资产'));
     if (acc.isInvestment && !isDebt) {
       const cost = Number(acc.costBalance) || 0;
-      const valued = acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue));
+      const valued = Boolean(acc.hasValuationAtDate) || (acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue)));
       if (valued) {
         const pnl = Number((acc.currentBalance - cost).toFixed(2));
         kindDesc += ` (累计本金 ${formatMoney(cost)}，盈亏 ${pnl >= 0 ? '+' : '-'}${formatMoney(Math.abs(pnl))})`;
@@ -2123,13 +2132,15 @@ function saveNewInvest(e) {
     return;
   }
 
+  const now = Date.now();
   const acc = {
     id: generateId('acc'),
     name,
     type: 'asset',
     initialBalance: Number(cost.toFixed(2)),
     isInvestment: true,
-    updatedAt: Date.now()
+    valuationHistory: [],
+    updatedAt: now
   };
   if (valueStr !== '') {
     const value = parseFloat(valueStr);
@@ -2137,8 +2148,7 @@ function saveNewInvest(e) {
       showToast('请输入有效的现值');
       return;
     }
-    acc.marketValue = Number(value.toFixed(2));
-    acc.valueDate = date;
+    recordInvestValuationPoint(acc, date || getTodayISO(), value, now);
   }
 
   appState.accounts.push(acc);
@@ -2152,19 +2162,19 @@ function saveInvestForm(e) {
   e.preventDefault();
   const acc = appState.accounts.find(a => a.id === document.getElementById('invAccSelect').value);
   const value = parseFloat(document.getElementById('invValueInput').value);
-  const date = document.getElementById('invDateInput').value;
+  const date = document.getElementById('invDateInput').value || getTodayISO();
   if (!acc || isNaN(value) || value < 0) {
     showToast('请输入有效的现值');
     return;
   }
+  const now = Date.now();
   acc.isInvestment = true;
-  acc.marketValue = Number(value.toFixed(2));
-  acc.valueDate = date;
-  acc.updatedAt = Date.now();
+  recordInvestValuationPoint(acc, date, value, now);
+  acc.updatedAt = now;
   saveState();
   closeModal('investModal');
   renderAll();
-  showToast(`已更新「${acc.name}」现值`);
+  showToast(`已记录「${acc.name}」${date} 现值`);
 }
 
 function removeInvestFlag(accId) {
@@ -2177,6 +2187,7 @@ function removeInvestFlag(accId) {
       acc.isInvestment = false;
       delete acc.marketValue;
       delete acc.valueDate;
+      delete acc.valuationHistory;
       acc.updatedAt = Date.now();
       saveState();
       renderAll();
@@ -2712,8 +2723,27 @@ function deleteSingleTx(txId) {
   showToast('已删除该笔错账，对应小账户余额已退回');
 }
 
+function buildPrunedBackupPayload() {
+  const activeIds = new Set([
+    ...appState.accounts.map(a => a.id),
+    ...appState.categories.map(c => c.id),
+    ...appState.transactions.map(t => t.id),
+    ...appState.transfers.map(tr => tr.id)
+  ]);
+  const prunedDeleted = {};
+  if (appState.deletedIds && typeof appState.deletedIds === 'object') {
+    for (const [id, ts] of Object.entries(appState.deletedIds)) {
+      if (!activeIds.has(id)) prunedDeleted[id] = ts;
+    }
+  }
+  return {
+    ...appState,
+    deletedIds: prunedDeleted
+  };
+}
+
 function exportBackupJSON() {
-  const dataStr = JSON.stringify(appState, null, 2);
+  const dataStr = JSON.stringify(buildPrunedBackupPayload(), null, 2);
   const blob = new Blob([dataStr], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -2743,7 +2773,7 @@ function importBackupJSON(event) {
         categories: imported.categories.map(x => ({ ...x, updatedAt: now })),
         transactions: imported.transactions.map(x => ({ ...x, updatedAt: now })),
         transfers: (Array.isArray(imported.transfers) ? imported.transfers : []).map(x => ({ ...x, updatedAt: now })),
-        deletedIds: {},
+        deletedIds: imported.deletedIds && typeof imported.deletedIds === 'object' ? imported.deletedIds : {},
         updatedAt: now
       };
       saveState();
@@ -2868,6 +2898,14 @@ function formatCompactAxisNum(num) {
   return `${sign}${abs.toFixed(0)}`;
 }
 
+let selectedTrendPointIdx = null;
+
+function selectTrendPoint(idx) {
+  selectedTrendPointIdx = (selectedTrendPointIdx === idx) ? null : idx;
+  const bounds = getReportPeriodBounds();
+  renderWealthAndCashflowTrends(bounds);
+}
+
 function renderWealthAndCashflowTrends(bounds) {
   const series = computeWealthTrendSeries(bounds, 6);
   const titleEl = document.getElementById('detailTrendTitle');
@@ -2876,6 +2914,10 @@ function renderWealthAndCashflowTrends(bounds) {
   const cfHost = document.getElementById('cashflowBarTrendChart');
 
   if (!netHost || !cfHost || series.length === 0) return;
+
+  if (selectedTrendPointIdx !== null && (selectedTrendPointIdx < 0 || selectedTrendPointIdx >= series.length)) {
+    selectedTrendPointIdx = null;
+  }
 
   const unitWord = bounds.mode === 'year' ? '年' : (bounds.mode === 'week' ? '周' : '月');
   if (titleEl) {
@@ -2888,6 +2930,10 @@ function renderWealthAndCashflowTrends(bounds) {
   if (badgeEl) {
     badgeEl.textContent = `近6${unitWord}净资产变动 ${spanDelta >= 0 ? '+' : '-'}${formatMoney(Math.abs(spanDelta))}`;
   }
+
+  const activeIdx = selectedTrendPointIdx !== null ? selectedTrendPointIdx : series.length - 1;
+  const activeItem = series[activeIdx];
+  const activeDeltaSign = activeItem.netDelta >= 0 ? '+' : '-';
 
   const W = 340, H = 165;
   const padL = 42, padR = 12, padT = 22, padB = 26;
@@ -2927,13 +2973,16 @@ function renderWealthAndCashflowTrends(bounds) {
   }).join('');
 
   const nodesSvg = pts.map((p, i) => {
-    const isCurrent = i === pts.length - 1;
-    const rDot = isCurrent ? 4.5 : 3.2;
-    const fillDot = isCurrent ? '#FCD34D' : '#34D399';
+    const isSelected = i === activeIdx;
+    const rDot = isSelected ? 5 : 3.2;
+    const fillDot = isSelected ? '#FCD34D' : '#34D399';
     return `
-      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rDot}" fill="${fillDot}" stroke="#070B14" stroke-width="1.5" />
-      <text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" text-anchor="middle" fill="${isCurrent ? '#FCD34D' : '#CBD5E1'}" font-size="8.5" font-weight="${isCurrent ? '800' : '600'}">${formatCompactAxisNum(p.item.netWorth)}</text>
-      <text x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? '#6EE7B7' : '#94A3B8'}" font-size="9.5" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(p.item.label)}</text>
+      <g style="cursor: pointer;" onclick="selectTrendPoint(${i})">
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="12" fill="transparent" />
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rDot}" fill="${fillDot}" stroke="#070B14" stroke-width="1.5" />
+        <text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" text-anchor="middle" fill="${isSelected ? '#FCD34D' : '#CBD5E1'}" font-size="8.5" font-weight="${isSelected ? '800' : '600'}">${formatCompactAxisNum(p.item.netWorth)}</text>
+        <text x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isSelected ? '#6EE7B7' : '#94A3B8'}" font-size="9.5" font-weight="${isSelected ? '700' : '500'}">${escapeHtml(p.item.label)}</text>
+      </g>
     `;
   }).join('');
 
@@ -2950,6 +2999,10 @@ function renderWealthAndCashflowTrends(bounds) {
       <path d="${linePath}" fill="none" stroke="#34D399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
       ${nodesSvg}
     </svg>
+    <div class="trend-inspect-bar tabular-nums">
+      <span><strong>${escapeHtml(activeItem.fullLabel)}</strong> · 净资产 ${formatMoney(activeItem.netWorth)}</span>
+      <span style="color: ${activeItem.netDelta >= 0 ? '#34D399' : '#F87171'};">较前${unitWord} ${activeDeltaSign}${formatMoney(Math.abs(activeItem.netDelta))}</span>
+    </div>
   `;
 
   const maxCf = Math.max(
@@ -2974,12 +3027,15 @@ function renderWealthAndCashflowTrends(bounds) {
     const exH = Math.max(1.5, (s.expense / maxCf) * plotH);
     const inY = padT + plotH - inH;
     const exY = padT + plotH - exH;
-    const isCurrent = i === series.length - 1;
+    const isSelected = i === activeIdx;
 
     return `
-      <rect x="${(cx - barW - 1).toFixed(1)}" y="${(s.inflow > 0 ? inY : padT + plotH).toFixed(1)}" width="${barW}" height="${(s.inflow > 0 ? inH : 0).toFixed(1)}" rx="2" fill="#60A5FA" opacity="${s.inflow > 0 ? '0.92' : '0.15'}" />
-      <rect x="${(cx + 1).toFixed(1)}" y="${(s.expense > 0 ? exY : padT + plotH).toFixed(1)}" width="${barW}" height="${(s.expense > 0 ? exH : 0).toFixed(1)}" rx="2" fill="#FBBF24" opacity="${s.expense > 0 ? '0.92' : '0.15'}" />
-      <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? '#93C5FD' : '#94A3B8'}" font-size="9.5" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(s.label)}</text>
+      <g style="cursor: pointer;" onclick="selectTrendPoint(${i})">
+        <rect x="${(cx - slotW / 2).toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH.toFixed(1)}" fill="${isSelected ? 'rgba(96,165,250,0.08)' : 'transparent'}" rx="3" />
+        <rect x="${(cx - barW - 1).toFixed(1)}" y="${(s.inflow > 0 ? inY : padT + plotH).toFixed(1)}" width="${barW}" height="${(s.inflow > 0 ? inH : 0).toFixed(1)}" rx="2" fill="#60A5FA" opacity="${s.inflow > 0 ? (isSelected ? '1' : '0.78') : '0.15'}" />
+        <rect x="${(cx + 1).toFixed(1)}" y="${(s.expense > 0 ? exY : padT + plotH).toFixed(1)}" width="${barW}" height="${(s.expense > 0 ? exH : 0).toFixed(1)}" rx="2" fill="#FBBF24" opacity="${s.expense > 0 ? (isSelected ? '1' : '0.78') : '0.15'}" />
+        <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isSelected ? '#93C5FD' : '#94A3B8'}" font-size="9.5" font-weight="${isSelected ? '700' : '500'}">${escapeHtml(s.label)}</text>
+      </g>
     `;
   }).join('');
 
@@ -2989,6 +3045,10 @@ function renderWealthAndCashflowTrends(bounds) {
       <line x1="${padL}" y1="${(padT + plotH).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH).toFixed(1)}" stroke="rgba(148,163,184,0.28)" />
       ${barsSvg}
     </svg>
+    <div class="trend-inspect-bar tabular-nums">
+      <span style="color: #93C5FD;">流入 +${formatMoney(activeItem.inflow)}</span>
+      <span style="color: #FBBF24;">支出 ${formatMoney(activeItem.expense)}</span>
+    </div>
   `;
 }
 
