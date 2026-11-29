@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>智简账本 · 个人资产与现金流管理</title>
-  <link rel="stylesheet" href="style.css?v=25" />
+  <link rel="stylesheet" href="style.css?v=26" />
 </head>
 <body>
 
@@ -117,15 +117,11 @@
             <button class="btn btn-sm btn-secondary" onclick="switchView('ledger')">
               资金明细
             </button>
-            <button class="btn btn-sm btn-secondary" onclick="openTransferHistoryModal()" title="查看或撤销账户互转记录">
-              互转记录
-            </button>
             <button class="btn btn-sm btn-secondary" onclick="openTransferModal()">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-              转账/互转
+              互转
             </button>
             <button class="btn btn-sm btn-primary" onclick="openAddAccountModal()">
-              + 添加小账户
+              + 添加
             </button>
           </div>
         </div>
@@ -757,7 +753,10 @@
     <div class="modal-panel">
       <div class="modal-header">
         <h3 class="modal-title">小账户自由互转</h3>
-        <button class="modal-close" onclick="closeModal('transferModal')">&times;</button>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="closeModal('transferModal'); openTransferHistoryModal();">互转记录</button>
+          <button class="modal-close" onclick="closeModal('transferModal')">&times;</button>
+        </div>
       </div>
       <form onsubmit="saveTransferForm(event)">
         <div class="form-group">
@@ -1113,8 +1112,8 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=25"></script>
-  <script src="ui.js?v=25"></script>
+  <script src="finance.js?v=26"></script>
+  <script src="ui.js?v=26"></script>
   <script type="module" src="cloud.js"></script>
 </body>
 </html>

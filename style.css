@@ -3092,3 +3092,39 @@ button:active {
   border: 1px solid rgba(252, 211, 77, 0.32);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
+
+/* ==========================================================================
+   v26 第 2 步：账本主页按键降噪 + 卡片留白呼吸感调优
+   ========================================================================== */
+.milestone-rank-chip {
+  display: none !important;
+}
+
+.category-grid-card {
+  padding: 14px !important;
+  gap: 10px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(160deg, rgba(20, 29, 46, 0.92) 0%, rgba(13, 19, 32, 0.96) 100%) !important;
+  border-color: rgba(148, 163, 184, 0.1) !important;
+}
+
+.category-grid-card:hover {
+  border-color: rgba(252, 211, 77, 0.34) !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32) !important;
+}
+
+.accounts-section {
+  padding: 16px !important;
+}
+
+.account-actions .btn-secondary {
+  background: transparent !important;
+  color: #94A3B8 !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+}
+
+.account-actions .btn-secondary:hover {
+  color: #F8FAFC !important;
+  border-color: rgba(148, 163, 184, 0.34) !important;
+  background: rgba(24, 34, 53, 0.55) !important;
+}
