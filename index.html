@@ -9,12 +9,56 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=52" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=52" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=52" />
-  <link rel="stylesheet" href="style.css?v=52" />
+  <link rel="manifest" href="manifest.json?v=53" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=53" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=53" />
+  <link rel="stylesheet" href="style.css?v=53" />
 </head>
 <body>
+
+  <!-- 开屏纯矢量动画（金线先行，蓝绿波浪从左向右生长穿过，约 1.5s 后平滑淡出） -->
+  <div id="appSplashOverlay" class="app-splash-overlay no-print" aria-hidden="true" onclick="this.classList.add('is-hiding')">
+    <div class="app-splash-stage">
+      <svg class="app-splash-svg" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="splashGold" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0%" stop-color="#EAB344"/>
+            <stop offset="100%" stop-color="#FEF3C7"/>
+          </linearGradient>
+          <linearGradient id="splashWave" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0%" stop-color="#38BDF8"/>
+            <stop offset="100%" stop-color="#34D399"/>
+          </linearGradient>
+          <filter id="splashGlow" x="-25%" y="-25%" width="150%" height="150%">
+            <feGaussianBlur stdDeviation="7" result="blur"/>
+            <feMerge>
+              <feMergeNode in="blur"/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+        </defs>
+        <path class="splash-wave-path" pathLength="1000" d="M 118.8,355.6 L 119.7,355.2 L 120.7,354.7 L 121.9,354.0 L 123.2,353.2 L 124.6,352.4 L 126.1,351.5 L 127.8,350.5 L 129.5,349.6 L 131.4,348.8 L 133.3,348.0 L 135.3,347.3 L 137.4,346.8 L 139.6,346.4 L 141.9,346.2 L 144.3,346.2 L 146.9,346.5 L 149.9,347.4 L 153.3,348.6 L 157.0,350.1 L 160.8,351.7 L 164.7,353.5 L 168.6,355.3 L 172.4,357.0 L 176.1,358.5 L 179.6,359.8 L 182.7,360.7 L 185.4,361.2 L 187.7,361.2 L 189.4,360.6 L 190.5,359.3 L 190.8,357.1 L 190.2,354.0 L 188.9,350.1 L 187.1,345.6 L 184.8,340.6 L 182.1,335.2 L 179.3,329.7 L 176.5,324.1 L 173.7,318.6 L 171.2,313.4 L 169.0,308.5 L 167.3,304.2 L 166.3,300.5 L 166.0,297.7 L 166.6,295.9 L 168.2,295.1 L 170.7,295.4 L 174.0,296.6 L 177.9,298.4 L 182.3,300.8 L 187.1,303.6 L 192.1,306.6 L 197.2,309.7 L 202.2,312.7 L 207.1,315.5 L 211.5,317.9 L 215.5,319.7 L 218.9,320.9 L 221.5,321.1 L 223.2,320.4 L 223.9,318.5 L 223.8,315.5 L 223.0,311.7 L 221.5,307.2 L 219.6,302.1 L 217.3,296.6 L 214.9,290.9 L 212.3,285.1 L 209.8,279.4 L 207.4,274.0 L 205.4,268.9 L 203.7,264.4 L 202.6,260.6 L 202.2,257.8 L 202.6,255.9 L 203.8,255.2 L 205.9,255.5 L 208.6,256.6 L 211.8,258.4 L 215.4,260.8 L 219.3,263.5 L 223.5,266.6 L 227.6,269.7 L 231.7,272.8 L 235.6,275.7 L 239.2,278.3 L 242.4,280.4 L 245.0,281.8 L 246.9,282.5 L 248.1,282.3 L 248.3,281.0 L 247.5,278.7 L 246.0,275.6 L 243.8,271.8 L 241.2,267.6 L 238.2,263.0 L 235.1,258.3 L 232.0,253.5 L 229.1,248.9 L 226.5,244.6 L 224.5,240.7 L 223.1,237.5 L 222.5,235.0 L 222.9,233.5 L 224.4,233.1 L 227.4,234.1 L 231.8,236.7 L 237.4,240.5 L 244.0,245.2 L 251.3,250.7 L 259.1,256.6 L 267.2,262.8 L 275.3,268.9 L 283.2,274.7 L 290.7,279.9 L 297.5,284.3 L 303.5,287.6 L 308.2,289.5 L 311.7,289.8 L 313.5,288.3 L 313.5,284.6 L 311.7,278.7 L 308.4,271.1 L 304.0,261.9 L 298.6,251.7 L 292.5,240.5 L 286.0,228.9 L 279.5,217.1 L 273.0,205.4 L 267.0,194.2 L 261.7,183.8 L 257.3,174.5 L 254.1,166.7 L 252.5,160.6 L 252.6,156.6 L 254.5,154.6 L 257.8,154.2 L 262.5,155.3 L 268.2,157.5 L 274.7,160.7 L 282.0,164.7 L 289.8,169.3 L 297.8,174.3 L 306.0,179.5 L 314.1,184.6 L 321.8,189.5 L 329.1,194.0 L 335.8,197.8 L 341.5,200.8 L 346.2,202.8 L 350.0,203.9 L 353.4,204.7 L 356.5,205.2 L 359.1,205.3 L 361.4,205.2 L 363.4,204.9 L 365.2,204.3 L 366.8,203.6 L 368.2,202.8 L 369.4,201.9 L 370.6,200.9 L 371.7,199.9 L 372.8,198.9 L 374.0,197.9 L 375.1,197.0 L 376.3,196.1 L 377.3,195.0 L 378.2,193.8 L 379.0,192.4 L 379.7,190.9 L 380.3,189.4 L 380.8,187.9 L 381.2,186.3 L 381.6,184.8 L 381.9,183.3 L 382.2,182.0 L 382.4,180.7 L 382.7,179.6 L 382.9,178.6 L 383.2,177.9" stroke="url(#splashWave)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" filter="url(#splashGlow)"/>
+        <line class="splash-gold-line" pathLength="1000" x1="71.7" y1="430.1" x2="440.3" y2="92.2" stroke="url(#splashGold)" stroke-width="11.5" stroke-linecap="round" filter="url(#splashGlow)"/>
+        <circle class="splash-gold-dot" cx="440.3" cy="92.2" r="15.5" fill="#FEF9C3" filter="url(#splashGlow)"/>
+      </svg>
+      <div class="app-splash-brand">智简账本</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var el = document.getElementById('appSplashOverlay');
+      if (!el) return;
+      var hide = function () {
+        if (!el || el.dataset.done) return;
+        el.dataset.done = '1';
+        el.classList.add('is-hiding');
+        setTimeout(function () {
+          if (el && el.parentNode) el.parentNode.removeChild(el);
+        }, 420);
+      };
+      setTimeout(hide, 1550);
+    })();
+  </script>
 
   <!-- Toast 通知容器 -->
   <div id="toastContainer" class="toast-container"></div>
@@ -1151,13 +1195,13 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=52"></script>
-  <script src="ui.js?v=52"></script>
+  <script src="finance.js?v=53"></script>
+  <script src="ui.js?v=53"></script>
   <script type="module" src="cloud.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=52').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=53').catch(function () {});
       });
     }
   </script>

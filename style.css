@@ -4078,3 +4078,131 @@ button:active {
 #ledgerView .ledger-clickable-row:hover td {
   background: rgba(252, 211, 77, 0.06);
 }
+
+/* ==========================================================================
+   v53：纯 SVG 矢量开屏过渡动画（刚开始无蓝线，蓝绿波浪从左向右丝滑生长）
+   ========================================================================== */
+.app-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 68% 30%, rgba(252, 211, 77, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 38% 65%, rgba(16, 185, 129, 0.07) 0%, transparent 48%),
+    linear-gradient(180deg, #0B1222 0%, #070B14 100%);
+  opacity: 1;
+  transition: opacity 0.38s ease, transform 0.38s ease;
+  will-change: opacity, transform;
+}
+
+.app-splash-overlay.is-hiding {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+.app-splash-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.app-splash-svg {
+  width: min(56vw, 210px);
+  height: min(56vw, 210px);
+  overflow: visible;
+}
+
+.splash-gold-line {
+  opacity: 0.96;
+  animation: splashGoldFade 0.28s ease-out both;
+}
+
+.splash-gold-dot {
+  transform-origin: 440.3px 92.2px;
+  animation: splashDotPulse 1.35s ease-out both;
+}
+
+.splash-wave-path {
+  stroke-dasharray: 1005;
+  stroke-dashoffset: 1005;
+  opacity: 0;
+  animation: splashWaveGrow 1.05s cubic-bezier(0.25, 0.85, 0.35, 1) 0.22s forwards;
+}
+
+.app-splash-brand {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 3.5px;
+  color: rgba(254, 243, 199, 0.78);
+  opacity: 0;
+  transform: translateY(6px);
+  animation: splashBrandIn 0.45s ease-out 0.38s forwards;
+}
+
+@keyframes splashGoldFade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes splashWaveGrow {
+  0% {
+    stroke-dashoffset: 1005;
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes splashDotPulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  92% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes splashBrandIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media print {
+  .app-splash-overlay {
+    display: none !important;
+  }
+}
