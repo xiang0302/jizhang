@@ -8,6 +8,20 @@ const CATEGORY_SECTIONS = [
   { kind: 'repay', title: '还债', color: 'var(--deposit-indigo)', sign: '-', empty: '', hideIfEmpty: true }
 ];
 
+const SCHOLAR_QUOTES = [
+  '积跬步以至千里，聚微流而成江海',
+  '星光不负赶路人，江河眷顾奋楫者',
+  '一笔一划皆耕耘，一朝一夕终丰盈',
+  '日拱一卒，功不唐捐；细水长流，自有回响',
+  '清风伴读，岁月向荣，静待复利开花'
+];
+
+function getDailyScholarQuote() {
+  const now = new Date();
+  const idx = (now.getFullYear() + now.getMonth() + now.getDate()) % SCHOLAR_QUOTES.length;
+  return SCHOLAR_QUOTES[idx];
+}
+
 const HOME_LAYOUT_MODES = [
   { key: 'bento', label: '排法·焦点舱' },
   { key: 'milestone', label: '排法·阶梯流' },
@@ -238,19 +252,6 @@ function bindHomeCardLongPressDrag() {
         lastSwappedCard = targetCard;
         swapCooldownUntil = now + 220;
       }
-    };
-
-    const onTouchStart = (e) => {
-      if (e.target.closest('button')) return;
-      const card = e.target.closest('.category-grid-card[data-cat-id]');
-      if (!card) return;
-      const pt = getPoint(e);
-      startX = pt.x;
-      startY = pt.y;
-      clearTimer();
-      pressTimer = setTimeout(() => {
-        startDragMode(card, pt);
-      }, 280);
     };
 
     const onTouchEnd = () => {
@@ -496,7 +497,6 @@ function switchView(viewName, focusSection = null) {
   if (ledgerEl) ledgerEl.classList.toggle('hidden', viewName !== 'ledger');
   if (growthEl) growthEl.classList.toggle('hidden', viewName !== 'growth');
 
-  // 底部双主界面 Dock 仅在「财务账本主页」与「个人成长主页」展示，二级详情/流水页自动隐去保持沉浸
   if (dockEl) {
     dockEl.classList.toggle('hidden', viewName !== 'home' && viewName !== 'growth');
   }
@@ -508,7 +508,7 @@ function switchView(viewName, focusSection = null) {
   } else if (viewName === 'ledger') {
     renderLedgerPageView();
   } else if (viewName === 'growth') {
-    // 第二个主界面已激活，第 3 步将在此挂载实时任务打卡渲染
+    // 个人成长视图
   } else {
     renderHomeView();
   }
@@ -573,12 +573,16 @@ function buildCategoryCardHtml(cat, mKey, sectionTotal = 0, rankIndex = 0) {
   const defaultAcc = appState.accounts.find(a => a.id === cat.defaultAccountId);
   const accHint = defaultAcc ? defaultAcc.name : '未指定账户';
   const pctText = sectionTotal > 0 && monthSum > 0 ? ` · ${((monthSum / sectionTotal) * 100).toFixed(0)}%` : '';
+  const bentoStarHtml = (currentHomeLayoutMode === 'bento' && rankIndex === 0 && monthSum > 0)
+    ? `<span class="bento-star-badge">本月焦点</span>`
+    : '';
 
   return `
     <div class="category-grid-card" data-cat-id="${cat.id}" style="--progress-pct: ${ratioPct.toFixed(1)}%; --cat-accent: ${accentColor};" onclick="if(Date.now() < suppressCardClickUntil) return; openQuickRecordModal('${cat.id}')">
       <div class="cat-grid-mid">
         <div class="cat-card-head">
           <div class="category-name" title="${escapeHtml(cat.name)}">${escapeHtml(cat.name)}</div>
+          ${bentoStarHtml}
           <span class="tag-pill ${badgeClass}">${badgeText}</span>
         </div>
       </div>
@@ -711,17 +715,30 @@ function renderInvestPanel(snap) {
   `;
 }
 
+const LAST_TIER_STORAGE_KEY = 'zhijian_last_wealth_tier_v1';
+
+function checkTierLevelUp(milestone) {
+  try {
+    const prevRaw = localStorage.getItem(LAST_TIER_STORAGE_KEY);
+    const prevTier = prevRaw ? parseInt(prevRaw, 10) : 0;
+    if (prevTier > 0 && milestone.tierIdx > prevTier) {
+      showToast(`✨ 恭喜晋级「${milestone.badge} · ${milestone.title}」：${milestone.desc}`);
+    }
+    localStorage.setItem(LAST_TIER_STORAGE_KEY, String(milestone.tierIdx));
+  } catch (e) {}
+}
+
 function renderHomeView() {
   const snap = computeAssetsSnapshot(null);
   const mBounds = buildBoundsForMonth(currentYear, currentMonth);
   const mMetrics = computePeriodMetrics(mBounds.startStr, mBounds.endStr);
   const milestone = computeWealthMilestone(snap.netWorth);
+  checkTierLevelUp(milestone);
 
   document.getElementById('homeTotalAssets').textContent = formatMoney(snap.totalAssets);
   document.getElementById('homeNetWorth').textContent = formatMoney(snap.netWorth);
   document.getElementById('homeTotalDebt').textContent = snap.totalDebt > 0 ? '-' + formatMoney(snap.totalDebt) : '0.00';
 
-  // 更新总资产卡片上的本月增量胶囊与储蓄率
   const deltaBadge = document.getElementById('homeMonthDeltaBadge');
   if (deltaBadge) {
     const wc = mMetrics.totalWealthCreated;
@@ -734,16 +751,31 @@ function renderHomeView() {
     savingsEl.style.color = mMetrics.savingsRate >= 30 ? '#6EE7B7' : (mMetrics.savingsRate >= 0 ? '#93C5FD' : '#FCA5A5');
   }
 
-  // 更新净资产里程碑段位进度条
+  // 更新净资产里程碑段位进度条 + 书生雅句与阶段寄语
   const badgeEl = document.getElementById('homeMilestoneBadge');
   const targetEl = document.getElementById('homeMilestoneTarget');
   const barEl = document.getElementById('homeMilestoneBar');
   if (badgeEl && targetEl && barEl) {
-    badgeEl.textContent = `${milestone.badge} · ${milestone.title}`;
+    badgeEl.textContent = `${milestone.badge} · ${milestone.title} (${milestone.subStage})`;
     targetEl.textContent = milestone.remaining > 0
       ? `距下一阶 ${formatMoney(milestone.target)} (${milestone.progressPct}%)`
       : `已达成 ${formatMoney(milestone.target)} 目标！`;
     barEl.style.width = `${milestone.progressPct}%`;
+
+    const milestoneBox = barEl.closest('.hero-milestone-box');
+    if (milestoneBox) {
+      let mottoEl = document.getElementById('homeScholarMotto');
+      if (!mottoEl) {
+        mottoEl = document.createElement('div');
+        mottoEl.id = 'homeScholarMotto';
+        mottoEl.className = 'hero-scholar-motto';
+        milestoneBox.appendChild(mottoEl);
+      }
+      mottoEl.innerHTML = `
+        <span>${escapeHtml(milestone.desc)}</span>
+        <span class="hero-scholar-quote">${escapeHtml(getDailyScholarQuote())}</span>
+      `;
+    }
   }
 
   // 更新本月战报速览条
@@ -936,7 +968,6 @@ function renderDetailView() {
   if (snap.accountDetails.length === 0) {
     detailAccEl.innerHTML = `<div class="empty-state">暂无小账户</div>`;
   } else {
-    // 保持与顶部配置条一致的排序：流动资金 -> 投资持仓 -> 长期锁仓 -> 负债
     const getAccPoolMeta = (acc) => {
       if (acc.type === 'liability') return { order: 3, label: '负债', cls: 'tag-debt' };
       if (acc.isInvestment) return { order: 1, label: '投资持仓', cls: 'tag-invest' };
@@ -1059,25 +1090,18 @@ function renderDetailView() {
     growthEl.style.color = rate >= 0 ? '#34D399' : '#F87171';
   }
 
-  // 渲染第 3 板块：资金来源结构占比环图
   document.getElementById('detailTotalInflowBadge').textContent = `周期总流入: +${formatMoney(metrics.totalNewInflow)}`;
   renderFundSourcesDonut(metrics, snap);
 
   const prevBounds = getPreviousPeriodBounds(bounds);
   const prevMetrics = computePeriodMetrics(prevBounds.startStr, prevBounds.endStr);
 
-  // 渲染第 4 板块：支出占比图表与洞察双卡
   document.getElementById('detailTotalExpenseBadge').textContent = `总支出: ${formatMoney(metrics.totalExpense)}`;
   document.getElementById('donutCenterTotal').textContent = formatMoney(metrics.totalExpense);
   renderExpenseDonutChart(metrics, prevMetrics);
 
-  // 渲染第 5 板块：丰富版现金流与利润表（日均节奏 + 近3期均值 + 较上期差额与% + 点击展开项目构成）
   renderRichCashflowSection(metrics, prevMetrics, bounds);
-
-  // 渲染净资产爬坡与收支对比趋势图
   renderWealthAndCashflowTrends(bounds);
-
-  // 同步更新财报级打印 DOM
   buildPrintFinancialStatement(bounds);
 }
 
@@ -1199,7 +1223,6 @@ function renderFundSourcesDonut(metrics, snap) {
   const circumference = 2 * Math.PI * r;
   let accumulatedOffset = 0;
 
-  // 最多单独展示前 6 项，其余合并为「其他来源」，保证圆环与图例清爽美观
   const topItems = list.length > 6 ? list.slice(0, 6) : list;
   const restItems = list.length > 6 ? list.slice(6) : [];
   const donutItems = topItems.map((item, idx) => ({
@@ -1297,7 +1320,6 @@ function renderFundDetailsSection(metrics, snap) {
     activeTagEl.textContent = extraParts.length > 0 ? `${baseLabel} · ${extraParts.join(' · ')}` : baseLabel;
   }
 
-  // 同步更新账户筛选下拉框选项
   const accFilterSel = document.getElementById('ledgerAccountFilter');
   if (accFilterSel) {
     const prevVal = ledgerAccountFilter;
@@ -1340,7 +1362,6 @@ function renderFundDetailsSection(metrics, snap) {
       .map(t => ({ ...t, _isTransfer: false }));
   }
 
-  // 按账户筛选
   if (ledgerAccountFilter && ledgerAccountFilter !== 'all') {
     combinedItems = combinedItems.filter(item => {
       if (item._isTransfer) {
@@ -1350,7 +1371,6 @@ function renderFundDetailsSection(metrics, snap) {
     });
   }
 
-  // 按关键词搜索（项目名 / 账户名 / 备注）
   if (ledgerSearchQuery) {
     combinedItems = combinedItems.filter(item => {
       let label = '';
@@ -2039,7 +2059,6 @@ function confirmDeleteAccount(deleteHistory) {
   showToast(deleteHistory ? '已删除账户及相关记录，余额已重算' : '已仅删除账户本身，历史记录已保留');
 }
 
-/* 投资账户新增、更新现值与取消标记 */
 function fillInvestFields() {
   const id = document.getElementById('invAccSelect').value;
   const acc = appState.accounts.find(a => a.id === id);
@@ -2885,7 +2904,6 @@ function renderWealthAndCashflowTrends(bounds) {
     badgeEl.textContent = `近6${unitWord}净资产变动 ${spanDelta >= 0 ? '+' : '-'}${formatMoney(Math.abs(spanDelta))}`;
   }
 
-  // 图 A：净资产走势 SVG 折线面积图
   const W = 340, H = 165;
   const padL = 42, padR = 12, padT = 22, padB = 26;
   const plotW = W - padL - padR;
@@ -2949,7 +2967,6 @@ function renderWealthAndCashflowTrends(bounds) {
     </svg>
   `;
 
-  // 图 B：资金流入 vs 支出双柱对比图
   const maxCf = Math.max(
     ...series.map(s => Math.max(s.inflow, s.expense)),
     100
@@ -3066,7 +3083,6 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
     if (avgExEl) avgExEl.textContent = `全年 ${formatMoney(metrics.totalExpense)}`;
     if (daysEl) daysEl.textContent = `按 ${monthsDivisor} 个月折算`;
   } else if (bounds.mode === 'week') {
-    // 周视图：工资通常按月发，不强算日均进账/留存，改为直观的「本周花销 / 日均花销 / 本周进账」
     if (lbl1) lbl1.textContent = '本周花销';
     if (lbl2) lbl2.textContent = '日均花销';
     if (lbl3) lbl3.textContent = '本周进账';
@@ -3086,7 +3102,6 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
     if (avgExEl) avgExEl.textContent = `按 7 天折算`;
     if (daysEl) daysEl.textContent = metrics.totalNewInflow > 0 ? '本周有入账' : '本周无入账';
   } else {
-    // 月视图：日均进账 / 日均花销 / 日均留存
     if (lbl1) lbl1.textContent = '日均进账';
     if (lbl2) lbl2.textContent = '日均花销';
     if (lbl3) lbl3.textContent = '日均留存';
@@ -3135,7 +3150,6 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
     }
   ];
 
-  // 有外部存入记录时才展示，避免多出无意义的 0.00 行
   if (metrics.externalDeposit > 0 || (prevMetrics.externalDeposit || 0) > 0) {
     incomeRows.push({
       key: 'externalDeposit',
@@ -3172,7 +3186,6 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
     }
   ];
 
-  // 有还债记录时才展示
   if (metrics.totalRepay > 0 || (prevMetrics.totalRepay || 0) > 0) {
     expenseRows.push({
       key: 'repay',

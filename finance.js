@@ -2,6 +2,8 @@
    finance.js — 核心数据状态、本地持久化存储、实时余额与财报/成就计算引擎
    ========================================================================== */
 const STORAGE_KEY = 'zhijian_ledger_v1_clean';
+const LOCAL_META_KEY = 'zhijian_ledger_sync_meta_v1';
+
 function getTodayISO() {
   const now = new Date();
   const y = now.getFullYear();
@@ -33,19 +35,68 @@ let appState = {
 };
 
 /* ==========================================================================
+   本地同步元数据（时间戳 + 未同步脏标记，防止云端旧数据覆盖本地新账）
+   ========================================================================== */
+function getLocalSyncMeta() {
+  try {
+    const raw = localStorage.getItem(LOCAL_META_KEY);
+    if (!raw) return { updatedAt: 0, dirty: false };
+    const parsed = JSON.parse(raw);
+    return {
+      updatedAt: Number(parsed?.updatedAt) || 0,
+      dirty: Boolean(parsed?.dirty)
+    };
+  } catch (e) {
+    return { updatedAt: 0, dirty: false };
+  }
+}
+
+function setLocalSyncMeta(meta) {
+  try {
+    localStorage.setItem(LOCAL_META_KEY, JSON.stringify({
+      updatedAt: Number(meta?.updatedAt) || 0,
+      dirty: Boolean(meta?.dirty)
+    }));
+  } catch (e) {}
+}
+
+function markLocalSynced(remoteUpdatedAt = Date.now()) {
+  setLocalSyncMeta({
+    updatedAt: Number(remoteUpdatedAt) || Date.now(),
+    dirty: false
+  });
+}
+
+function replaceAppState(nextState) {
+  appState = {
+    accounts: Array.isArray(nextState?.accounts) ? nextState.accounts : [],
+    categories: Array.isArray(nextState?.categories) ? nextState.categories : [],
+    transactions: Array.isArray(nextState?.transactions) ? nextState.transactions : [],
+    transfers: Array.isArray(nextState?.transfers) ? nextState.transfers : []
+  };
+}
+
+window.getLocalSyncMeta = getLocalSyncMeta;
+window.setLocalSyncMeta = setLocalSyncMeta;
+window.markLocalSynced = markLocalSynced;
+window.replaceAppState = replaceAppState;
+
+/* ==========================================================================
    财富里程碑段位阶梯（动态激励与阶段成就目标）
    ========================================================================== */
 const WEALTH_TIERS = [
-  { min: -Infinity, target: 1000, title: '起步启航期', badge: 'LV.1 启航', desc: '建立清晰账本，迈出第一笔正结余' },
-  { min: 1000, target: 5000, title: '积微成著期', badge: 'LV.2 积微', desc: '应急备用金逐步成形，掌控现金流' },
-  { min: 5000, target: 10000, title: '破万稳健期', badge: 'LV.3 稳健', desc: '抗风险护城河初具雏形' },
-  { min: 10000, target: 30000, title: '三万蓄势期', badge: 'LV.4 蓄势', desc: '从存钱走向复利配置的关键跃迁' },
-  { min: 30000, target: 50000, title: '五万进阶期', badge: 'LV.5 进阶', desc: '拥有坚实的财务底气与选择权' },
-  { min: 50000, target: 100000, title: '十万里程碑', badge: 'LV.6 里程碑', desc: '迈入六位数净资产俱乐部' },
-  { min: 100000, target: 250000, title: '复利加速期', badge: 'LV.7 复利', desc: '资产规模效应开始显现' },
-  { min: 250000, target: 500000, title: '半百基石期', badge: 'LV.8 基石', desc: '构建长期被动收入的坚固底座' },
-  { min: 500000, target: 1000000, title: '百万跨越期', badge: 'LV.9 跨越', desc: '向百万净资产巅峰全力冲刺' },
-  { min: 1000000, target: 3000000, title: '百万财富自由者', badge: 'LV.MAX 自由', desc: '时间与资本的双重掌控者' }
+  { min: -Infinity, target: 1000, title: '初砚启明', badge: '一阶·启明', desc: '建立清晰账本，迈出第一笔正结余' },
+  { min: 1000, target: 3000, title: '积微成溪', badge: '二阶·积微', desc: '涓滴成流，应急备用金初见雏形' },
+  { min: 3000, target: 6000, title: '清流蓄水', badge: '三阶·蓄水', desc: '日常现金流稳健可控，心中不慌' },
+  { min: 6000, target: 10000, title: '破万立基', badge: '四阶·立基', desc: '抗风险护城河成形，稳步迈向五位数' },
+  { min: 10000, target: 20000, title: '青云蓄势', badge: '五阶·蓄势', desc: '从存钱走向复利配置的关键跃迁' },
+  { min: 20000, target: 35000, title: '行健致远', badge: '六阶·行健', desc: '自律与积累开始产生从容底气' },
+  { min: 35000, target: 50000, title: '磐石守心', badge: '七阶·磐石', desc: '拥有坚实的财务底气与生活选择权' },
+  { min: 50000, target: 100000, title: '星河十万', badge: '八阶·星河', desc: '向六位数净资产里程碑稳步进发' },
+  { min: 100000, target: 200000, title: '复利乘风', badge: '九阶·乘风', desc: '资产规模效应显现，复利开始发力' },
+  { min: 200000, target: 500000, title: '沧溟聚势', badge: '十阶·沧溟', desc: '构建长期被动收入的坚固底座' },
+  { min: 500000, target: 1000000, title: '凌云揽月', badge: '十一阶·揽月', desc: '向百万净资产巅峰从容冲刺' },
+  { min: 1000000, target: 3000000, title: '扶摇自在', badge: '至境·自在', desc: '时间与资本的双重掌控者' }
 ];
 
 function computeWealthMilestone(netWorth) {
@@ -63,9 +114,15 @@ function computeWealthMilestone(netWorth) {
   const progressPct = Math.min(100, Math.max(0, rawPct));
   const remaining = Math.max(0, tier.target - nw);
 
+  // 境位细分（初境 / 进境 / 圆满），让长区间也有清晰的阶段突破感
+  let subStage = '初境';
+  if (progressPct >= 66.7) subStage = '圆满冲刺';
+  else if (progressPct >= 33.4) subStage = '进境';
+
   return {
     tierIdx: tierIdx + 1,
     badge: tier.badge,
+    subStage,
     title: tier.title,
     desc: tier.desc,
     target: tier.target,
@@ -139,8 +196,11 @@ function saveState(skipCloud = false) {
   } catch (e) {}
   writeToIDB(appState);
 
-  if (!skipCloud && typeof window.scheduleCloudPush === 'function') {
-    window.scheduleCloudPush();
+  if (!skipCloud) {
+    setLocalSyncMeta({ updatedAt: Date.now(), dirty: true });
+    if (typeof window.scheduleCloudPush === 'function') {
+      window.scheduleCloudPush();
+    }
   }
 }
 
