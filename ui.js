@@ -754,9 +754,8 @@ function renderHomeView() {
 
   const deltaBadge = document.getElementById('homeMonthDeltaBadge');
   if (deltaBadge) {
-    const wc = mMetrics.totalWealthCreated;
-    deltaBadge.textContent = `${currentMonth}月净增 ${wc >= 0 ? '+' : '-'}${formatMoney(Math.abs(wc))}`;
-    deltaBadge.classList.toggle('is-negative', wc < 0);
+    deltaBadge.textContent = `${milestone.subStage} · ${milestone.progressPct}%`;
+    deltaBadge.classList.remove('is-negative');
   }
   const savingsEl = document.getElementById('homeSavingsRate');
   if (savingsEl) {
@@ -769,10 +768,10 @@ function renderHomeView() {
   const targetEl = document.getElementById('homeMilestoneTarget');
   const barEl = document.getElementById('homeMilestoneBar');
   if (badgeEl && targetEl && barEl) {
-    badgeEl.textContent = `${milestone.badge} · ${milestone.title} (${milestone.subStage})`;
+    badgeEl.textContent = `${milestone.badge} · ${milestone.title}`;
     targetEl.textContent = milestone.remaining > 0
-      ? `距下一阶 ${formatMoney(milestone.target)} (${milestone.progressPct}%)`
-      : `已达成 ${formatMoney(milestone.target)} 目标！`;
+      ? `距 ${formatMoney(milestone.target)}`
+      : `已达成 ${formatMoney(milestone.target)}`;
     barEl.style.width = `${milestone.progressPct}%`;
 
     const milestoneBox = barEl.closest('.hero-milestone-box');
