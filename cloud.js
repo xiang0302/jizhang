@@ -34,6 +34,8 @@ const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: 'select_account' });
 
+const LAST_CLOUD_UID_KEY = 'zhijian_last_cloud_uid';
+
 let currentCloudUser = null;
 let unsubscribeSnapshot = null;
 let cloudPushTimer = null;
@@ -89,12 +91,13 @@ function hasLocalData() {
 async function pushStateToCloud(immediate = false) {
   if (!currentCloudUser || isApplyingRemoteUpdate) return;
   const userDocRef = doc(db, 'users', currentCloudUser.uid, 'ledger', 'main');
+  const nowTs = Number(appState.updatedAt) || Date.now();
   const payload = {
     accounts: appState.accounts || [],
     categories: appState.categories || [],
     transactions: appState.transactions || [],
     transfers: appState.transfers || [],
-    updatedAt: Date.now()
+    updatedAt: nowTs
   };
   const serialized = JSON.stringify({
     accounts: payload.accounts,
@@ -122,8 +125,19 @@ window.scheduleCloudPush = function () {
   updateCloudUI('syncing', '正在保存更改...', currentCloudUser);
   clearTimeout(cloudPushTimer);
   cloudPushTimer = setTimeout(() => {
+    cloudPushTimer = null;
     pushStateToCloud(false);
   }, 600);
+};
+
+// 页面切后台或关闭前，若有尚未发出的防抖推送，立刻强制推送
+window.flushCloudPush = function () {
+  if (!currentCloudUser || isApplyingRemoteUpdate) return;
+  if (cloudPushTimer) {
+    clearTimeout(cloudPushTimer);
+    cloudPushTimer = null;
+    pushStateToCloud(true);
+  }
 };
 
 async function setupUserCloudSync(user) {
@@ -134,6 +148,15 @@ async function setupUserCloudSync(user) {
     unsubscribeSnapshot();
     unsubscribeSnapshot = null;
   }
+
+  // 防串号：若检测到与上次登录的不是同一个 Google 账号，先清空本地残留，避免上传到新号
+  try {
+    const lastUid = localStorage.getItem(LAST_CLOUD_UID_KEY);
+    if (lastUid && lastUid !== user.uid) {
+      resetToEmptyState(true);
+    }
+    localStorage.setItem(LAST_CLOUD_UID_KEY, user.uid);
+  } catch (e) {}
 
   const userDocRef = doc(db, 'users', user.uid, 'ledger', 'main');
 
@@ -146,11 +169,14 @@ async function setupUserCloudSync(user) {
       }
     } else {
       const data = snap.data();
+      const remoteUpdatedAt = Number(data.updatedAt) || 0;
+      const localUpdatedAt = Number(appState.updatedAt) || 0;
       const remoteState = {
         accounts: Array.isArray(data.accounts) ? data.accounts : [],
         categories: Array.isArray(data.categories) ? data.categories : [],
         transactions: Array.isArray(data.transactions) ? data.transactions : [],
-        transfers: Array.isArray(data.transfers) ? data.transfers : []
+        transfers: Array.isArray(data.transfers) ? data.transfers : [],
+        updatedAt: remoteUpdatedAt
       };
       const remoteHasData =
         remoteState.accounts.length > 0 ||
@@ -158,12 +184,21 @@ async function setupUserCloudSync(user) {
         remoteState.transactions.length > 0 ||
         remoteState.transfers.length > 0;
 
-      if (!remoteHasData && hasLocalData()) {
+      // 优先保留较新的数据：若云端为空且本地有数据，或本地离线修改时间更新，则推送本地到云端
+      if ((!remoteHasData && hasLocalData()) || (hasLocalData() && localUpdatedAt > remoteUpdatedAt)) {
         await pushStateToCloud(true);
+        if (remoteHasData && localUpdatedAt > remoteUpdatedAt) {
+          showToast('检测到本地有更新的离线账目，已自动同步至云端');
+        }
       } else {
         isApplyingRemoteUpdate = true;
         appState = remoteState;
-        lastKnownCloudJson = JSON.stringify(remoteState);
+        lastKnownCloudJson = JSON.stringify({
+          accounts: remoteState.accounts,
+          categories: remoteState.categories,
+          transactions: remoteState.transactions,
+          transfers: remoteState.transfers
+        });
         saveState(true);
         renderAll();
         isApplyingRemoteUpdate = false;
@@ -174,26 +209,35 @@ async function setupUserCloudSync(user) {
     updateCloudUI('error', '读取云端失败: ' + (err.code || err.message), user);
   }
 
-  unsubscribeSnapshot = onSnapshot(userDocRef, (docSnap) => {
-    if (!docSnap.exists() || docSnap.metadata.hasPendingWrites) return;
-    const data = docSnap.data();
-    const incoming = {
-      accounts: Array.isArray(data.accounts) ? data.accounts : [],
-      categories: Array.isArray(data.categories) ? data.categories : [],
-      transactions: Array.isArray(data.transactions) ? data.transactions : [],
-      transfers: Array.isArray(data.transfers) ? data.transfers : []
-    };
-    const incomingJson = JSON.stringify(incoming);
-    if (incomingJson === lastKnownCloudJson) return;
+  unsubscribeSnapshot = onSnapshot(
+    userDocRef,
+    (docSnap) => {
+      if (!docSnap.exists() || docSnap.metadata.hasPendingWrites) return;
+      const data = docSnap.data();
+      const incomingCore = {
+        accounts: Array.isArray(data.accounts) ? data.accounts : [],
+        categories: Array.isArray(data.categories) ? data.categories : [],
+        transactions: Array.isArray(data.transactions) ? data.transactions : [],
+        transfers: Array.isArray(data.transfers) ? data.transfers : []
+      };
+      const incomingJson = JSON.stringify(incomingCore);
+      if (incomingJson === lastKnownCloudJson) return;
 
-    isApplyingRemoteUpdate = true;
-    appState = incoming;
-    lastKnownCloudJson = incomingJson;
-    saveState(true);
-    renderAll();
-    isApplyingRemoteUpdate = false;
-    updateCloudUI('synced', '已接收云端最新账目', user);
-  });
+      isApplyingRemoteUpdate = true;
+      appState = {
+        ...incomingCore,
+        updatedAt: Number(data.updatedAt) || Date.now()
+      };
+      lastKnownCloudJson = incomingJson;
+      saveState(true);
+      renderAll();
+      isApplyingRemoteUpdate = false;
+      updateCloudUI('synced', '已接收云端最新账目', user);
+    },
+    (err) => {
+      updateCloudUI('error', '云端实时监听断开: ' + (err.code || err.message), user);
+    }
+  );
 }
 
 window.handleGoogleSignIn = async function () {
@@ -220,8 +264,13 @@ window.handleGoogleSignIn = async function () {
 window.handleGoogleSignOut = function () {
   showConfirmModal(
     '退出 Google 账号',
-    '退出后将切换回本地离线模式（云端数据已安全保存，下次登录随时恢复）。确定要退出吗？',
+    '退出前会自动保存未同步的更改，并清空本机缓存以防隐私泄露（云端数据已安全保存，下次登录随时恢复）。确定要退出吗？',
     async function () {
+      if (cloudPushTimer) {
+        clearTimeout(cloudPushTimer);
+        cloudPushTimer = null;
+        await pushStateToCloud(true);
+      }
       if (unsubscribeSnapshot) {
         unsubscribeSnapshot();
         unsubscribeSnapshot = null;
@@ -229,7 +278,12 @@ window.handleGoogleSignOut = function () {
       await signOut(auth);
       currentCloudUser = null;
       lastKnownCloudJson = '';
-      updateCloudUI('', '已退出登录，当前为本地模式', null);
+      try {
+        localStorage.removeItem(LAST_CLOUD_UID_KEY);
+      } catch (e) {}
+      resetToEmptyState(true);
+      renderAll();
+      updateCloudUI('', '已退出登录，本机缓存已清空', null);
       showToast('已安全退出 Google 账号');
     }
   );
@@ -268,4 +322,7 @@ window.initFirebaseCloudSync = function () {
   });
 };
 
-window.initFirebaseCloudSync();
+// 等待 ui.js 的 initApp() 读完本地数据后再启动云同步，避免竞态覆盖
+if (window.__appInitialized) {
+  window.initFirebaseCloudSync();
+}
