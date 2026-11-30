@@ -29,8 +29,7 @@ let appState = {
   accounts: [],
   categories: [],
   transactions: [],
-  transfers: [],
-  updatedAt: 0
+  transfers: []
 };
 
 /* ==========================================================================
@@ -129,16 +128,12 @@ function resetToEmptyState(skipCloud = false) {
     accounts: [],
     categories: [],
     transactions: [],
-    transfers: [],
-    updatedAt: skipCloud ? 0 : Date.now()
+    transfers: []
   };
   saveState(skipCloud);
 }
 
 function saveState(skipCloud = false) {
-  if (!skipCloud) {
-    appState.updatedAt = Date.now();
-  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
   } catch (e) {}
