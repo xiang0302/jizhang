@@ -2,9 +2,17 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>智简账本 · 个人资产与现金流管理</title>
-  <link rel="stylesheet" href="style.css?v=48" />
+  <meta name="theme-color" content="#070B14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="智简账本" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="style.css?v=49" />
 </head>
 <body>
 
@@ -404,21 +412,40 @@
       <div class="detail-header-bar">
         <button class="btn btn-secondary btn-sm" onclick="switchView('home')">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="15 18 9 12 15 6"/></svg>
-          返回记账主页
+          返回主页
         </button>
-        <span class="tabular-nums inflow-pill-badge" id="ledgerPageInflowBadge">周期总流入: +0.00</span>
+        <span class="ledger-page-kicker">资金流水</span>
       </div>
 
-      <div class="month-switcher-bar" style="margin-top: 0; flex-direction: column; gap: 10px;">
+      <!-- 与资产详情页统一的无框极简周期切换条 -->
+      <div class="detail-period-bar">
         <div class="period-tabs">
-          <button type="button" class="period-tab-btn" id="ledgerTabYear" onclick="setReportPeriodMode('year')">每年</button>
-          <button type="button" class="period-tab-btn active" id="ledgerTabMonth" onclick="setReportPeriodMode('month')">每月</button>
-          <button type="button" class="period-tab-btn" id="ledgerTabWeek" onclick="setReportPeriodMode('week')">每个星期</button>
+          <button type="button" class="period-tab-btn" id="ledgerTabYear" onclick="setReportPeriodMode('year')">年</button>
+          <button type="button" class="period-tab-btn active" id="ledgerTabMonth" onclick="setReportPeriodMode('month')">月</button>
+          <button type="button" class="period-tab-btn" id="ledgerTabWeek" onclick="setReportPeriodMode('week')">周</button>
         </div>
-        <div class="month-nav-group" style="margin: 0 auto;">
-          <button class="month-arrow-btn" onclick="changeReportPeriod(-1)">&lt;</button>
-          <span class="current-month-label tabular-nums" id="ledgerPageMonthLabel" style="min-width: 195px;">2026年11月</span>
-          <button class="month-arrow-btn" onclick="changeReportPeriod(1)">&gt;</button>
+        <div class="month-nav-group">
+          <button class="month-arrow-btn" onclick="changeReportPeriod(-1)" aria-label="上一期">&lt;</button>
+          <span class="current-month-label tabular-nums" id="ledgerPageMonthLabel">2026年11月</span>
+          <button class="month-arrow-btn" onclick="changeReportPeriod(1)" aria-label="下一期">&gt;</button>
+        </div>
+      </div>
+
+      <!-- 无框三栏收支速览（透明融入背景，与详情页核心区同风格） -->
+      <div class="ledger-hero-summary tabular-nums">
+        <div class="detail-hero-subcell">
+          <span class="detail-hero-sublabel">本期进账</span>
+          <strong class="detail-hero-subval text-asset" id="ledgerPageInflowBadge">+0.00</strong>
+        </div>
+        <div class="detail-hero-subdiv"></div>
+        <div class="detail-hero-subcell">
+          <span class="detail-hero-sublabel">本期花销</span>
+          <strong class="detail-hero-subval" style="color: #FBBF24;" id="ledgerPageExpenseVal">0.00</strong>
+        </div>
+        <div class="detail-hero-subdiv"></div>
+        <div class="detail-hero-subcell">
+          <span class="detail-hero-sublabel">本期结余</span>
+          <strong class="detail-hero-subval" id="ledgerPageNetVal">+0.00</strong>
         </div>
       </div>
 
@@ -1124,8 +1151,8 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=48"></script>
-  <script src="ui.js?v=48"></script>
+  <script src="finance.js?v=49"></script>
+  <script src="ui.js?v=49"></script>
   <script type="module" src="cloud.js"></script>
 </body>
 </html>

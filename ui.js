@@ -1475,7 +1475,17 @@ function renderLedgerPageView() {
 
   const pageInflowEl = document.getElementById('ledgerPageInflowBadge');
   if (pageInflowEl) {
-    pageInflowEl.textContent = `周期总流入: +${formatMoney(metrics.totalNewInflow)}`;
+    pageInflowEl.textContent = `+${formatMoney(metrics.totalNewInflow)}`;
+  }
+  const pageExpenseEl = document.getElementById('ledgerPageExpenseVal');
+  if (pageExpenseEl) {
+    pageExpenseEl.textContent = formatMoney(metrics.totalExpense);
+  }
+  const pageNetEl = document.getElementById('ledgerPageNetVal');
+  if (pageNetEl) {
+    const wc = metrics.totalWealthCreated;
+    pageNetEl.textContent = `${wc >= 0 ? '+' : '-'}${formatMoney(Math.abs(wc))}`;
+    pageNetEl.style.color = wc >= 0 ? '#6EE7B7' : '#F87171';
   }
 
   renderFundDetailsSection(metrics, snap);

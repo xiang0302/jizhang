@@ -4010,3 +4010,71 @@ button:active {
 #detailView .health-item-accent::before {
   background: linear-gradient(90deg, #34D399 0%, #FCD34D 65%, transparent 100%);
 }
+
+/* ==========================================================================
+   v49：资金流水页视觉对齐（无框周期条 + 透明速览 + 黑金黑曜石玻璃列表）
+   ========================================================================== */
+#ledgerView .detail-header-bar {
+  margin-bottom: 10px;
+}
+
+.ledger-page-kicker {
+  font-size: 13px;
+  font-weight: 700;
+  color: #CBD5E1;
+  letter-spacing: 0.4px;
+}
+
+.ledger-hero-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 4px 14px;
+  background: transparent;
+}
+
+#ledgerView #fundDetailsCard {
+  margin-top: 2px;
+  background: linear-gradient(160deg, rgba(18, 26, 43, 0.94) 0%, rgba(10, 15, 28, 0.98) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.13);
+  border-radius: 18px;
+  padding: 16px 14px;
+  box-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+#ledgerView .ledger-filter-drawer {
+  background: rgba(7, 11, 20, 0.72);
+  border: 1px solid rgba(252, 211, 77, 0.18);
+  border-radius: 13px;
+  padding: 11px;
+}
+
+#ledgerView .filter-chip {
+  background: rgba(16, 23, 38, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  color: #94A3B8;
+}
+
+#ledgerView .filter-chip.active {
+  background: rgba(252, 211, 77, 0.14);
+  color: #FDE68A;
+  border-color: rgba(252, 211, 77, 0.34);
+}
+
+#ledgerView .ledger-data-table-wrap {
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 12px;
+  background: rgba(7, 11, 20, 0.45);
+}
+
+#ledgerView .ledger-data-table th {
+  background: rgba(15, 23, 42, 0.88);
+  color: #94A3B8;
+  font-size: 11.5px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+#ledgerView .ledger-clickable-row:hover td {
+  background: rgba(252, 211, 77, 0.06);
+}
