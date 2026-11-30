@@ -254,6 +254,19 @@ function bindHomeCardLongPressDrag() {
       }
     };
 
+    const onTouchStart = (e) => {
+      if (e.target.closest('button')) return;
+      const card = e.target.closest('.category-grid-card[data-cat-id]');
+      if (!card) return;
+      const pt = getPoint(e);
+      startX = pt.x;
+      startY = pt.y;
+      clearTimer();
+      pressTimer = setTimeout(() => {
+        startDragMode(card, pt);
+      }, 280);
+    };
+
     const onTouchEnd = () => {
       clearTimer();
       if (!draggingCard) return;
