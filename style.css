@@ -3797,11 +3797,11 @@ button:active {
 /* 1. 顶部无框核心数字区：微弱环境光晕 + 白金渐变大字 */
 #detailView .detail-hero-clean {
   position: relative;
-  padding: 16px 6px 18px;
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at 88% 12%, rgba(252, 211, 77, 0.1) 0%, transparent 48%),
-    radial-gradient(circle at 12% 90%, rgba(16, 185, 129, 0.1) 0%, transparent 52%);
+  padding: 12px 2px 16px;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
 #detailView .detail-hero-eyebrow {
