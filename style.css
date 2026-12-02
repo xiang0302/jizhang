@@ -1194,3 +1194,143 @@ button:active { transform: scale(0.96); }
 .fd-list-row:hover {
   background: rgba(255, 255, 255, 0.04);
 }
+
+
+/* ==========================================================================
+   v61 紧凑高质感 4 分类布局（并排双卡 + 标题融入卡片 + 紧致间距）
+   ========================================================================== */
+.accounts-section {
+  margin-top: 10px;
+  padding: 6px 0 2px;
+}
+
+.section-header-bar {
+  margin-bottom: 8px;
+}
+
+.account-mini-card {
+  padding: 10px 12px;
+}
+
+.account-mini-top {
+  margin-bottom: 7px;
+}
+
+.twin-asset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.twin-asset-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(160deg, rgba(22, 31, 50, 0.92) 0%, rgba(12, 17, 29, 0.98) 100%);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--glass-highlight), var(--shadow-sm);
+  border-radius: 16px;
+  padding: 12px 12px 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.twin-asset-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+}
+
+.twin-asset-card.is-fd {
+  background:
+    radial-gradient(circle at 95% 0%, rgba(251, 191, 36, 0.12) 0%, transparent 55%),
+    linear-gradient(160deg, rgba(22, 31, 50, 0.92) 0%, rgba(12, 17, 29, 0.98) 100%);
+  border-color: rgba(251, 191, 36, 0.2);
+}
+
+.twin-asset-card.is-epf {
+  background:
+    radial-gradient(circle at 95% 0%, rgba(167, 139, 250, 0.14) 0%, transparent 55%),
+    linear-gradient(160deg, rgba(22, 31, 50, 0.92) 0%, rgba(12, 17, 29, 0.98) 100%);
+  border-color: rgba(167, 139, 250, 0.22);
+}
+
+.twin-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.twin-card-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.twin-add-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.twin-add-btn:hover {
+  background: rgba(96, 165, 250, 0.22);
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
+.twin-card-amount {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.twin-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.twin-card-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.twin-card-bar-fill {
+  height: 100%;
+  border-radius: 0 2px 2px 0;
+  transition: width 0.35s ease;
+}
