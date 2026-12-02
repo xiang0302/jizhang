@@ -9,10 +9,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=62" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=62" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=62" />
-  <link rel="stylesheet" href="style.css?v=62" />
+  <link rel="manifest" href="manifest.json?v=67" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=67" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=67" />
+  <link rel="stylesheet" href="style.css?v=67" />
 </head>
 <body>
 
@@ -167,10 +167,11 @@
             <button type="button" class="acc-cat-tab" id="accTabBtnFd" onclick="setHomeAccTab('fd')">定存</button>
             <button type="button" class="acc-cat-tab" id="accTabBtnEpf" onclick="setHomeAccTab('epf')">EPF</button>
           </div>
-          <div class="account-actions">
-            <button class="btn btn-sm btn-secondary" onclick="switchView('ledger')">流水</button>
-            <button class="btn btn-sm btn-secondary" onclick="openTransferModal()">互转</button>
-            <button class="btn btn-sm btn-primary" id="btnAddActiveCategoryAcc" onclick="openActiveCategoryAddModal()">+ 添加</button>
+          <div class="account-actions account-actions-compact">
+            <button type="button" class="btn btn-sm btn-secondary btn-icon-compact" onclick="switchView('ledger')" title="资金流水" aria-label="资金流水">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            </button>
+            <button type="button" class="btn btn-sm btn-primary btn-icon-compact" id="btnAddActiveCategoryAcc" onclick="openActiveCategoryAddModal()" title="添加账户" aria-label="添加账户">+</button>
           </div>
         </div>
 
@@ -190,19 +191,15 @@
       </section>
 
       <!-- 主页核心区：无框极简月份切换条 + 排法 + 新增项目 -->
-      <div class="month-switcher-bar home-month-frameless">
-        <div class="month-nav-group">
-          <button class="month-arrow-btn" onclick="changeMonth(-1)" aria-label="上个月">&lt;</button>
-          <span class="current-month-label tabular-nums" id="homeMonthLabel">2026年11月</span>
-          <button class="month-arrow-btn" onclick="changeMonth(1)" aria-label="下个月">&gt;</button>
-        </div>
-        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-          <button type="button" class="btn btn-sm btn-secondary" onclick="cycleHomeLayoutMode()" title="点击切换卡片排法，长按项目卡片可直接拖动排序">
+      <div class="month-switcher-bar home-month-frameless month-bar-singleline">
+        <span class="section-title" style="font-size: 13px; color: var(--text-secondary);">本月记账</span>
+        <div class="account-actions-compact">
+          <button type="button" class="btn btn-sm btn-secondary btn-icon-compact" id="layoutModeBtn" onclick="cycleHomeLayoutMode()" title="切换排法（长按项目卡片可拖动排序）" aria-label="切换排法">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-            <span id="layoutModeLabel">排法·焦点舱</span>
+            <span id="layoutModeLabel" class="hidden">排法·焦点舱</span>
           </button>
-          <button class="btn btn-sm btn-accent" onclick="openCategoryModal()">
-            + 新增项目
+          <button type="button" class="btn btn-sm btn-accent btn-compact-pill" onclick="openCategoryModal()">
+            + 项目
           </button>
         </div>
       </div>
@@ -1235,13 +1232,13 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=62"></script>
-  <script src="ui.js?v=62"></script>
-  <script type="module" src="cloud.js?v=62"></script>
+  <script src="finance.js?v=67"></script>
+  <script src="ui.js?v=67"></script>
+  <script type="module" src="cloud.js?v=67"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=62').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=67').catch(function () {});
       });
     }
   </script>

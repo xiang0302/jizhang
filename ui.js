@@ -382,7 +382,8 @@ function formatMoney(num) {
 
 function renderAll() {
   const monthStr = `${currentYear}年${currentMonth}月`;
-  document.getElementById('homeMonthLabel').textContent = monthStr;
+  const homeMonthEl = document.getElementById('homeMonthLabel');
+  if (homeMonthEl) homeMonthEl.textContent = monthStr;
 
   renderHomeView();
   if (currentView === 'detail') {
@@ -648,7 +649,7 @@ function renderBankSection(snap) {
         <div>
           <div class="account-balance tabular-nums ${isDebt ? 'text-debt' : 'text-asset'}">${displayBal}</div>
           <div class="account-type-tag" style="display: flex; justify-content: space-between; align-items: center;">
-            <span>${isDebt ? '负债账户' : (isLockedPoolAccount(acc) ? '锁仓账户' : '银行账户')}</span>
+            <span>${isDebt ? '<span style="color: var(--debt-red);">负债</span>' : ''}</span>
             <span class="tabular-nums">起始: ${initBalStr}</span>
           </div>
         </div>
@@ -751,8 +752,7 @@ function renderInvestSection(snap) {
         <div>
           <div class="account-balance tabular-nums" style="color: #93C5FD;">${formatMoney(value)}</div>
           <div class="invest-mini-pnl tabular-nums ${pnlCls}">${pnlText}</div>
-          <div class="account-type-tag" style="display: flex; justify-content: space-between; align-items: center;">
-            <span>投资账户</span>
+          <div class="account-type-tag" style="display: flex; justify-content: flex-end; align-items: center;">
             <span class="tabular-nums">本金: ${formatMoney(cost)}</span>
           </div>
         </div>
@@ -779,12 +779,12 @@ function renderFdSection(snap) {
           <span class="single-cat-name">定期存款总额</span>
           <span class="single-cat-pill is-fd tabular-nums">持有 ${list.length} 笔</span>
         </div>
-        <div class="single-cat-sub tabular-nums">占总资产 ${share.toFixed(1)}% · 长期锁仓</div>
+        <div class="single-cat-sub tabular-nums">占总资产 ${share.toFixed(1)}%</div>
       </div>
       <div class="single-cat-right">
         <div class="single-cat-amount tabular-nums" style="color: #FDE68A;">${formatMoney(snap.fdTotal)}</div>
         <div class="single-cat-hint" style="color: #FBBF24;">
-          点击查看明细
+          查看明细
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
       </div>
@@ -814,13 +814,15 @@ function renderEpfSection(snap) {
       <div class="single-cat-left">
         <div class="single-cat-title-row">
           <span class="single-cat-name">${escapeHtml(displayName)}</span>
-          <span class="single-cat-pill is-epf tabular-nums">占总资产 ${share.toFixed(1)}%</span>
         </div>
-        <div class="single-cat-sub tabular-nums">${currentMonth}月存入 +${formatMoney(monthInflow)} · 长期锁仓</div>
+        <div class="single-cat-sub tabular-nums">${currentMonth}月存入 +${formatMoney(monthInflow)} · 占总资产 ${share.toFixed(1)}%</div>
       </div>
       <div class="single-cat-right">
         <div class="single-cat-amount tabular-nums" style="color: #DDD6FE;">${formatMoney(snap.epfTotal)}</div>
-        <div class="single-cat-hint" style="color: #C4B5FD;">点击设置 / 校准</div>
+        <div class="single-cat-hint" style="color: #C4B5FD;">
+          设置 / 校准
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
       </div>
     </div>
   `;
@@ -2782,7 +2784,6 @@ function openQuickRecordModal(catId) {
   document.getElementById('qrNoteInput').value = '';
 
   openModal('quickRecordModal');
-  setTimeout(() => document.getElementById('qrAmountInput').focus(), 120);
 }
 
 function saveQuickRecordForm(e) {
