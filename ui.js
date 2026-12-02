@@ -2035,21 +2035,10 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
 /* ==========================================================================
    交互逻辑：账户添加、起始金额设置、删除确认、互转与投资账户管理
    ========================================================================== */
-function selectAssetPoolType(poolType) {
-  const val = poolType === 'locked' ? 'locked' : 'liquid';
-  document.getElementById('accAssetPoolInput').value = val;
-  document.getElementById('pillPoolLiquid').className = val === 'liquid' ? 'radio-pill active-green' : 'radio-pill';
-  document.getElementById('pillPoolLocked').className = val === 'locked' ? 'radio-pill active-indigo' : 'radio-pill';
-}
-
 function selectAccountType(type) {
   document.getElementById('accTypeInput').value = type;
   document.getElementById('pillAsset').className = type === 'asset' ? 'radio-pill active-green' : 'radio-pill';
   document.getElementById('pillLiability').className = type === 'liability' ? 'radio-pill active-red' : 'radio-pill';
-  const poolGroup = document.getElementById('accAssetPoolGroup');
-  if (poolGroup) {
-    poolGroup.classList.toggle('hidden', type !== 'asset');
-  }
 }
 
 let pendingAddAccountCategory = 'bank';
@@ -2070,75 +2059,25 @@ function openAddAccountModal(presetCategory = 'bank') {
   document.getElementById('editAccountId').value = '';
   document.getElementById('accNameInput').value = '';
   document.getElementById('accInitialInput').value = '0';
-  const catGroup = document.getElementById('accCategoryGroup');
-  if (catGroup) catGroup.classList.add('hidden');
   document.getElementById('accTypeGroup').classList.toggle('hidden', cat !== 'bank');
   document.getElementById('accBalanceLabel').textContent = '起始金额 (默认为 0)';
   document.getElementById('accBalanceHint').classList.toggle('hidden', cat !== 'bank');
   document.getElementById('accCalibrateGroup').classList.add('hidden');
   toggleModalDeleteBtn('accountForm', false);
   selectAccountType('asset');
-  selectAssetPoolType(cat === 'fd' || cat === 'epf' ? 'locked' : 'liquid');
-  if (cat !== 'bank') {
-    const poolGroup = document.getElementById('accAssetPoolGroup');
-    if (poolGroup) poolGroup.classList.add('hidden');
-  }
   openModal('accountModal');
-}
-
-function selectEditAccountCategory(cat) {
-  const validCat = VALID_ACCOUNT_CATEGORIES.includes(cat) ? cat : 'bank';
-  const inp = document.getElementById('accCategoryInput');
-  if (inp) inp.value = validCat;
-
-  const map = {
-    bank: 'accCatBank',
-    invest: 'accCatInvest',
-    fd: 'accCatFd',
-    epf: 'accCatEpf'
-  };
-  Object.keys(map).forEach(k => {
-    const el = document.getElementById(map[k]);
-    if (el) el.className = k === validCat ? 'radio-pill active' : 'radio-pill';
-  });
-
-  const poolGroup = document.getElementById('accAssetPoolGroup');
-  if (poolGroup) {
-    poolGroup.classList.toggle('hidden', validCat !== 'bank');
-  }
 }
 
 function openEditAccountModal(accId) {
   const acc = appState.accounts.find(a => a.id === accId);
   if (!acc) return;
   const currentBal = calculateAccountBalance(acc.id, null);
-  const accCat = getAccountCategory(acc);
 
   document.getElementById('accountModalTitle').textContent = '设置账户与起始金额';
   document.getElementById('editAccountId').value = acc.id;
   document.getElementById('accNameInput').value = acc.name;
   document.getElementById('accTypeInput').value = acc.type;
   document.getElementById('accTypeGroup').classList.add('hidden');
-
-  const catGroup = document.getElementById('accCategoryGroup');
-  if (catGroup) {
-    if (acc.type !== 'liability') {
-      catGroup.classList.remove('hidden');
-      selectEditAccountCategory(accCat);
-    } else {
-      catGroup.classList.add('hidden');
-    }
-  }
-
-  const poolGroup = document.getElementById('accAssetPoolGroup');
-  if (poolGroup) {
-    if (acc.type !== 'liability' && accCat === 'bank') {
-      poolGroup.classList.remove('hidden');
-      selectAssetPoolType(isLockedPoolAccount(acc) ? 'locked' : 'liquid');
-    } else {
-      poolGroup.classList.add('hidden');
-    }
-  }
 
   document.getElementById('accBalanceLabel').textContent = '起始金额 (开账初始余额)';
   document.getElementById('accInitialInput').value = Number(acc.initialBalance || 0).toFixed(2);
@@ -2192,13 +2131,9 @@ function saveAccountForm(e) {
 
   if (!name) return;
 
-  const poolType = type === 'asset'
-    ? (document.getElementById('accAssetPoolInput').value === 'locked' ? 'locked' : 'liquid')
-    : 'liquid';
-
   if (!editId) {
     const targetCat = pendingAddAccountCategory || 'bank';
-    const finalPool = (targetCat === 'fd' || targetCat === 'epf') ? 'locked' : poolType;
+    const finalPool = (targetCat === 'fd' || targetCat === 'epf') ? 'locked' : 'liquid';
     appState.accounts.push({
       id: generateId('acc'),
       name,
@@ -2212,23 +2147,6 @@ function saveAccountForm(e) {
     const acc = appState.accounts.find(a => a.id === editId);
     if (acc) {
       acc.name = name;
-      if (acc.type !== 'liability') {
-        const catInp = document.getElementById('accCategoryInput');
-        const nextCat = (catInp && VALID_ACCOUNT_CATEGORIES.includes(catInp.value))
-          ? catInp.value
-          : getAccountCategory(acc);
-        acc.accountCategory = nextCat;
-        if (nextCat === 'invest') {
-          acc.isInvestment = true;
-          acc.poolType = 'liquid';
-        } else if (nextCat === 'fd' || nextCat === 'epf') {
-          acc.isInvestment = false;
-          acc.poolType = 'locked';
-        } else {
-          acc.isInvestment = false;
-          acc.poolType = poolType;
-        }
-      }
       acc.initialBalance = Number(inputInitVal.toFixed(2));
       showToast(`已更新账户「${name}」`);
     }

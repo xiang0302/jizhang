@@ -9,10 +9,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=67" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=67" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=67" />
-  <link rel="stylesheet" href="style.css?v=67" />
+  <link rel="manifest" href="manifest.json?v=68" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=68" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=68" />
+  <link rel="stylesheet" href="style.css?v=68" />
 </head>
 <body>
 
@@ -659,16 +659,6 @@
           <label class="form-label">账户名称</label>
           <input type="text" id="accNameInput" class="form-control" placeholder="例如：Maybank储蓄、现金钱包、EPF公积金、信用卡" required />
         </div>
-        <div class="form-group hidden" id="accCategoryGroup">
-          <label class="form-label">所属账户分类</label>
-          <div class="radio-pills" style="grid-template-columns: repeat(4, 1fr);">
-            <div class="radio-pill active" id="accCatBank" onclick="selectEditAccountCategory('bank')">银行账户</div>
-            <div class="radio-pill" id="accCatInvest" onclick="selectEditAccountCategory('invest')">投资账户</div>
-            <div class="radio-pill" id="accCatFd" onclick="selectEditAccountCategory('fd')">定期存款</div>
-            <div class="radio-pill" id="accCatEpf" onclick="selectEditAccountCategory('epf')">EPF</div>
-          </div>
-          <input type="hidden" id="accCategoryInput" value="bank" />
-        </div>
         <div class="form-group" id="accTypeGroup">
           <label class="form-label">账户类型</label>
           <div class="radio-pills cols-2">
@@ -676,17 +666,6 @@
             <div class="radio-pill" id="pillLiability" onclick="selectAccountType('liability')">负债账户 (信用卡/贷款)</div>
           </div>
           <input type="hidden" id="accTypeInput" value="asset" />
-        </div>
-        <div class="form-group" id="accAssetPoolGroup">
-          <label class="form-label">资产性质归类（决定流动现金 vs 长期锁仓）</label>
-          <div class="radio-pills cols-2">
-            <div class="radio-pill active" id="pillPoolLiquid" onclick="selectAssetPoolType('liquid')">高流动性资金 (银行/现金)</div>
-            <div class="radio-pill" id="pillPoolLocked" onclick="selectAssetPoolType('locked')">长期锁仓资产 (公积金/定期/锁仓)</div>
-          </div>
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
-            选「长期锁仓资产」后，该账户仍计入总资产与净资产，但会自动归入「长期锁仓池」且不计入随时可花现金。
-          </div>
-          <input type="hidden" id="accAssetPoolInput" value="liquid" />
         </div>
         <div class="form-group" id="accInitialGroup">
           <label class="form-label" id="accBalanceLabel">起始金额 (默认为 0)</label>
@@ -1232,13 +1211,13 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=67"></script>
-  <script src="ui.js?v=67"></script>
-  <script type="module" src="cloud.js?v=67"></script>
+  <script src="finance.js?v=68"></script>
+  <script src="ui.js?v=68"></script>
+  <script type="module" src="cloud.js?v=68"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=67').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=68').catch(function () {});
       });
     }
   </script>
