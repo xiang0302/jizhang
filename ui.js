@@ -328,6 +328,14 @@ async function initApp() {
     applyHomeLayoutMode('bento');
   }
 
+  try {
+    const savedAccTab = localStorage.getItem(HOME_ACC_TAB_KEY);
+    if (savedAccTab) setHomeAccTab(savedAccTab, false);
+    else setHomeAccTab('bank', false);
+  } catch (e) {
+    setHomeAccTab('bank', false);
+  }
+
   let loaded = null;
   const raw = localStorage.getItem(STORAGE_KEY);
   if (raw) {
@@ -649,14 +657,70 @@ function renderBankSection(snap) {
   }).join('');
 }
 
+const HOME_ACC_TAB_KEY = 'zhijian_home_acc_tab_v1';
+let currentHomeAccTab = 'bank';
+
+function setHomeAccTab(tabKey, persist = true) {
+  const valid = VALID_ACCOUNT_CATEGORIES.includes(tabKey) ? tabKey : 'bank';
+  currentHomeAccTab = valid;
+
+  const map = {
+    bank: { btn: 'accTabBtnBank', pane: 'accPaneBank' },
+    invest: { btn: 'accTabBtnInvest', pane: 'accPaneInvest' },
+    fd: { btn: 'accTabBtnFd', pane: 'accPaneFd' },
+    epf: { btn: 'accTabBtnEpf', pane: 'accPaneEpf' }
+  };
+
+  Object.keys(map).forEach(k => {
+    const btnEl = document.getElementById(map[k].btn);
+    const paneEl = document.getElementById(map[k].pane);
+    if (btnEl) btnEl.classList.toggle('active', k === valid);
+    if (paneEl) paneEl.classList.toggle('hidden', k !== valid);
+  });
+
+  if (persist) {
+    try { localStorage.setItem(HOME_ACC_TAB_KEY, valid); } catch (e) {}
+  }
+}
+
+function openActiveCategoryAddModal() {
+  openAddAccountModal(currentHomeAccTab || 'bank');
+}
+
 function renderInvestSection(snap) {
   const gridEl = document.getElementById('homeInvestGrid');
+  const sumEl = document.getElementById('homeInvestSummaryStrip');
   if (!gridEl) return;
 
   const list = snap.accountDetails.filter(a => a.accountCategory === 'invest' && a.type !== 'liability');
   if (list.length === 0) {
+    if (sumEl) sumEl.innerHTML = '';
     gridEl.innerHTML = `<div class="accounts-empty-inline">暂无投资账户，点击右上角「+ 添加」追踪本金与现值</div>`;
     return;
+  }
+
+  let costSum = 0;
+  let valSum = 0;
+  list.forEach(a => {
+    const cost = a.costBalance;
+    const valued = a.marketValue != null && a.marketValue !== '' && isFinite(Number(a.marketValue));
+    const val = valued ? a.currentBalance : cost;
+    costSum += cost;
+    valSum += val;
+  });
+  const totalGain = valSum - costSum;
+  const totalGainSign = totalGain >= 0 ? '+' : '-';
+  const totalGainColor = totalGain >= 0 ? '#34D399' : '#F87171';
+  const share = snap.totalAssets > 0 ? (valSum / snap.totalAssets * 100) : 0;
+
+  if (sumEl) {
+    sumEl.innerHTML = `
+      <div class="invest-mini-summary tabular-nums">
+        <span>持仓现值 <strong style="color: #93C5FD;">${formatMoney(valSum)}</strong></span>
+        <span>累计盈亏 <strong style="color: ${totalGainColor};">${totalGainSign}${formatMoney(Math.abs(totalGain))}</strong></span>
+        <span>占总资产 <strong>${share.toFixed(1)}%</strong></span>
+      </div>
+    `;
   }
 
   gridEl.innerHTML = list.map(a => {
@@ -702,41 +766,28 @@ function renderFdSection(snap) {
   if (!wrapEl) return;
 
   const list = snap.accountDetails.filter(a => a.accountCategory === 'fd' && a.type !== 'liability');
-  const share = snap.totalAssets > 0 ? (snap.fdTotal / snap.totalAssets * 100) : 0;
-  const addBtn = `<button type="button" class="twin-add-btn" title="添加定期存款" onclick="event.stopPropagation(); openAddAccountModal('fd')">+</button>`;
-
   if (list.length === 0) {
-    wrapEl.innerHTML = `
-      <div class="twin-asset-card is-fd" onclick="openAddAccountModal('fd')">
-        <div class="twin-card-head">
-          <span class="twin-card-title">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2.3"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            定期存款
-          </span>
-          ${addBtn}
-        </div>
-        <div class="twin-card-amount tabular-nums" style="color: var(--text-muted);">0.00</div>
-        <div class="twin-card-meta">点击添加定存单据</div>
-      </div>
-    `;
+    wrapEl.innerHTML = `<div class="accounts-empty-inline" style="cursor: pointer;" onclick="openAddAccountModal('fd')">暂无定期存款，点击此处或右上角「+ 添加」记录定存单据</div>`;
     return;
   }
 
+  const share = snap.totalAssets > 0 ? (snap.fdTotal / snap.totalAssets * 100) : 0;
   wrapEl.innerHTML = `
-    <div class="twin-asset-card is-fd" onclick="openFdListModal()">
-      <div class="twin-card-head">
-        <span class="twin-card-title">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2.3"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          定期存款
-        </span>
-        ${addBtn}
+    <div class="single-category-card is-fd" onclick="openFdListModal()">
+      <div class="single-cat-left">
+        <div class="single-cat-title-row">
+          <span class="single-cat-name">定期存款总额</span>
+          <span class="single-cat-pill is-fd tabular-nums">持有 ${list.length} 笔</span>
+        </div>
+        <div class="single-cat-sub tabular-nums">占总资产 ${share.toFixed(1)}% · 长期锁仓</div>
       </div>
-      <div class="twin-card-amount tabular-nums" style="color: #FDE68A;">${formatMoney(snap.fdTotal)}</div>
-      <div class="twin-card-meta tabular-nums">
-        <span>持有 ${list.length} 笔 · 占 ${share.toFixed(1)}%</span>
-        <span style="color: #FBBF24;">明细 ›</span>
+      <div class="single-cat-right">
+        <div class="single-cat-amount tabular-nums" style="color: #FDE68A;">${formatMoney(snap.fdTotal)}</div>
+        <div class="single-cat-hint" style="color: #FBBF24;">
+          点击查看明细
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
       </div>
-      <div class="twin-card-bar"><div class="twin-card-bar-fill" style="width: ${Math.min(share, 100).toFixed(1)}%; background: linear-gradient(90deg, #F59E0B, #FDE68A);"></div></div>
     </div>
   `;
 }
@@ -746,46 +797,31 @@ function renderEpfSection(snap) {
   if (!wrapEl) return;
 
   const list = snap.accountDetails.filter(a => a.accountCategory === 'epf' && a.type !== 'liability');
-  const share = snap.totalAssets > 0 ? (snap.epfTotal / snap.totalAssets * 100) : 0;
-  const addBtn = `<button type="button" class="twin-add-btn" title="添加 EPF 账户" onclick="event.stopPropagation(); openAddAccountModal('epf')">+</button>`;
-
   if (list.length === 0) {
-    wrapEl.innerHTML = `
-      <div class="twin-asset-card is-epf" onclick="openAddAccountModal('epf')">
-        <div class="twin-card-head">
-          <span class="twin-card-title">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2.3"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            EPF
-          </span>
-          ${addBtn}
-        </div>
-        <div class="twin-card-amount tabular-nums" style="color: var(--text-muted);">0.00</div>
-        <div class="twin-card-meta">点击建立 EPF 账户</div>
-      </div>
-    `;
+    wrapEl.innerHTML = `<div class="accounts-empty-inline" style="cursor: pointer;" onclick="openAddAccountModal('epf')">暂无 EPF 账户，点击此处或右上角「+ 添加」建立公积金账户</div>`;
     return;
   }
 
+  const share = snap.totalAssets > 0 ? (snap.epfTotal / snap.totalAssets * 100) : 0;
   const monthInflow = list.reduce((sum, a) => sum + getAccountMonthInflow(a.id), 0);
+  const displayName = list.length === 1 ? list[0].name : `EPF 公积金 (${list.length}个)`;
   const clickHandler = list.length === 1
     ? `openEditAccountModal('${list[0].id}')`
     : `openEpfListOrFirst('${list[0].id}')`;
 
   wrapEl.innerHTML = `
-    <div class="twin-asset-card is-epf" onclick="${clickHandler}">
-      <div class="twin-card-head">
-        <span class="twin-card-title">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2.3"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          EPF
-        </span>
-        ${addBtn}
+    <div class="single-category-card is-epf" onclick="${clickHandler}">
+      <div class="single-cat-left">
+        <div class="single-cat-title-row">
+          <span class="single-cat-name">${escapeHtml(displayName)}</span>
+          <span class="single-cat-pill is-epf tabular-nums">占总资产 ${share.toFixed(1)}%</span>
+        </div>
+        <div class="single-cat-sub tabular-nums">${currentMonth}月存入 +${formatMoney(monthInflow)} · 长期锁仓</div>
       </div>
-      <div class="twin-card-amount tabular-nums" style="color: #DDD6FE;">${formatMoney(snap.epfTotal)}</div>
-      <div class="twin-card-meta tabular-nums">
-        <span>${currentMonth}月 +${formatMoney(monthInflow)}</span>
-        <span style="color: #C4B5FD;">占 ${share.toFixed(1)}%</span>
+      <div class="single-cat-right">
+        <div class="single-cat-amount tabular-nums" style="color: #DDD6FE;">${formatMoney(snap.epfTotal)}</div>
+        <div class="single-cat-hint" style="color: #C4B5FD;">点击设置 / 校准</div>
       </div>
-      <div class="twin-card-bar"><div class="twin-card-bar-fill" style="width: ${Math.min(share, 100).toFixed(1)}%; background: linear-gradient(90deg, #8B5CF6, #C4B5FD);"></div></div>
     </div>
   `;
 }

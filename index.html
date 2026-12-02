@@ -9,10 +9,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=61" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=61" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=61" />
-  <link rel="stylesheet" href="style.css?v=61" />
+  <link rel="manifest" href="manifest.json?v=62" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=62" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=62" />
+  <link rel="stylesheet" href="style.css?v=62" />
 </head>
 <body>
 
@@ -158,48 +158,35 @@
         </div>
       </div>
 
-      <!-- 1. 银行账户类（横向滑窗） -->
-      <section id="bankPanel" class="accounts-section home-accounts-frameless">
-        <div class="section-header-bar">
-          <div class="section-title">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2.2"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
-            银行账户
+      <!-- 4 大分类账户区（单区胶囊切换：银行 | 投资 | 定存 | EPF） -->
+      <section id="homeAccountTabsSection" class="accounts-section home-accounts-frameless">
+        <div class="acc-cat-topbar">
+          <div class="acc-cat-tabs" role="tablist">
+            <button type="button" class="acc-cat-tab active" id="accTabBtnBank" onclick="setHomeAccTab('bank')">银行</button>
+            <button type="button" class="acc-cat-tab" id="accTabBtnInvest" onclick="setHomeAccTab('invest')">投资</button>
+            <button type="button" class="acc-cat-tab" id="accTabBtnFd" onclick="setHomeAccTab('fd')">定存</button>
+            <button type="button" class="acc-cat-tab" id="accTabBtnEpf" onclick="setHomeAccTab('epf')">EPF</button>
           </div>
           <div class="account-actions">
-            <button class="btn btn-sm btn-secondary" onclick="switchView('ledger')">
-              流水
-            </button>
-            <button class="btn btn-sm btn-secondary" onclick="openTransferModal()">
-              互转
-            </button>
-            <button class="btn btn-sm btn-primary" onclick="openAddAccountModal('bank')">
-              + 添加
-            </button>
+            <button class="btn btn-sm btn-secondary" onclick="switchView('ledger')">流水</button>
+            <button class="btn btn-sm btn-secondary" onclick="openTransferModal()">互转</button>
+            <button class="btn btn-sm btn-primary" id="btnAddActiveCategoryAcc" onclick="openActiveCategoryAddModal()">+ 添加</button>
           </div>
         </div>
-        <div id="homeBankGrid" class="accounts-grid"></div>
-      </section>
 
-      <!-- 2. 投资账户类（横向滑窗） -->
-      <section id="investPanel" class="accounts-section home-accounts-frameless">
-        <div class="section-header-bar">
-          <div class="section-title">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2.2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-            投资账户
-          </div>
-          <div class="account-actions">
-            <button class="btn btn-sm btn-secondary" onclick="openAddAccountModal('invest')">
-              + 添加
-            </button>
-          </div>
+        <div id="accPaneBank" class="acc-tab-pane">
+          <div id="homeBankGrid" class="accounts-grid"></div>
         </div>
-        <div id="homeInvestGrid" class="accounts-grid"></div>
-      </section>
-
-      <!-- 3 & 4. 定期存款 & EPF（并排双卡，标题与添加按钮融入卡片） -->
-      <section id="lockedTwinPanel" class="twin-asset-grid">
-        <div id="homeFdCardWrap"></div>
-        <div id="homeEpfCardWrap"></div>
+        <div id="accPaneInvest" class="acc-tab-pane hidden">
+          <div id="homeInvestSummaryStrip"></div>
+          <div id="homeInvestGrid" class="accounts-grid"></div>
+        </div>
+        <div id="accPaneFd" class="acc-tab-pane hidden">
+          <div id="homeFdCardWrap"></div>
+        </div>
+        <div id="accPaneEpf" class="acc-tab-pane hidden">
+          <div id="homeEpfCardWrap"></div>
+        </div>
       </section>
 
       <!-- 主页核心区：无框极简月份切换条 + 排法 + 新增项目 -->
@@ -1248,13 +1235,13 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=61"></script>
-  <script src="ui.js?v=61"></script>
-  <script type="module" src="cloud.js?v=61"></script>
+  <script src="finance.js?v=62"></script>
+  <script src="ui.js?v=62"></script>
+  <script type="module" src="cloud.js?v=62"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=61').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=62').catch(function () {});
       });
     }
   </script>
