@@ -362,7 +362,7 @@ button:active { transform: scale(0.96); }
 .pulse-divider { width: 1px; height: 20px; background: var(--border-color); flex-shrink: 0; }
 
 /* ==========================================================================
-   小账户区 & 投资面板
+   账户区 & 投资面板
    ========================================================================== */
 .accounts-section { margin-top: 14px; padding: 12px 0 4px; }
 .section-header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; padding: 0 2px; }

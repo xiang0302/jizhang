@@ -1049,7 +1049,7 @@ function renderDetailView() {
 
   const detailAccEl = document.getElementById('detailAccountsList');
   if (snap.accountDetails.length === 0) {
-    detailAccEl.innerHTML = `<div class="empty-state">暂无小账户</div>`;
+    detailAccEl.innerHTML = `<div class="empty-state">暂无账户</div>`;
   } else {
     const getAccPoolMeta = (acc) => {
       if (acc.type === 'liability') return { order: 3, label: '负债', cls: 'tag-debt' };
@@ -1967,7 +1967,7 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
 }
 
 /* ==========================================================================
-   交互逻辑：小账户添加、起始金额设置、删除确认、互转与投资账户管理
+   交互逻辑：账户添加、起始金额设置、删除确认、互转与投资账户管理
    ========================================================================== */
 function selectAssetPoolType(poolType) {
   const val = poolType === 'locked' ? 'locked' : 'liquid';
@@ -2246,7 +2246,7 @@ function openInvestModal(accId = null) {
 
   const assets = appState.accounts.filter(a => a.type !== 'liability');
   if (assets.length === 0) {
-    showToast('请先添加一个资产类小账户');
+    showToast('请先添加一个资产类账户');
     return;
   }
   const sel = document.getElementById('invAccSelect');
@@ -2339,7 +2339,7 @@ function removeInvestFlag(accId) {
 
 function openTransferModal(presetFromId = null) {
   if (appState.accounts.length < 2) {
-    showToast('请至少创建两个小账户后再进行互转');
+    showToast('请至少创建两个账户后再进行互转');
     return;
   }
   const fromSel = document.getElementById('transferFromSelect');
@@ -2517,7 +2517,7 @@ function selectDepositSourceMode(mode) {
 
 function openCategoryModal(catId = null) {
   if (appState.accounts.length === 0) {
-    showToast('请先在上方至少添加一个小账户');
+    showToast('请先在上方至少添加一个账户');
     return;
   }
   populateAccountSelect('expDefaultAccountSelect');
@@ -2754,6 +2754,10 @@ function saveQuickRecordForm(e) {
 
   const priAccObj = appState.accounts.find(a => a.id === primaryAccountId);
   const fromAccObj = fromAccountId ? appState.accounts.find(a => a.id === fromAccountId) : null;
+  if (!cat.defaultAccountId || !appState.accounts.some(a => a.id === cat.defaultAccountId)) {
+    cat.defaultAccountId = primaryAccountId;
+  }
+
   appState.transactions.push({
     id: generateId('tx'),
     categoryId: cat.id,
@@ -2927,6 +2931,11 @@ function saveEditSingleTx() {
   else if (!newFromAccId) tx.fromAccountNameSnapshot = '';
   tx.note = newNote;
 
+  const parentCat = appState.categories.find(c => c.id === tx.categoryId);
+  if (parentCat && (!parentCat.defaultAccountId || !appState.accounts.some(a => a.id === parentCat.defaultAccountId))) {
+    parentCat.defaultAccountId = newAccId;
+  }
+
   saveState();
   cancelEditSingleTx();
   openTxHistoryModal(activeHistoryCategoryId);
@@ -2939,7 +2948,7 @@ function deleteSingleTx(txId) {
   saveState();
   openTxHistoryModal(activeHistoryCategoryId);
   renderAll();
-  showToast('已删除该笔错账，对应小账户余额已退回');
+  showToast('已删除该笔错账，对应账户余额已退回');
 }
 
 /* ==========================================================================
@@ -2990,7 +2999,7 @@ function importBackupJSON(event) {
 function promptClearAllData() {
   showConfirmModal(
     '清空所有数据重置',
-    '确定要清空当前所有小账户、记账项目及历史流水吗？清空后所有数据将恢复为零且无法撤销。',
+    '确定要清空当前所有账户、记账项目及历史流水吗？清空后所有数据将恢复为零且无法撤销。',
     function () {
       resetToEmptyState();
       renderAll();
