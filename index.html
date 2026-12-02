@@ -9,10 +9,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=58" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=58" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=58" />
-  <link rel="stylesheet" href="style.css?v=58" />
+  <link rel="manifest" href="manifest.json?v=59" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=59" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=59" />
+  <link rel="stylesheet" href="style.css?v=59" />
 </head>
 <body>
 
@@ -563,7 +563,7 @@
           </div>
           <div class="ledger-subfilter-bar" style="margin-bottom: 0;">
             <select id="ledgerAccountFilter" class="form-control ledger-mini-select" onchange="setLedgerAccountFilter(this.value)">
-              <option value="all">全部小账户</option>
+              <option value="all">全部分类账户</option>
             </select>
             <input type="text" id="ledgerSearchInput" class="form-control ledger-mini-search" placeholder="搜索项目名或备注..." oninput="setLedgerSearchQuery(this.value)" />
             <button type="button" class="btn btn-sm btn-secondary" onclick="resetLedgerFilters()">重置</button>
@@ -871,12 +871,12 @@
   </div>
 
   <!-- ========================================================================
-       模态弹窗 2：小账户自由互转
+       模态弹窗 2：账户自由互转
        ======================================================================== -->
   <div id="transferModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'transferModal')">
     <div class="modal-panel">
       <div class="modal-header">
-        <h3 class="modal-title">小账户自由互转</h3>
+        <h3 class="modal-title">账户自由互转</h3>
         <div style="display: flex; align-items: center; gap: 6px;">
           <button type="button" class="btn btn-sm btn-secondary" onclick="closeModal('transferModal'); openTransferHistoryModal();">互转记录</button>
           <button class="modal-close" onclick="closeModal('transferModal')">&times;</button>
@@ -967,7 +967,7 @@
             <input type="hidden" id="expSubTypeInput" value="essential" />
           </div>
           <div class="form-group">
-            <label class="form-label">默认扣款小账户</label>
+            <label class="form-label">默认扣款账户</label>
             <select id="expDefaultAccountSelect" class="form-control"></select>
           </div>
         </div>
@@ -975,7 +975,7 @@
         <!-- 收入专属配置 -->
         <div id="incomeConfigArea" class="hidden">
           <div class="form-group">
-            <label class="form-label">默认入账小账户</label>
+            <label class="form-label">默认入账账户</label>
             <select id="incDefaultAccountSelect" class="form-control"></select>
           </div>
           <div class="form-group">
@@ -987,7 +987,7 @@
         <!-- 存入专属配置 -->
         <div id="depositConfigArea" class="hidden">
           <div class="form-group">
-            <label class="form-label">存入目标小账户</label>
+            <label class="form-label">存入目标账户</label>
             <select id="depTargetAccountSelect" class="form-control"></select>
           </div>
           <div class="form-group">
@@ -999,7 +999,7 @@
             <input type="hidden" id="depSourceModeInput" value="external" />
           </div>
           <div class="form-group hidden" id="depFromAccountGroup">
-            <label class="form-label">选择扣款来源小账户</label>
+            <label class="form-label">选择扣款来源账户</label>
             <select id="depFromAccountSelect" class="form-control"></select>
           </div>
         </div>
@@ -1086,13 +1086,13 @@
 
         <!-- 主账户选择（默认带出项目绑定账户，支持临时切换） -->
         <div class="form-group">
-          <label class="form-label" id="qrPrimaryAccountLabel">关联小账户 (点击可临时切换)</label>
+          <label class="form-label" id="qrPrimaryAccountLabel">关联账户 (点击可临时切换)</label>
           <select id="qrPrimaryAccountSelect" class="form-control"></select>
         </div>
 
         <!-- 存入且从内部账户扣款时的扣款账户选择 -->
         <div class="form-group hidden" id="qrDepositFromGroup">
-          <label class="form-label" id="qrDepositFromLabel">扣款来源小账户 (可临时切换)</label>
+          <label class="form-label" id="qrDepositFromLabel">扣款来源账户 (可临时切换)</label>
           <select id="qrDepositFromSelect" class="form-control"></select>
         </div>
 
@@ -1274,13 +1274,13 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=58"></script>
-  <script src="ui.js?v=58"></script>
-  <script type="module" src="cloud.js?v=58"></script>
+  <script src="finance.js?v=59"></script>
+  <script src="ui.js?v=59"></script>
+  <script type="module" src="cloud.js?v=59"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=58').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=59').catch(function () {});
       });
     }
   </script>

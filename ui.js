@@ -1406,7 +1406,7 @@ function renderFundDetailsSection(metrics, snap) {
   const accFilterSel = document.getElementById('ledgerAccountFilter');
   if (accFilterSel) {
     const prevVal = ledgerAccountFilter;
-    const opts = ['<option value="all">全部小账户</option>']
+    const opts = ['<option value="all">全部分类账户</option>']
       .concat(appState.accounts.map(a => `<option value="${a.id}">${escapeHtml(a.name)}</option>`));
     accFilterSel.innerHTML = opts.join('');
     accFilterSel.value = appState.accounts.some(a => a.id === prevVal) ? prevVal : 'all';
@@ -2345,11 +2345,7 @@ function openTransferModal(presetFromId = null) {
   const fromSel = document.getElementById('transferFromSelect');
   const toSel = document.getElementById('transferToSelect');
 
-  const optionsHtml = appState.accounts.map(a => {
-    const bal = calculateAccountBalance(a.id, null);
-    const tag = a.type === 'liability' ? '负债' : '资产';
-    return `<option value="${a.id}">${escapeHtml(a.name)} (${tag}: ${formatMoney(bal)})</option>`;
-  }).join('');
+  const optionsHtml = buildGroupedAccountOptionsHtml(true);
 
   fromSel.innerHTML = optionsHtml;
   toSel.innerHTML = optionsHtml;
@@ -2444,18 +2440,52 @@ function deleteTransfer(trId) {
 /* ==========================================================================
    交互逻辑：创建/编辑/删除记账项目
    ========================================================================== */
+function getAccountCategoryLabel(acc) {
+  if (!acc) return '账户';
+  if (acc.type === 'liability') return '负债';
+  const cat = getAccountCategory(acc);
+  if (cat === 'invest') return '投资';
+  if (cat === 'fd') return '定期';
+  if (cat === 'epf') return 'EPF';
+  return '银行';
+}
+
+function buildGroupedAccountOptionsHtml(withBalance = false) {
+  const groups = [
+    { key: 'bank', label: '银行账户' },
+    { key: 'invest', label: '投资账户' },
+    { key: 'fd', label: '定期存款' },
+    { key: 'epf', label: 'EPF' }
+  ];
+  return groups.map(g => {
+    const items = appState.accounts.filter(a => getAccountCategory(a) === g.key);
+    if (items.length === 0) return '';
+    const opts = items.map(a => {
+      const tag = getAccountCategoryLabel(a);
+      if (withBalance) {
+        const bal = calculateAccountBalance(a.id, null);
+        return `<option value="${a.id}">${escapeHtml(a.name)} (${tag}: ${formatMoney(bal)})</option>`;
+      }
+      return `<option value="${a.id}">${escapeHtml(a.name)} (${tag})</option>`;
+    }).join('');
+    return `<optgroup label="${g.label}">${opts}</optgroup>`;
+  }).join('');
+}
+
 function populateAccountSelect(selectId, selectedId = null) {
   const el = document.getElementById(selectId);
+  if (!el) return;
   if (appState.accounts.length === 0) {
-    el.innerHTML = `<option value="">请先添加小账户</option>`;
+    el.innerHTML = `<option value="">请先添加账户</option>`;
     return;
   }
-  el.innerHTML = appState.accounts.map(a => {
-    const tag = a.type === 'liability' ? '负债' : '资产';
-    return `<option value="${a.id}">${escapeHtml(a.name)} (${tag})</option>`;
-  }).join('');
+  el.innerHTML = buildGroupedAccountOptionsHtml(false);
   if (selectedId && appState.accounts.some(a => a.id === selectedId)) {
     el.value = selectedId;
+  } else {
+    const firstBank = appState.accounts.find(a => getAccountCategory(a) === 'bank' && a.type !== 'liability')
+      || appState.accounts.find(a => getAccountCategory(a) === 'bank');
+    if (firstBank) el.value = firstBank.id;
   }
 }
 
@@ -2652,20 +2682,20 @@ function openQuickRecordModal(catId) {
   if (cat.kind === 'expense') {
     badgeEl.textContent = cat.subType === 'discretionary' ? '非必要支出' : '维持性支出';
     badgeEl.className = 'tag-pill ' + (cat.subType === 'discretionary' ? 'badge-discretionary' : 'badge-essential');
-    primaryLabel.textContent = '扣款小账户 (默认带出，点击可临时切换)';
+    primaryLabel.textContent = '扣款账户 (默认带出，点击可临时切换)';
     depFromGroup.classList.add('hidden');
   } else if (cat.kind === 'income') {
     badgeEl.textContent = '收入入账';
     badgeEl.className = 'tag-pill badge-income';
-    primaryLabel.textContent = '入账小账户 (默认带出，点击可临时切换)';
+    primaryLabel.textContent = '入账账户 (默认带出，点击可临时切换)';
     depFromGroup.classList.add('hidden');
   } else if (cat.kind === 'deposit') {
     badgeEl.textContent = cat.sourceMode === 'internal' ? '存入 (从账户扣款转入)' : '存入 (外部直接存入)';
     badgeEl.className = 'tag-pill badge-deposit';
-    primaryLabel.textContent = '存入目标小账户 (点击可临时切换)';
+    primaryLabel.textContent = '存入目标账户 (点击可临时切换)';
     if (cat.sourceMode === 'internal') {
       depFromGroup.classList.remove('hidden');
-      document.getElementById('qrDepositFromLabel').textContent = '扣款来源小账户 (可临时切换)';
+      document.getElementById('qrDepositFromLabel').textContent = '扣款来源账户 (可临时切换)';
       populateAccountSelect('qrDepositFromSelect', cat.fromAccountId);
     } else {
       depFromGroup.classList.add('hidden');
