@@ -1036,3 +1036,161 @@ button:active { transform: scale(0.96); }
   .stmt-table th.num, .stmt-table td.num { text-align: right; }
   .stmt-footer-note { margin-top: 16px; padding-top: 8px; border-top: 1px solid #94A3B8; font-size: 8.5pt; color: #64748B; display: flex; justify-content: space-between; }
 }
+
+
+/* ==========================================================================
+   4 大独立账户分类区样式 (银行 / 投资滑窗 / 定期存款汇总卡 / EPF 单卡)
+   ========================================================================== */
+.accounts-empty-inline {
+  width: 100%;
+  background: var(--bg-card);
+  border: 1px dashed var(--border-strong);
+  border-radius: 16px;
+  padding: 16px 14px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.account-mini-card.is-invest {
+  flex: 0 0 166px;
+}
+
+.invest-mini-pnl {
+  font-size: 11px;
+  font-weight: 600;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.invest-mini-pnl.is-gain { color: var(--asset-green); }
+.invest-mini-pnl.is-loss { color: var(--debt-red); }
+.invest-mini-pnl.is-flat { color: var(--text-muted); }
+
+.single-category-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(22, 31, 50, 0.92) 0%, rgba(13, 18, 30, 0.97) 100%);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--glass-highlight), var(--shadow-sm);
+  border-radius: 18px;
+  padding: 15px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.single-category-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+}
+
+.single-category-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3.5px;
+  border-radius: 0 4px 4px 0;
+}
+
+.single-category-card.is-fd::before {
+  background: #FBBF24;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.45);
+}
+
+.single-category-card.is-epf::before {
+  background: #A78BFA;
+  box-shadow: 0 0 10px rgba(167, 139, 250, 0.45);
+}
+
+.single-cat-left {
+  min-width: 0;
+  flex: 1;
+  padding-left: 6px;
+}
+
+.single-cat-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.single-cat-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.single-cat-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-secondary);
+}
+
+.single-cat-pill.is-fd {
+  color: #FDE68A;
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.single-cat-pill.is-epf {
+  color: #DDD6FE;
+  background: rgba(167, 139, 250, 0.16);
+}
+
+.single-cat-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.single-cat-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.single-cat-amount {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  color: var(--text-primary);
+}
+
+.single-cat-hint {
+  font-size: 11px;
+  color: var(--brand-primary);
+  margin-top: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.fd-modal-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  border-radius: var(--radius-sm);
+  padding: 11px 14px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.fd-list-row {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.fd-list-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}

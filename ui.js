@@ -610,122 +610,224 @@ function buildCategoryCardHtml(cat, mKey, sectionTotal = 0, rankIndex = 0) {
   `;
 }
 
-function renderInvestPanel(snap) {
-  const panelEl = document.getElementById('investPanel');
-  if (!panelEl) return;
+function renderBankSection(snap) {
+  const gridEl = document.getElementById('homeBankGrid');
+  if (!gridEl) return;
 
-  const list = snap.accountDetails.filter(a => a.isInvestment && a.type !== 'liability');
-  let bodyHtml = '';
-
+  const list = snap.accountDetails.filter(a => a.accountCategory === 'bank');
   if (list.length === 0) {
-    bodyHtml = `
-      <div class="invest-empty-clean">
-        <span>暂无投资账户，添加后可追踪本金、现值与盈亏</span>
+    gridEl.innerHTML = `<div class="accounts-empty-inline">暂无银行账户，点击右上角「+ 添加」创建</div>`;
+    return;
+  }
+
+  gridEl.innerHTML = list.map(acc => {
+    const isDebt = acc.type === 'liability';
+    const cardModifier = isDebt ? 'is-debt' : '';
+    const displayBal = isDebt
+      ? (acc.currentBalance > 0 ? '-' + formatMoney(acc.currentBalance) : '0.00')
+      : formatMoney(acc.currentBalance);
+    const initBalStr = formatMoney(acc.initialBalance || 0);
+    return `
+      <div class="account-mini-card ${cardModifier}" onclick="openEditAccountModal('${acc.id}')" title="点击设置或修改起始金额">
+        <div class="account-mini-top">
+          <span class="account-name">${escapeHtml(acc.name)}</span>
+          <div class="account-mini-actions" onclick="event.stopPropagation()">
+            <button class="account-transfer-shortcut" title="从此账户转出" onclick="openTransferModal('${acc.id}')">
+              互转
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="account-balance tabular-nums ${isDebt ? 'text-debt' : 'text-asset'}">${displayBal}</div>
+          <div class="account-type-tag" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>${isDebt ? '负债账户' : (isLockedPoolAccount(acc) ? '锁仓账户' : '银行账户')}</span>
+            <span class="tabular-nums">起始: ${initBalStr}</span>
+          </div>
+        </div>
       </div>
     `;
+  }).join('');
+}
+
+function renderInvestSection(snap) {
+  const gridEl = document.getElementById('homeInvestGrid');
+  if (!gridEl) return;
+
+  const list = snap.accountDetails.filter(a => a.accountCategory === 'invest' && a.type !== 'liability');
+  if (list.length === 0) {
+    gridEl.innerHTML = `<div class="accounts-empty-inline">暂无投资账户，点击右上角「+ 添加」追踪本金与现值</div>`;
+    return;
+  }
+
+  gridEl.innerHTML = list.map(a => {
+    const cost = a.costBalance;
+    const valued = a.marketValue != null && a.marketValue !== '' && isFinite(Number(a.marketValue));
+    const value = valued ? a.currentBalance : cost;
+    const gain = valued ? value - cost : 0;
+    const rate = valued && cost > 0 ? (gain / cost * 100) : null;
+
+    let pnlCls = 'is-flat';
+    let pnlText = '待录入现值';
+    if (valued) {
+      const gainSign = gain >= 0 ? '+' : '-';
+      pnlCls = gain >= 0 ? 'is-gain' : 'is-loss';
+      pnlText = `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(1)}%)` : ''}`;
+    }
+
+    return `
+      <div class="account-mini-card is-invest" onclick="openEditAccountModal('${a.id}')" title="点击设置账户或修改起始本金">
+        <div class="account-mini-top">
+          <span class="account-name">${escapeHtml(a.name)}</span>
+          <div class="account-mini-actions" onclick="event.stopPropagation()">
+            <button class="account-transfer-shortcut" title="更新当前持仓现值" onclick="openInvestModal('${a.id}')">
+              现值
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="account-balance tabular-nums" style="color: #93C5FD;">${formatMoney(value)}</div>
+          <div class="invest-mini-pnl tabular-nums ${pnlCls}">${pnlText}</div>
+          <div class="account-type-tag" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>投资账户</span>
+            <span class="tabular-nums">本金: ${formatMoney(cost)}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderFdSection(snap) {
+  const wrapEl = document.getElementById('homeFdCardWrap');
+  if (!wrapEl) return;
+
+  const list = snap.accountDetails.filter(a => a.accountCategory === 'fd' && a.type !== 'liability');
+  if (list.length === 0) {
+    wrapEl.innerHTML = `<div class="accounts-empty-inline">暂无定期存款，点击右上角「+ 添加」记录定存单据</div>`;
+    return;
+  }
+
+  const share = snap.totalAssets > 0 ? (snap.fdTotal / snap.totalAssets * 100) : 0;
+  wrapEl.innerHTML = `
+    <div class="single-category-card is-fd" onclick="openFdListModal()">
+      <div class="single-cat-left">
+        <div class="single-cat-title-row">
+          <span class="single-cat-name">定期存款总额</span>
+          <span class="single-cat-pill is-fd tabular-nums">持有 ${list.length} 笔</span>
+        </div>
+        <div class="single-cat-sub tabular-nums">占总资产 ${share.toFixed(1)}% · 长期锁仓</div>
+      </div>
+      <div class="single-cat-right">
+        <div class="single-cat-amount tabular-nums" style="color: #FDE68A;">${formatMoney(snap.fdTotal)}</div>
+        <div class="single-cat-hint">
+          查看明细
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderEpfSection(snap) {
+  const wrapEl = document.getElementById('homeEpfCardWrap');
+  if (!wrapEl) return;
+
+  const list = snap.accountDetails.filter(a => a.accountCategory === 'epf' && a.type !== 'liability');
+  if (list.length === 0) {
+    wrapEl.innerHTML = `<div class="accounts-empty-inline">暂无 EPF 账户，点击右上角「+ 添加」建立公积金账户</div>`;
+    return;
+  }
+
+  const share = snap.totalAssets > 0 ? (snap.epfTotal / snap.totalAssets * 100) : 0;
+  const monthInflow = list.reduce((sum, a) => sum + getAccountMonthInflow(a.id), 0);
+  const displayName = list.length === 1 ? list[0].name : `EPF 公积金 (${list.length}个)`;
+  const clickHandler = list.length === 1
+    ? `openEditAccountModal('${list[0].id}')`
+    : `openEpfListOrFirst('${list[0].id}')`;
+
+  wrapEl.innerHTML = `
+    <div class="single-category-card is-epf" onclick="${clickHandler}">
+      <div class="single-cat-left">
+        <div class="single-cat-title-row">
+          <span class="single-cat-name">${escapeHtml(displayName)}</span>
+          <span class="single-cat-pill is-epf tabular-nums">占总资产 ${share.toFixed(1)}%</span>
+        </div>
+        <div class="single-cat-sub tabular-nums">${currentMonth}月存入 +${formatMoney(monthInflow)} · 长期锁仓</div>
+      </div>
+      <div class="single-cat-right">
+        <div class="single-cat-amount tabular-nums" style="color: #DDD6FE;">${formatMoney(snap.epfTotal)}</div>
+        <div class="single-cat-hint" style="color: #C4B5FD;">点击设置 / 校准</div>
+      </div>
+    </div>
+  `;
+}
+
+function openFdListModal() {
+  const snap = computeAssetsSnapshot(null);
+  const fds = snap.accountDetails.filter(a => a.accountCategory === 'fd' && a.type !== 'liability');
+
+  document.getElementById('fdListModalTitle').textContent = '定期存款明细';
+  document.getElementById('fdListModalSub').textContent = '点击任意一笔可校准余额、改分类或删除';
+
+  const summaryBar = document.getElementById('fdModalSummaryBar');
+  summaryBar.innerHTML = `
+    <span style="color: var(--text-secondary);">定期存款总额 (${fds.length} 笔)</span>
+    <strong style="font-size: 16px; color: #FDE68A;">${formatMoney(snap.fdTotal)}</strong>
+  `;
+
+  const bodyEl = document.getElementById('fdListBody');
+  if (fds.length === 0) {
+    bodyEl.innerHTML = `<div class="empty-state">暂无定期存款，点击右上角「+ 新增」添加</div>`;
   } else {
-    let costSum = 0;
-    let valueSum = 0;
-    let gainSum = 0;
-
-    const rowsHtml = list.map(a => {
-      const cost = a.costBalance;
-      const valued = a.marketValue != null && a.marketValue !== '' && isFinite(Number(a.marketValue));
-      const value = valued ? a.currentBalance : cost;
-      const gain = valued ? value - cost : 0;
-      costSum += cost;
-      valueSum += value;
-      gainSum += gain;
-
-      const rate = valued && cost > 0 ? (gain / cost * 100) : null;
-      const share = snap.totalAssets > 0 ? (value / snap.totalAssets * 100) : 0;
-      const monthInflow = getAccountMonthInflow(a.id);
-
-      let pnlCls = 'is-flat';
-      let pnlText = '待录入现值';
-      if (valued) {
-        const gainSign = gain >= 0 ? '+' : '-';
-        pnlCls = gain >= 0 ? 'is-gain' : 'is-loss';
-        pnlText = `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(2)}%)` : ''}`;
-      }
-
-      const shortDate = a.valueDate && a.valueDate.length === 10 ? a.valueDate.slice(5) : (a.valueDate || '');
-
+    bodyEl.innerHTML = fds.map(fd => {
+      const share = snap.fdTotal > 0 ? ((fd.currentBalance / snap.fdTotal) * 100).toFixed(1) : '0.0';
       return `
-        <div class="invest-card-v2">
-          <div class="invest-card-head">
-            <div class="invest-card-title-wrap">
-              <span class="invest-card-name">${escapeHtml(a.name)}</span>
-              ${valued && shortDate ? `<span class="invest-card-date">${escapeHtml(shortDate)} 更新</span>` : ''}
-            </div>
-            <button type="button" class="invest-update-pill" onclick="openInvestModal('${a.id}')">更新现值</button>
+        <div class="tx-row fd-list-row" onclick="closeModal('fdListModal'); openEditAccountModal('${fd.id}')">
+          <div style="min-width: 0; flex: 1;">
+            <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);">${escapeHtml(fd.name)}</div>
+            <div class="tx-meta tabular-nums">起始: ${formatMoney(fd.initialBalance || 0)} · 占定存 ${share}%</div>
           </div>
-
-          <div class="invest-card-hero tabular-nums">
-            <div class="invest-hero-val">${formatMoney(value)}</div>
-            <span class="invest-hero-pnl ${pnlCls}">${pnlText}</span>
-          </div>
-
-          <div class="invest-card-meta tabular-nums">
-            <div class="invest-meta-cell">
-              <span class="invest-meta-label">投入本金</span>
-              <strong class="invest-meta-val">${formatMoney(cost)}</strong>
-            </div>
-            <div class="invest-meta-cell">
-              <span class="invest-meta-label">${currentMonth}月投入</span>
-              <strong class="invest-meta-val">${formatMoney(monthInflow)}</strong>
-            </div>
-            <div class="invest-meta-cell" style="text-align: right;">
-              <span class="invest-meta-label">占总资产</span>
-              <strong class="invest-meta-val" style="color: #93C5FD;">${share.toFixed(1)}%</strong>
-            </div>
-          </div>
-
-          <div class="invest-thin-track">
-            <div class="invest-thin-fill" style="width: ${Math.min(share, 100).toFixed(1)}%;"></div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+            <span class="tabular-nums" style="font-size: 15px; font-weight: 700; color: #FDE68A;">${formatMoney(fd.currentBalance)}</span>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); closeModal('fdListModal'); openTransferModal('${fd.id}')">互转</button>
           </div>
         </div>
       `;
     }).join('');
-
-    const totalShare = snap.totalAssets > 0 ? (valueSum / snap.totalAssets * 100) : 0;
-    const totalGainColor = gainSum >= 0 ? '#34D399' : '#F87171';
-    const totalGainSign = gainSum >= 0 ? '+' : '-';
-
-    const summaryHtml = list.length > 1 ? `
-      <div class="invest-summary-strip tabular-nums">
-        <div class="invest-sum-cell">
-          <span>持仓总现值</span>
-          <strong>${formatMoney(valueSum)}</strong>
-        </div>
-        <div class="invest-sum-div"></div>
-        <div class="invest-sum-cell">
-          <span>累计总盈亏</span>
-          <strong style="color: ${totalGainColor};">${totalGainSign}${formatMoney(Math.abs(gainSum))}</strong>
-        </div>
-        <div class="invest-sum-div"></div>
-        <div class="invest-sum-cell">
-          <span>占总资产</span>
-          <strong style="color: #93C5FD;">${totalShare.toFixed(1)}%</strong>
-        </div>
-      </div>
-    ` : '';
-
-    bodyHtml = `${summaryHtml}<div class="invest-cards-stack">${rowsHtml}</div>`;
   }
 
-  panelEl.innerHTML = `
-    <div class="section-header-bar">
-      <div class="section-title">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2.2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-        我的投资
-      </div>
-      <div class="account-actions">
-        <button class="btn btn-sm btn-secondary" onclick="openInvestModal()">+ 新增</button>
-      </div>
-    </div>
-    ${bodyHtml}
+  openModal('fdListModal');
+}
+
+function openEpfListOrFirst(firstId) {
+  const snap = computeAssetsSnapshot(null);
+  const epfs = snap.accountDetails.filter(a => a.accountCategory === 'epf' && a.type !== 'liability');
+  if (epfs.length <= 1) {
+    openEditAccountModal(firstId);
+    return;
+  }
+
+  document.getElementById('fdListModalTitle').textContent = 'EPF 账户明细';
+  document.getElementById('fdListModalSub').textContent = '点击任意账户可校准余额或修改设置';
+  document.getElementById('fdModalSummaryBar').innerHTML = `
+    <span style="color: var(--text-secondary);">EPF 总额 (${epfs.length} 个账户)</span>
+    <strong style="font-size: 16px; color: #DDD6FE;">${formatMoney(snap.epfTotal)}</strong>
   `;
+  document.getElementById('fdListBody').innerHTML = epfs.map(epf => {
+    return `
+      <div class="tx-row fd-list-row" onclick="closeModal('fdListModal'); openEditAccountModal('${epf.id}')">
+        <div style="min-width: 0; flex: 1;">
+          <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);">${escapeHtml(epf.name)}</div>
+          <div class="tx-meta tabular-nums">起始: ${formatMoney(epf.initialBalance || 0)}</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+          <span class="tabular-nums" style="font-size: 15px; font-weight: 700; color: #DDD6FE;">${formatMoney(epf.currentBalance)}</span>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); closeModal('fdListModal'); openTransferModal('${epf.id}')">互转</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+  openModal('fdListModal');
 }
 
 const LAST_TIER_STORAGE_KEY = 'zhijian_last_wealth_tier_v1';
@@ -802,42 +904,11 @@ function renderHomeView() {
   const pulseExpEl = document.getElementById('pulseExpense');
   if (pulseExpEl) pulseExpEl.textContent = formatMoney(mMetrics.totalExpense);
 
-  // 1. 渲染我的小账户卡片
-  const gridEl = document.getElementById('homeAccountsGrid');
-  if (snap.accountDetails.length === 0) {
-    gridEl.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">暂无小账户，点击右上角“+ 添加小账户”开始配置</div>`;
-  } else {
-    gridEl.innerHTML = snap.accountDetails.map(acc => {
-      const isDebt = acc.type === 'liability';
-      const cardModifier = isDebt ? 'is-debt' : (acc.isInvestment ? 'is-invest' : '');
-      const displayBal = isDebt
-        ? (acc.currentBalance > 0 ? '-' + formatMoney(acc.currentBalance) : '0.00')
-        : formatMoney(acc.currentBalance);
-      const initBalStr = formatMoney(acc.initialBalance || 0);
-      return `
-        <div class="account-mini-card ${cardModifier}" onclick="openEditAccountModal('${acc.id}')" title="点击设置或修改起始金额">
-          <div class="account-mini-top">
-            <span class="account-name">${escapeHtml(acc.name)}</span>
-            <div class="account-mini-actions" onclick="event.stopPropagation()">
-              <button class="account-transfer-shortcut" title="从此账户转出" onclick="openTransferModal('${acc.id}')">
-                互转
-              </button>
-            </div>
-          </div>
-          <div>
-            <div class="account-balance tabular-nums ${isDebt ? 'text-debt' : 'text-asset'}">${displayBal}</div>
-            <div class="account-type-tag" style="display: flex; justify-content: space-between; align-items: center;">
-              <span>${isDebt ? '负债账户' : (acc.isInvestment ? '投资账户' : (isLockedPoolAccount(acc) ? '长期锁仓' : '资产账户'))}</span>
-              <span class="tabular-nums">起始: ${initBalStr}</span>
-            </div>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  // 2. 渲染我的投资面板
-  renderInvestPanel(snap);
+  // 1-4. 渲染 4 大独立账户分类区
+  renderBankSection(snap);
+  renderInvestSection(snap);
+  renderFdSection(snap);
+  renderEpfSection(snap);
 
   // 3. 按大类板块与自定义排序渲染当月记账项目栏
   const mKey = getMonthKey(currentYear, currentMonth);
@@ -1391,13 +1462,13 @@ function renderFundDetailsSection(metrics, snap) {
         const fAcc = appState.accounts.find(a => a.id === item.fromAccountId);
         const tAcc = appState.accounts.find(a => a.id === item.toAccountId);
         label = '账户互转';
-        accNames = `${fAcc ? fAcc.name : ''} ${tAcc ? tAcc.name : ''}`;
+        accNames = `${fAcc ? fAcc.name : (item.fromAccountNameSnapshot || '')} ${tAcc ? tAcc.name : (item.toAccountNameSnapshot || '')}`;
       } else {
         const catObj = appState.categories.find(c => c.id === item.categoryId);
         label = catObj ? catObj.name : (item.categoryNameSnapshot || '');
         const tAcc = appState.accounts.find(a => a.id === item.accountId);
         const fAcc = item.fromAccountId ? appState.accounts.find(a => a.id === item.fromAccountId) : null;
-        accNames = `${tAcc ? tAcc.name : ''} ${fAcc ? fAcc.name : ''}`;
+        accNames = `${tAcc ? tAcc.name : (item.accountNameSnapshot || '')} ${fAcc ? fAcc.name : (item.fromAccountNameSnapshot || '')}`;
       }
       const hay = `${label} ${accNames} ${item.note || ''} ${item.date || ''}`.toLowerCase();
       return hay.includes(ledgerSearchQuery);
@@ -1426,7 +1497,7 @@ function renderFundDetailsSection(metrics, snap) {
     if (item._isTransfer) {
       const fromAcc = appState.accounts.find(a => a.id === item.fromAccountId);
       const toAcc = appState.accounts.find(a => a.id === item.toAccountId);
-      const accText = `${fromAcc ? fromAcc.name : '已删账户'} → ${toAcc ? toAcc.name : '已删账户'}`;
+      const accText = `${fromAcc ? fromAcc.name : (item.fromAccountNameSnapshot || '已删账户')} → ${toAcc ? toAcc.name : (item.toAccountNameSnapshot || '已删账户')}`;
       return `
         <tr class="ledger-clickable-row" onclick="deleteTransferFromDetail('${item.id}')" title="点击撤销此笔账户互转">
           <td class="tbl-date-cell"><span class="date-full">${item.date}</span><span class="date-short">${shortDate}</span></td>
@@ -1449,10 +1520,10 @@ function renderFundDetailsSection(metrics, snap) {
     const catObj = appState.categories.find(c => c.id === tx.categoryId);
     const catName = catObj ? catObj.name : (tx.categoryNameSnapshot || '已删除项目');
     const targetAcc = appState.accounts.find(a => a.id === tx.accountId);
-    let accText = targetAcc ? targetAcc.name : '未知账户';
+    let accText = targetAcc ? targetAcc.name : (tx.accountNameSnapshot || '未知账户');
     if ((tx.kind === 'deposit' && tx.sourceMode === 'internal') || (tx.kind === 'repay' && tx.fromAccountId)) {
       const fromAcc = appState.accounts.find(a => a.id === tx.fromAccountId);
-      accText = `${fromAcc ? fromAcc.name : '未知'} → ${accText}`;
+      accText = `${fromAcc ? fromAcc.name : (tx.fromAccountNameSnapshot || '未知')} → ${accText}`;
     }
 
     let typeBadge = '';
@@ -1576,10 +1647,10 @@ function buildPrintFinancialStatement(targetBounds = null) {
     const catObj = appState.categories.find(c => c.id === tx.categoryId);
     const catName = catObj ? catObj.name : (tx.categoryNameSnapshot || '已删除项目');
     const targetAcc = appState.accounts.find(a => a.id === tx.accountId);
-    let accText = targetAcc ? targetAcc.name : '未知账户';
+    let accText = targetAcc ? targetAcc.name : (tx.accountNameSnapshot || '未知账户');
     if ((tx.kind === 'deposit' && tx.sourceMode === 'internal') || (tx.kind === 'repay' && tx.fromAccountId)) {
       const fromAcc = appState.accounts.find(a => a.id === tx.fromAccountId);
-      accText = `${fromAcc ? fromAcc.name : '未知'} -> ${accText}`;
+      accText = `${fromAcc ? fromAcc.name : (tx.fromAccountNameSnapshot || '未知')} -> ${accText}`;
     }
 
     let kindLabel = '维持性支出';
@@ -1915,34 +1986,87 @@ function selectAccountType(type) {
   }
 }
 
-function openAddAccountModal() {
-  document.getElementById('accountModalTitle').textContent = '添加小账户';
+let pendingAddAccountCategory = 'bank';
+
+function openAddAccountModal(presetCategory = 'bank') {
+  const cat = VALID_ACCOUNT_CATEGORIES.includes(presetCategory) ? presetCategory : 'bank';
+  if (cat === 'invest') {
+    openInvestModal();
+    return;
+  }
+  pendingAddAccountCategory = cat;
+  const titleMap = {
+    bank: '添加银行账户',
+    fd: '添加定期存款',
+    epf: '添加 EPF 账户'
+  };
+  document.getElementById('accountModalTitle').textContent = titleMap[cat] || '添加账户';
   document.getElementById('editAccountId').value = '';
   document.getElementById('accNameInput').value = '';
   document.getElementById('accInitialInput').value = '0';
-  document.getElementById('accTypeGroup').classList.remove('hidden');
+  const catGroup = document.getElementById('accCategoryGroup');
+  if (catGroup) catGroup.classList.add('hidden');
+  document.getElementById('accTypeGroup').classList.toggle('hidden', cat !== 'bank');
   document.getElementById('accBalanceLabel').textContent = '起始金额 (默认为 0)';
-  document.getElementById('accBalanceHint').classList.remove('hidden');
+  document.getElementById('accBalanceHint').classList.toggle('hidden', cat !== 'bank');
   document.getElementById('accCalibrateGroup').classList.add('hidden');
   toggleModalDeleteBtn('accountForm', false);
   selectAccountType('asset');
-  selectAssetPoolType('liquid');
+  selectAssetPoolType(cat === 'fd' || cat === 'epf' ? 'locked' : 'liquid');
+  if (cat !== 'bank') {
+    const poolGroup = document.getElementById('accAssetPoolGroup');
+    if (poolGroup) poolGroup.classList.add('hidden');
+  }
   openModal('accountModal');
+}
+
+function selectEditAccountCategory(cat) {
+  const validCat = VALID_ACCOUNT_CATEGORIES.includes(cat) ? cat : 'bank';
+  const inp = document.getElementById('accCategoryInput');
+  if (inp) inp.value = validCat;
+
+  const map = {
+    bank: 'accCatBank',
+    invest: 'accCatInvest',
+    fd: 'accCatFd',
+    epf: 'accCatEpf'
+  };
+  Object.keys(map).forEach(k => {
+    const el = document.getElementById(map[k]);
+    if (el) el.className = k === validCat ? 'radio-pill active' : 'radio-pill';
+  });
+
+  const poolGroup = document.getElementById('accAssetPoolGroup');
+  if (poolGroup) {
+    poolGroup.classList.toggle('hidden', validCat !== 'bank');
+  }
 }
 
 function openEditAccountModal(accId) {
   const acc = appState.accounts.find(a => a.id === accId);
   if (!acc) return;
   const currentBal = calculateAccountBalance(acc.id, null);
+  const accCat = getAccountCategory(acc);
 
-  document.getElementById('accountModalTitle').textContent = '设置小账户与起始金额';
+  document.getElementById('accountModalTitle').textContent = '设置账户与起始金额';
   document.getElementById('editAccountId').value = acc.id;
   document.getElementById('accNameInput').value = acc.name;
   document.getElementById('accTypeInput').value = acc.type;
   document.getElementById('accTypeGroup').classList.add('hidden');
+
+  const catGroup = document.getElementById('accCategoryGroup');
+  if (catGroup) {
+    if (acc.type !== 'liability') {
+      catGroup.classList.remove('hidden');
+      selectEditAccountCategory(accCat);
+    } else {
+      catGroup.classList.add('hidden');
+    }
+  }
+
   const poolGroup = document.getElementById('accAssetPoolGroup');
   if (poolGroup) {
-    if (acc.type !== 'liability' && !acc.isInvestment) {
+    if (acc.type !== 'liability' && accCat === 'bank') {
       poolGroup.classList.remove('hidden');
       selectAssetPoolType(isLockedPoolAccount(acc) ? 'locked' : 'liquid');
     } else {
@@ -2007,23 +2131,40 @@ function saveAccountForm(e) {
     : 'liquid';
 
   if (!editId) {
+    const targetCat = pendingAddAccountCategory || 'bank';
+    const finalPool = (targetCat === 'fd' || targetCat === 'epf') ? 'locked' : poolType;
     appState.accounts.push({
       id: generateId('acc'),
       name,
       type,
-      poolType,
+      accountCategory: targetCat,
+      poolType: finalPool,
       initialBalance: Number(Math.abs(inputInitVal).toFixed(2))
     });
-    showToast(`已创建小账户「${name}」`);
+    showToast(`已创建账户「${name}」`);
   } else {
     const acc = appState.accounts.find(a => a.id === editId);
     if (acc) {
       acc.name = name;
-      if (acc.type !== 'liability' && !acc.isInvestment) {
-        acc.poolType = poolType;
+      if (acc.type !== 'liability') {
+        const catInp = document.getElementById('accCategoryInput');
+        const nextCat = (catInp && VALID_ACCOUNT_CATEGORIES.includes(catInp.value))
+          ? catInp.value
+          : getAccountCategory(acc);
+        acc.accountCategory = nextCat;
+        if (nextCat === 'invest') {
+          acc.isInvestment = true;
+          acc.poolType = 'liquid';
+        } else if (nextCat === 'fd' || nextCat === 'epf') {
+          acc.isInvestment = false;
+          acc.poolType = 'locked';
+        } else {
+          acc.isInvestment = false;
+          acc.poolType = poolType;
+        }
       }
       acc.initialBalance = Number(inputInitVal.toFixed(2));
-      showToast(`已更新账户「${name}」起始金额`);
+      showToast(`已更新账户「${name}」`);
     }
   }
 
@@ -2051,10 +2192,21 @@ function openDeleteAccountModal(accId) {
 function confirmDeleteAccount(deleteHistory) {
   const id = pendingDeleteAccountId;
   if (!id) return;
+  const targetAccObj = appState.accounts.find(a => a.id === id);
+  const accNameSnap = targetAccObj ? targetAccObj.name : '';
 
   if (deleteHistory) {
     appState.transactions = appState.transactions.filter(t => t.accountId !== id && t.fromAccountId !== id);
     appState.transfers = appState.transfers.filter(t => t.fromAccountId !== id && t.toAccountId !== id);
+  } else if (accNameSnap) {
+    appState.transactions.forEach(t => {
+      if (t.accountId === id) t.accountNameSnapshot = accNameSnap;
+      if (t.fromAccountId === id) t.fromAccountNameSnapshot = accNameSnap;
+    });
+    appState.transfers.forEach(tr => {
+      if (tr.fromAccountId === id) tr.fromAccountNameSnapshot = accNameSnap;
+      if (tr.toAccountId === id) tr.toAccountNameSnapshot = accNameSnap;
+    });
   }
 
   appState.categories.forEach(c => {
@@ -2127,6 +2279,7 @@ function saveNewInvest(e) {
     id: generateId('acc'),
     name,
     type: 'asset',
+    accountCategory: 'invest',
     initialBalance: Number(cost.toFixed(2)),
     isInvestment: true
   };
@@ -2156,6 +2309,7 @@ function saveInvestForm(e) {
     showToast('请输入有效的现值');
     return;
   }
+  acc.accountCategory = 'invest';
   acc.isInvestment = true;
   acc.marketValue = Number(value.toFixed(2));
   acc.valueDate = date;
@@ -2172,6 +2326,7 @@ function removeInvestFlag(accId) {
     '取消投资账户标记',
     `只取消「${acc.name}」的投资标记并清除现值记录，账户和余额都不会被删除。`,
     function () {
+      acc.accountCategory = 'bank';
       acc.isInvestment = false;
       delete acc.marketValue;
       delete acc.valueDate;
@@ -2228,10 +2383,14 @@ function saveTransferForm(e) {
     return;
   }
 
+  const fromAccObj = appState.accounts.find(a => a.id === fromId);
+  const toAccObj = appState.accounts.find(a => a.id === toId);
   appState.transfers.push({
     id: generateId('tr'),
     fromAccountId: fromId,
+    fromAccountNameSnapshot: fromAccObj ? fromAccObj.name : '',
     toAccountId: toId,
+    toAccountNameSnapshot: toAccObj ? toAccObj.name : '',
     amount: Number(amount.toFixed(2)),
     date,
     note
@@ -2259,7 +2418,7 @@ function openTransferHistoryModal() {
         <div class="tx-row">
           <div>
             <div style="font-size: 14px; font-weight: 700;">
-              ${escapeHtml(fromAcc ? fromAcc.name : '已删账户')} → ${escapeHtml(toAcc ? toAcc.name : '已删账户')}
+              ${escapeHtml(fromAcc ? fromAcc.name : (tr.fromAccountNameSnapshot || '已删账户'))} → ${escapeHtml(toAcc ? toAcc.name : (tr.toAccountNameSnapshot || '已删账户'))}
             </div>
             <div class="tx-meta">${tr.date} ${tr.note ? '· ' + escapeHtml(tr.note) : ''}</div>
           </div>
@@ -2563,6 +2722,8 @@ function saveQuickRecordForm(e) {
     }
   }
 
+  const priAccObj = appState.accounts.find(a => a.id === primaryAccountId);
+  const fromAccObj = fromAccountId ? appState.accounts.find(a => a.id === fromAccountId) : null;
   appState.transactions.push({
     id: generateId('tx'),
     categoryId: cat.id,
@@ -2572,8 +2733,10 @@ function saveQuickRecordForm(e) {
     amount: Number(amount.toFixed(2)),
     date,
     accountId: primaryAccountId,
+    accountNameSnapshot: priAccObj ? priAccObj.name : '',
     sourceMode: cat.sourceMode || 'external',
     fromAccountId,
+    fromAccountNameSnapshot: fromAccObj ? fromAccObj.name : '',
     note
   });
 
@@ -2614,10 +2777,10 @@ function openTxHistoryModal(catId) {
   } else {
     listEl.innerHTML = txs.map(tx => {
       const acc = appState.accounts.find(a => a.id === tx.accountId);
-      let accDesc = acc ? acc.name : '未知账户';
+      let accDesc = acc ? acc.name : (tx.accountNameSnapshot || '未知账户');
       if ((tx.kind === 'deposit' && tx.sourceMode === 'internal') || (tx.kind === 'repay' && tx.fromAccountId)) {
         const fAcc = appState.accounts.find(a => a.id === tx.fromAccountId);
-        accDesc = `${fAcc ? fAcc.name : '未知'} → ${accDesc}`;
+        accDesc = `${fAcc ? fAcc.name : (tx.fromAccountNameSnapshot || '未知')} → ${accDesc}`;
       }
       return `
         <div class="tx-row">
@@ -2723,10 +2886,15 @@ function saveEditSingleTx() {
     }
   }
 
+  const newAccObj = appState.accounts.find(a => a.id === newAccId);
+  const newFromObj = newFromAccId ? appState.accounts.find(a => a.id === newFromAccId) : null;
   tx.amount = Number(newAmt.toFixed(2));
   tx.date = newDate;
   tx.accountId = newAccId;
+  if (newAccObj) tx.accountNameSnapshot = newAccObj.name;
   tx.fromAccountId = newFromAccId;
+  if (newFromObj) tx.fromAccountNameSnapshot = newFromObj.name;
+  else if (!newFromAccId) tx.fromAccountNameSnapshot = '';
   tx.note = newNote;
 
   saveState();

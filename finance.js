@@ -211,10 +211,27 @@ function generateId(prefix) {
 /* ==========================================================================
    实时余额与历史快照核心引擎 (Single Source of Truth)
    ========================================================================== */
+const VALID_ACCOUNT_CATEGORIES = ['bank', 'invest', 'fd', 'epf'];
+
+function getAccountCategory(acc) {
+  if (!acc || typeof acc !== 'object') return 'bank';
+  if (VALID_ACCOUNT_CATEGORIES.includes(acc.accountCategory)) {
+    return acc.accountCategory;
+  }
+  if (acc.isInvestment) return 'invest';
+  return 'bank';
+}
+
 function isLockedPoolAccount(accOrName) {
   if (!accOrName) return false;
   if (typeof accOrName === 'object') {
+    const cat = getAccountCategory(accOrName);
+    if (cat === 'fd' || cat === 'epf') return true;
     if (accOrName.poolType === 'locked') return true;
+    if (VALID_ACCOUNT_CATEGORIES.includes(accOrName.accountCategory)) {
+      return false;
+    }
+    if (accOrName.poolType === 'liquid') return false;
     const lower = (accOrName.name || '').toLowerCase();
     return LIQUID_EXCLUDE_KEYWORDS.some(k => lower.includes(k));
   }
@@ -380,15 +397,23 @@ function computeAssetsSnapshot(upToDateStr = null) {
   let liquidCash = 0;
   let investAssets = 0;
   let lockedAssets = 0;
+  let bankTotal = 0;
+  let bankDebt = 0;
+  let fdTotal = 0;
+  let fdCount = 0;
+  let epfTotal = 0;
+  let epfCount = 0;
 
   const accountDetails = appState.accounts.map(acc => {
     const rawBal = calculateAccountBalance(acc.id, upToDateStr);
+    const accountCategory = getAccountCategory(acc);
     let effectiveBal = rawBal;
     let costBalance = rawBal;
 
     if (acc.type === 'liability') {
       totalDebt += rawBal;
-    } else if (acc.isInvestment) {
+      bankDebt += rawBal;
+    } else if (accountCategory === 'invest' || acc.isInvestment) {
       const mv = Number(acc.marketValue);
       if (
         acc.marketValue != null &&
@@ -402,6 +427,16 @@ function computeAssetsSnapshot(upToDateStr = null) {
       investAssets += effectiveBal;
     } else {
       totalAssets += rawBal;
+      if (accountCategory === 'fd') {
+        fdTotal += rawBal;
+        fdCount += 1;
+      } else if (accountCategory === 'epf') {
+        epfTotal += rawBal;
+        epfCount += 1;
+      } else {
+        bankTotal += rawBal;
+      }
+
       if (!isLockedPoolAccount(acc)) {
         liquidCash += rawBal;
       } else {
@@ -411,6 +446,7 @@ function computeAssetsSnapshot(upToDateStr = null) {
 
     return {
       ...acc,
+      accountCategory,
       costBalance: Number(costBalance.toFixed(2)),
       currentBalance: Number(effectiveBal.toFixed(2))
     };
@@ -426,6 +462,12 @@ function computeAssetsSnapshot(upToDateStr = null) {
     liquidCash: Number(liquidCash.toFixed(2)),
     investAssets: Number(investAssets.toFixed(2)),
     lockedAssets: Number(lockedAssets.toFixed(2)),
+    bankTotal: Number(bankTotal.toFixed(2)),
+    bankDebt: Number(bankDebt.toFixed(2)),
+    fdTotal: Number(fdTotal.toFixed(2)),
+    fdCount,
+    epfTotal: Number(epfTotal.toFixed(2)),
+    epfCount,
     debtRatio,
     accountDetails
   };
@@ -493,7 +535,7 @@ function computePeriodMetrics(startStr, endStr) {
     const catObj = appState.categories.find(c => c.id === tx.categoryId);
     const label = catObj ? catObj.name : (tx.categoryNameSnapshot || '已删除项目');
     const targetAcc = appState.accounts.find(a => a.id === tx.accountId);
-    const targetAccName = targetAcc ? targetAcc.name : '未知账户';
+    const targetAccName = targetAcc ? targetAcc.name : (tx.accountNameSnapshot || '未知账户');
 
     if (tx.kind === 'income') {
       totalIncome += amt;
