@@ -1649,3 +1649,82 @@ button:active { transform: scale(0.96); }
   padding: 3px 9px;
   border-radius: 999px;
 }
+
+/* 互转弹窗优化样式 */
+.fab-kind-tabs-5 {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.transfer-routes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.transfer-route-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #93C5FD;
+  background: rgba(96, 165, 250, 0.12);
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  white-space: nowrap;
+}
+
+.transfer-route-chip:hover {
+  background: rgba(96, 165, 250, 0.22);
+}
+
+.transfer-pair-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+
+.transfer-swap-btn {
+  width: 34px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-strong);
+  color: #93C5FD;
+  font-size: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.transfer-swap-btn:hover {
+  background: rgba(96, 165, 250, 0.2);
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
+.transfer-balance-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.transfer-all-btn {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #FDE68A;
+  background: rgba(253, 230, 138, 0.14);
+  border: 1px solid rgba(253, 230, 138, 0.3);
+}
+
+.transfer-all-btn:hover {
+  background: rgba(253, 230, 138, 0.24);
+}

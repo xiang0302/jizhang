@@ -2371,7 +2371,121 @@ function removeInvestFlag(accId) {
   );
 }
 
-function openTransferModal(presetFromId = null) {
+function setTransferDateOffset(daysOffset) {
+  const iso = getDateOffsetISO(daysOffset);
+  const input = document.getElementById('transferDateInput');
+  if (input) input.value = iso;
+  syncTransferDateChips(iso);
+}
+
+function onTransferDateChange() {
+  const input = document.getElementById('transferDateInput');
+  if (input) syncTransferDateChips(input.value);
+}
+
+function syncTransferDateChips(dateStr) {
+  const today = getDateOffsetISO(0);
+  const yesterday = getDateOffsetISO(-1);
+  const before = getDateOffsetISO(-2);
+  const tBtn = document.getElementById('trDateToday');
+  const yBtn = document.getElementById('trDateYesterday');
+  const bBtn = document.getElementById('trDateBefore');
+  if (tBtn) tBtn.classList.toggle('active', dateStr === today);
+  if (yBtn) yBtn.classList.toggle('active', dateStr === yesterday);
+  if (bBtn) bBtn.classList.toggle('active', dateStr === before);
+}
+
+function renderTransferQuickRoutes() {
+  const host = document.getElementById('transferQuickRoutes');
+  if (!host) return;
+  const sorted = [...(appState.transfers || [])].sort(compareRecordsDesc);
+  const seen = new Set();
+  const routes = [];
+  for (const tr of sorted) {
+    const key = `${tr.fromAccountId}->${tr.toAccountId}`;
+    if (seen.has(key)) continue;
+    const fAcc = appState.accounts.find(a => a.id === tr.fromAccountId);
+    const tAcc = appState.accounts.find(a => a.id === tr.toAccountId);
+    if (!fAcc || !tAcc) continue;
+    seen.add(key);
+    routes.push({ fromId: fAcc.id, toId: tAcc.id, label: `${fAcc.name} → ${tAcc.name}` });
+    if (routes.length >= 3) break;
+  }
+  if (routes.length === 0) {
+    host.classList.add('hidden');
+    host.innerHTML = '';
+    return;
+  }
+  host.classList.remove('hidden');
+  host.innerHTML = routes.map(r =>
+    `<button type="button" class="transfer-route-chip" onclick="applyTransferRoute('${r.fromId}', '${r.toId}')">${escapeHtml(r.label)}</button>`
+  ).join('');
+}
+
+function applyTransferRoute(fromId, toId) {
+  const fromSel = document.getElementById('transferFromSelect');
+  const toSel = document.getElementById('transferToSelect');
+  if (fromSel) fromSel.value = fromId;
+  if (toSel) toSel.value = toId;
+  updateTransferBalanceHint();
+}
+
+function swapTransferAccounts() {
+  const fromSel = document.getElementById('transferFromSelect');
+  const toSel = document.getElementById('transferToSelect');
+  if (!fromSel || !toSel) return;
+  const oldFrom = fromSel.value;
+  fromSel.value = toSel.value;
+  toSel.value = oldFrom;
+  updateTransferBalanceHint();
+}
+
+function updateTransferBalanceHint() {
+  const hintEl = document.getElementById('transferBalanceHint');
+  const fromSel = document.getElementById('transferFromSelect');
+  const amtEl = document.getElementById('transferAmountInput');
+  if (!hintEl || !fromSel) return;
+
+  const fromAcc = appState.accounts.find(a => a.id === fromSel.value);
+  if (!fromAcc) {
+    hintEl.innerHTML = '';
+    return;
+  }
+
+  const bal = calculateAccountBalance(fromAcc.id, null);
+  const inputAmt = parseFloat(amtEl ? amtEl.value : '') || 0;
+  const isDebt = fromAcc.type === 'liability';
+
+  if (isDebt) {
+    hintEl.innerHTML = `<span>当前欠款: ${formatMoney(bal)}</span>`;
+    return;
+  }
+
+  const warnHtml = (inputAmt > bal && bal >= 0)
+    ? `<span style="color: #FBBF24; font-weight: 600;">提示：超出当前余额</span>`
+    : `<span>转出账户余额: <strong>${formatMoney(bal)}</strong></span>`;
+  const fillBtn = bal > 0
+    ? `<button type="button" class="transfer-all-btn" onclick="fillAllTransferAmount(${bal.toFixed(2)})">全部转出</button>`
+    : '';
+  hintEl.innerHTML = `${warnHtml}${fillBtn}`;
+}
+
+function fillAllTransferAmount(val) {
+  const amtEl = document.getElementById('transferAmountInput');
+  if (amtEl) {
+    amtEl.value = Number(val).toFixed(2);
+    updateTransferBalanceHint();
+  }
+}
+
+function switchFabToTransfer() {
+  const amtEl = document.getElementById('fabAmountInput');
+  const presetAmt = amtEl ? amtEl.value : '';
+  closeModal('fabQuickModal');
+  openTransferModal(null, presetAmt);
+}
+
+function openTransferModal(presetFromId = null, presetAmount = '') {
   if (appState.accounts.length < 2) {
     showToast('请至少创建两个账户后再进行互转');
     return;
@@ -2394,15 +2508,13 @@ function openTransferModal(presetFromId = null) {
   const otherAcc = appState.accounts.find(a => a.id !== fromSel.value);
   if (otherAcc) toSel.value = otherAcc.id;
 
-  document.getElementById('transferAmountInput').value = '';
-  document.getElementById('transferDateInput').value = getTodayISO();
+  document.getElementById('transferAmountInput').value = presetAmount || '';
+  setTransferDateOffset(0);
   document.getElementById('transferNoteInput').value = '';
+  renderTransferQuickRoutes();
+  updateTransferBalanceHint();
   toggleModalDeleteBtn('transferForm', false);
   openModal('transferModal');
-  setTimeout(() => {
-    const amtEl = document.getElementById('transferAmountInput');
-    if (amtEl) amtEl.focus();
-  }, 90);
 }
 
 function openEditTransferModal(trId) {
@@ -2432,7 +2544,11 @@ function openEditTransferModal(trId) {
   toSel.value = tr.toAccountId;
   document.getElementById('transferAmountInput').value = tr.amount;
   document.getElementById('transferDateInput').value = tr.date;
+  syncTransferDateChips(tr.date);
   document.getElementById('transferNoteInput').value = tr.note || '';
+  const routesHost = document.getElementById('transferQuickRoutes');
+  if (routesHost) routesHost.classList.add('hidden');
+  updateTransferBalanceHint();
 
   toggleModalDeleteBtn('transferForm', true, '撤销此笔互转', function () {
     closeModal('transferModal');
@@ -2481,8 +2597,9 @@ function saveTransferForm(e) {
     }
   }
 
+  const newTrId = generateId('tr');
   appState.transfers.push({
-    id: generateId('tr'),
+    id: newTrId,
     fromAccountId: fromId,
     fromAccountNameSnapshot: fromAccObj ? fromAccObj.name : '',
     toAccountId: toId,
@@ -2496,7 +2613,12 @@ function saveTransferForm(e) {
   saveState();
   closeModal('transferModal');
   renderAll();
-  showToast('账户互转成功，总净资产保持平衡');
+  showToast('账户互转成功，总净资产保持平衡', () => {
+    appState.transfers = appState.transfers.filter(t => t.id !== newTrId);
+    saveState();
+    renderAll();
+    showToast('已撤销刚才的账户互转');
+  });
 }
 
 function openTransferHistoryModal() {
@@ -2832,10 +2954,6 @@ function openQuickRecordModal(catId) {
   document.getElementById('qrNoteInput').value = '';
 
   openModal('quickRecordModal');
-  setTimeout(() => {
-    const amtEl = document.getElementById('qrAmountInput');
-    if (amtEl) amtEl.focus();
-  }, 90);
 }
 
 function saveQuickRecordForm(e) {
@@ -3805,11 +3923,6 @@ function openFabQuickModal() {
 
   selectFabKind(initialKind, lastCat ? lastCat.id : null);
   openModal('fabQuickModal');
-
-  setTimeout(() => {
-    const amtEl = document.getElementById('fabAmountInput');
-    if (amtEl) amtEl.focus();
-  }, 90);
 }
 
 function selectFabKind(kind, preferredCatId = null) {
@@ -3981,10 +4094,6 @@ function submitFabQuickForm(e, keepOpen = false) {
   if (keepOpen) {
     document.getElementById('fabAmountInput').value = '';
     document.getElementById('fabNoteInput').value = '';
-    setTimeout(() => {
-      const amtEl = document.getElementById('fabAmountInput');
-      if (amtEl) amtEl.focus();
-    }, 60);
   } else {
     closeModal('fabQuickModal');
   }
