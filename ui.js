@@ -526,35 +526,21 @@ function switchView(viewName, focusSection = null) {
   const homeEl = document.getElementById('homeView');
   const detailEl = document.getElementById('detailView');
   const ledgerEl = document.getElementById('ledgerView');
-  const growthEl = document.getElementById('growthView');
   const dockEl = document.getElementById('bottomMainDock');
-  const dockPill = document.getElementById('dockPillContainer');
   const fabBtn = document.getElementById('quickFabBtn');
-  const dockLedgerBtn = document.getElementById('dockTabLedger');
-  const dockGrowthBtn = document.getElementById('dockTabGrowth');
 
   if (homeEl) homeEl.classList.toggle('hidden', viewName !== 'home');
   if (detailEl) detailEl.classList.toggle('hidden', viewName !== 'detail');
   if (ledgerEl) ledgerEl.classList.toggle('hidden', viewName !== 'ledger');
-  if (growthEl) growthEl.classList.toggle('hidden', viewName !== 'growth');
 
-  const showDockNav = viewName === 'home' || viewName === 'growth';
   const showFab = viewName === 'home' || viewName === 'ledger';
-  if (dockEl) {
-    dockEl.classList.toggle('hidden', !showDockNav && !showFab);
-    dockEl.classList.toggle('dock-fab-only', !showDockNav && showFab);
-  }
-  if (dockPill) dockPill.classList.toggle('hidden', !showDockNav);
+  if (dockEl) dockEl.classList.toggle('hidden', !showFab);
   if (fabBtn) fabBtn.classList.toggle('hidden', !showFab);
-  if (dockLedgerBtn) dockLedgerBtn.classList.toggle('active', viewName === 'home');
-  if (dockGrowthBtn) dockGrowthBtn.classList.toggle('active', viewName === 'growth');
 
   if (viewName === 'detail') {
     renderDetailView();
   } else if (viewName === 'ledger') {
     renderLedgerPageView();
-  } else if (viewName === 'growth') {
-    // 个人成长视图
   } else {
     renderHomeView();
   }

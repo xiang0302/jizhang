@@ -864,19 +864,8 @@ button:active { transform: scale(0.96); }
 }
 
 /* ==========================================================================
-   个人成长视图 & 底部悬浮毛玻璃 Dock
+   右下角极速记账悬浮球容器
    ========================================================================== */
-.growth-hero-card { cursor: default; }
-.growth-hero-card:hover { transform: none; }
-.growth-hero-title { font-size: 28px; }
-.growth-badge-gold { color: var(--gold-bright); background: var(--discretionary-amber-bg); border-color: rgba(251, 191, 36, 0.25); }
-.growth-streak-pill { color: var(--gold-bright); background: var(--discretionary-amber-bg); border-color: rgba(251, 191, 36, 0.25); }
-.growth-pillars-grid { display: flex; flex-direction: column; gap: 10px; }
-.growth-pillar-item { background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 14px; padding: 13px 14px; }
-.growth-pillar-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
-.growth-pillar-title { font-size: 14px; font-weight: 700; color: var(--text-primary); }
-.growth-pillar-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
-
 .bottom-glass-dock {
   position: fixed;
   left: 0;
@@ -884,45 +873,9 @@ button:active { transform: scale(0.96); }
   bottom: 0;
   z-index: 900;
   display: flex;
-  justify-content: center;
-  padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
-  background: linear-gradient(180deg, rgba(8, 12, 20, 0) 0%, rgba(8, 12, 20, 0.86) 55%, rgba(8, 12, 20, 0.96) 100%);
+  justify-content: flex-end;
+  padding: 10px 18px calc(16px + env(safe-area-inset-bottom, 0px));
   pointer-events: none;
-}
-
-.dock-pill-container {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 999px;
-  background: rgba(20, 27, 42, 0.76);
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: var(--glass-highlight), 0 14px 36px rgba(0, 0, 0, 0.6);
-}
-
-.dock-tab-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 9px 20px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.dock-tab-btn:hover { color: var(--text-primary); }
-
-.dock-tab-btn.active {
-  background: rgba(253, 230, 138, 0.14);
-  color: #FEF3C7;
-  border: 1px solid rgba(253, 230, 138, 0.25);
-  box-shadow: var(--glass-highlight), 0 4px 12px rgba(0, 0, 0, 0.28);
 }
 
 /* ==========================================================================

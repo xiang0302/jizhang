@@ -552,107 +552,14 @@
     </div>
 
 
-    <!-- ======================================================================
-         视图 4：第二个主界面 · 个人成长与自律档案 (Growth View - 黑卡荣誉骨架)
-         ====================================================================== -->
-    <div id="growthView" class="hidden">
-      <!-- 顶部个人成长黑卡里程碑主卡 -->
-      <div class="hero-asset-card growth-hero-card">
-        <div class="hero-glow-orb growth-glow-orb"></div>
-        <div class="hero-top-row">
-          <span class="hero-label">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FCD34D" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            个人成长 · 自律复利档案
-          </span>
-          <span class="hero-cta-badge growth-badge-gold">
-            第 1 阶段骨架就绪
-          </span>
-        </div>
-
-        <div class="hero-amount-row">
-          <div class="hero-amount growth-hero-title tabular-nums">今日自律 0 / 0</div>
-          <span class="hero-growth-pill growth-streak-pill tabular-nums">连续坚持 0 天</span>
-        </div>
-
-        <!-- 自律段位里程碑进度条 -->
-        <div class="hero-milestone-box">
-          <div class="hero-milestone-top">
-            <span class="milestone-tier-tag">RANK I · 觉察与起步者</span>
-            <span class="milestone-target-text tabular-nums">完成任务点亮今日荣誉环 (0%)</span>
-          </div>
-          <div class="hero-milestone-track">
-            <div class="hero-milestone-fill" style="width: 0%;"></div>
-          </div>
-        </div>
-
-        <div class="hero-sub-metrics tabular-nums">
-          <div class="hero-sub-item">
-            <span>深度思考</span>
-            <strong style="color: #93C5FD;">0 次</strong>
-          </div>
-          <div class="hero-sub-item">
-            <span>健身训练</span>
-            <strong style="color: #6EE7B7;">0 次</strong>
-          </div>
-          <div class="hero-sub-item">
-            <span>生活秩序</span>
-            <strong style="color: #FCD34D;">0 次</strong>
-          </div>
-        </div>
-      </div>
-
-      <!-- 三大核心领域预告与结构预览 -->
-      <div class="detail-card" style="margin-top: 14px;">
-        <div class="detail-card-title">
-          <span>三大成长领域任务舱</span>
-          <span class="badge-live-tag">第 3 步接入自定义创建</span>
-        </div>
-        <div class="growth-pillars-grid">
-          <div class="growth-pillar-item" style="border-left: 3px solid #60A5FA;">
-            <div class="growth-pillar-head">
-              <span class="growth-pillar-title">思考与复盘</span>
-              <span class="tag-pill badge-essential">认知复利</span>
-            </div>
-            <div class="growth-pillar-desc">记录每日阅读感悟、投资复盘、灵感笔记与深度思考次数。</div>
-          </div>
-          <div class="growth-pillar-item" style="border-left: 3px solid #34D399;">
-            <div class="growth-pillar-head">
-              <span class="growth-pillar-title">健身与体能</span>
-              <span class="tag-pill badge-income">体魄基石</span>
-            </div>
-            <div class="growth-pillar-desc">自定义力量训练、有氧运动与体能打卡，累积训练勋章。</div>
-          </div>
-          <div class="growth-pillar-item" style="border-left: 3px solid #FBBF24;">
-            <div class="growth-pillar-head">
-              <span class="growth-pillar-title">生活与秩序</span>
-              <span class="tag-pill badge-discretionary">日常掌控</span>
-            </div>
-            <div class="growth-pillar-desc">早睡早起、日语学习、护肤与日常微习惯，点亮自律进度。</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
   </div>
 
-  <!-- 底部悬浮毛玻璃双主界面切换 Dock + 极速记账悬浮球 -->
-  <nav id="bottomMainDock" class="bottom-glass-dock no-print" aria-label="主界面切换">
-    <div class="dock-row-wrap">
-      <div class="dock-pill-container" id="dockPillContainer">
-        <button type="button" class="dock-tab-btn active" id="dockTabLedger" onclick="switchView('home')">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-          <span>财务账本</span>
-        </button>
-        <button type="button" class="dock-tab-btn" id="dockTabGrowth" onclick="switchView('growth')">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          <span>个人成长</span>
-        </button>
-      </div>
-      <button type="button" class="quick-fab-btn" id="quickFabBtn" onclick="openFabQuickModal()" title="极速记一笔" aria-label="极速记一笔">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      </button>
-    </div>
-  </nav>
+  <!-- 右下角极速记账悬浮球 -->
+  <div id="bottomMainDock" class="bottom-glass-dock dock-fab-only no-print">
+    <button type="button" class="quick-fab-btn" id="quickFabBtn" onclick="openFabQuickModal()" title="极速记一笔" aria-label="极速记一笔">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+  </div>
 
   <!-- ========================================================================
        模态弹窗 1：添加 / 编辑校准账户
