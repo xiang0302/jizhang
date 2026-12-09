@@ -1,5 +1,9 @@
 /* ==========================================================================
-   cloud.js — Firebase Google 登录与多用户自动云同步引擎 (防丢防覆盖增强版)
+   cloud.js — Firebase Google 登录与按年份分片自动云同步引擎 (突破 1MB 单文档上限)
+   架构：
+     - users/{uid}/ledger/main        存储 accounts, categories, yearsIndex, schemaVersion: 2
+     - users/{uid}/ledger/year_YYYY   按年份分片存储各年 transactions, transfers
+     - 自动兼容并无感迁移旧版单文档 (schemaVersion < 2) 中的历史数据
    ========================================================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {
@@ -34,7 +38,6 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 
-// 优先启用 Firestore 离线持久化缓存，不支持时安全回退
 let db;
 try {
   db = initializeFirestore(app, {
@@ -50,12 +53,17 @@ const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: 'select_account' });
 
 let currentCloudUser = null;
-let unsubscribeSnapshot = null;
+let unsubscribeMain = null;
+let unsubscribeYearMap = new Map(); // yearKey -> unsubscribe fn
 let cloudPushTimer = null;
 let isApplyingRemoteUpdate = false;
 let hasPendingLocalPush = false;
 let isPushingNow = false;
-let lastKnownCloudJson = '';
+
+// 分别缓存最近一次与云端一致的快照指纹，用于增量按年推送，避免每次全量上传
+let lastKnownMainJson = '';
+let lastKnownYearJsonMap = new Map(); // yearKey -> json string
+let lastKnownYearsIndex = [];
 
 function safeToast(msg) {
   if (typeof window.showToast === 'function') {
@@ -82,26 +90,48 @@ function markSyncedSafe(ts) {
   }
 }
 
-function applyStateLocally(nextState, remoteUpdatedAt = Date.now()) {
-  isApplyingRemoteUpdate = true;
-  try {
-    if (typeof window.replaceAppState === 'function') {
-      window.replaceAppState(nextState);
-    } else {
-      appState = nextState;
-    }
-    lastKnownCloudJson = serializeState(nextState);
-    if (typeof window.saveState === 'function') {
-      window.saveState(true);
-    }
-    markSyncedSafe(remoteUpdatedAt);
-    safeRenderAll();
-  } finally {
-    isApplyingRemoteUpdate = false;
-  }
+function getRecordYearKey(rec) {
+  const d = rec && typeof rec.date === 'string' ? rec.date.trim() : '';
+  if (/^\d{4}/.test(d)) return d.slice(0, 4);
+  return 'misc';
 }
 
-function serializeState(state) {
+function groupRecordsByYear(transactions = [], transfers = []) {
+  const buckets = new Map();
+  const ensure = (y) => {
+    if (!buckets.has(y)) buckets.set(y, { transactions: [], transfers: [] });
+    return buckets.get(y);
+  };
+  for (const tx of transactions) {
+    if (tx) ensure(getRecordYearKey(tx)).transactions.push(tx);
+  }
+  for (const tr of transfers) {
+    if (tr) ensure(getRecordYearKey(tr)).transfers.push(tr);
+  }
+  return buckets;
+}
+
+function getYearsFromState(state) {
+  const buckets = groupRecordsByYear(state?.transactions || [], state?.transfers || []);
+  return Array.from(buckets.keys()).sort();
+}
+
+function serializeMainPart(state, yearsIndex) {
+  return JSON.stringify({
+    accounts: Array.isArray(state?.accounts) ? state.accounts : [],
+    categories: Array.isArray(state?.categories) ? state.categories : [],
+    yearsIndex: Array.isArray(yearsIndex) ? yearsIndex : []
+  });
+}
+
+function serializeYearPart(transactions = [], transfers = []) {
+  return JSON.stringify({
+    transactions: Array.isArray(transactions) ? transactions : [],
+    transfers: Array.isArray(transfers) ? transfers : []
+  });
+}
+
+function serializeFullState(state) {
   return JSON.stringify({
     accounts: Array.isArray(state?.accounts) ? state.accounts : [],
     categories: Array.isArray(state?.categories) ? state.categories : [],
@@ -120,7 +150,6 @@ function hasAnyData(state) {
   );
 }
 
-// 按 id 对四张核心表做并集合并，防止离线/多端并发时互相覆盖
 function mergeArrayById(localArr = [], remoteArr = [], preferLocal = true) {
   const map = new Map();
   const first = preferLocal ? remoteArr : localArr;
@@ -142,6 +171,38 @@ function mergeLedgerStates(localState, remoteState, preferLocal = true) {
     transactions: mergeArrayById(localState?.transactions, remoteState?.transactions, preferLocal),
     transfers: mergeArrayById(localState?.transfers, remoteState?.transfers, preferLocal)
   };
+}
+
+function updateSnapshotCachesFromState(state) {
+  const years = getYearsFromState(state);
+  lastKnownYearsIndex = years;
+  lastKnownMainJson = serializeMainPart(state, years);
+  lastKnownYearJsonMap.clear();
+  const buckets = groupRecordsByYear(state?.transactions || [], state?.transfers || []);
+  for (const [y, data] of buckets.entries()) {
+    lastKnownYearJsonMap.set(y, serializeYearPart(data.transactions, data.transfers));
+  }
+}
+
+function applyStateLocally(nextState, remoteUpdatedAt = Date.now(), updateCaches = true) {
+  isApplyingRemoteUpdate = true;
+  try {
+    if (typeof window.replaceAppState === 'function') {
+      window.replaceAppState(nextState);
+    } else {
+      appState = nextState;
+    }
+    if (updateCaches) {
+      updateSnapshotCachesFromState(nextState);
+    }
+    if (typeof window.saveState === 'function') {
+      window.saveState(true);
+    }
+    markSyncedSafe(remoteUpdatedAt);
+    safeRenderAll();
+  } finally {
+    isApplyingRemoteUpdate = false;
+  }
 }
 
 function updateCloudUI(state, text, user = null) {
@@ -185,31 +246,196 @@ function hasLocalData() {
   return hasAnyData(appState);
 }
 
+function clearAllListeners() {
+  if (unsubscribeMain) {
+    unsubscribeMain();
+    unsubscribeMain = null;
+  }
+  for (const unsub of unsubscribeYearMap.values()) {
+    try { unsub(); } catch (e) {}
+  }
+  unsubscribeYearMap.clear();
+}
+
+function getMainDocRef(uid) {
+  return doc(db, 'users', uid, 'ledger', 'main');
+}
+
+function getYearDocRef(uid, yearKey) {
+  return doc(db, 'users', uid, 'ledger', `year_${yearKey}`);
+}
+
+async function fetchYearBuckets(uid, yearsIndex = []) {
+  const txAll = [];
+  const trAll = [];
+  const loadedYearsMap = new Map();
+
+  if (!Array.isArray(yearsIndex) || yearsIndex.length === 0) {
+    return { transactions: txAll, transfers: trAll, loadedYearsMap };
+  }
+
+  const snaps = await Promise.all(
+    yearsIndex.map(y => getDoc(getYearDocRef(uid, y)))
+  );
+
+  yearsIndex.forEach((y, idx) => {
+    const snap = snaps[idx];
+    if (snap.exists()) {
+      const d = snap.data();
+      const txs = Array.isArray(d.transactions) ? d.transactions : [];
+      const trs = Array.isArray(d.transfers) ? d.transfers : [];
+      txAll.push(...txs);
+      trAll.push(...trs);
+      loadedYearsMap.set(String(y), serializeYearPart(txs, trs));
+    }
+  });
+
+  return { transactions: txAll, transfers: trAll, loadedYearsMap };
+}
+
+function ensureYearListeners(uid, yearsList) {
+  const targetSet = new Set((yearsList || []).map(String));
+  // 始终确保当前自然年也在监听列表中
+  targetSet.add(String(new Date().getFullYear()));
+
+  // 移除不再需要的监听
+  for (const [y, unsub] of unsubscribeYearMap.entries()) {
+    if (!targetSet.has(y)) {
+      try { unsub(); } catch (e) {}
+      unsubscribeYearMap.delete(y);
+    }
+  }
+
+  // 为新增年份挂载监听
+  for (const y of targetSet) {
+    if (unsubscribeYearMap.has(y)) continue;
+    const yRef = getYearDocRef(uid, y);
+    const unsub = onSnapshot(yRef, (docSnap) => {
+      if (!docSnap.exists() || docSnap.metadata.hasPendingWrites) return;
+      const d = docSnap.data();
+      const remoteUpdatedAt = Number(d.updatedAt) || 0;
+      const incomingTxs = Array.isArray(d.transactions) ? d.transactions : [];
+      const incomingTrs = Array.isArray(d.transfers) ? d.transfers : [];
+      const incomingJson = serializeYearPart(incomingTxs, incomingTrs);
+
+      if (incomingJson === lastKnownYearJsonMap.get(y)) return;
+
+      const currentBuckets = groupRecordsByYear(appState.transactions, appState.transfers);
+      const localYearData = currentBuckets.get(y) || { transactions: [], transfers: [] };
+
+      if (hasPendingLocalPush || getLocalMetaSafe().dirty) {
+        const mergedTxs = mergeArrayById(localYearData.transactions, incomingTxs, true);
+        const mergedTrs = mergeArrayById(localYearData.transfers, incomingTrs, true);
+        const nextBuckets = new Map(currentBuckets);
+        nextBuckets.set(y, { transactions: mergedTxs, transfers: mergedTrs });
+
+        const rebuiltTxs = [];
+        const rebuiltTrs = [];
+        for (const val of nextBuckets.values()) {
+          rebuiltTxs.push(...val.transactions);
+          rebuiltTrs.push(...val.transfers);
+        }
+        const nextState = {
+          accounts: appState.accounts || [],
+          categories: appState.categories || [],
+          transactions: rebuiltTxs,
+          transfers: rebuiltTrs
+        };
+        if (serializeFullState(nextState) !== serializeFullState(appState)) {
+          applyStateLocally(nextState, Math.max(Date.now(), remoteUpdatedAt), false);
+          lastKnownYearJsonMap.set(y, incomingJson);
+          window.scheduleCloudPush();
+          updateCloudUI('synced', `已合并 ${y} 年云端与本地账目`, currentCloudUser);
+        }
+        return;
+      }
+
+      // 无本地未提交改动：仅替换该年份数据
+      const nextTxs = (appState.transactions || []).filter(t => getRecordYearKey(t) !== y).concat(incomingTxs);
+      const nextTrs = (appState.transfers || []).filter(t => getRecordYearKey(t) !== y).concat(incomingTrs);
+      const nextState = {
+        accounts: appState.accounts || [],
+        categories: appState.categories || [],
+        transactions: nextTxs,
+        transfers: nextTrs
+      };
+      lastKnownYearJsonMap.set(y, incomingJson);
+      applyStateLocally(nextState, remoteUpdatedAt, false);
+      updateCloudUI('synced', `已接收 ${y} 年云端最新账目`, currentCloudUser);
+    });
+    unsubscribeYearMap.set(y, unsub);
+  }
+}
+
 async function pushStateToCloud(immediate = false) {
   if (!currentCloudUser || isApplyingRemoteUpdate) return;
   if (isPushingNow && !immediate) return;
 
-  const userDocRef = doc(db, 'users', currentCloudUser.uid, 'ledger', 'main');
+  const uid = currentCloudUser.uid;
   const nowTs = Date.now();
-  const payload = {
-    accounts: appState.accounts || [],
-    categories: appState.categories || [],
-    transactions: appState.transactions || [],
-    transfers: appState.transfers || [],
-    updatedAt: nowTs
-  };
-  const serialized = serializeState(payload);
+  const buckets = groupRecordsByYear(appState.transactions || [], appState.transfers || []);
+  const currentYears = Array.from(buckets.keys()).sort();
+  const allYearsToCheck = Array.from(new Set([...lastKnownYearsIndex, ...currentYears])).sort();
 
-  if (serialized === lastKnownCloudJson && !immediate && !getLocalMetaSafe().dirty) {
+  const mainJson = serializeMainPart(appState, currentYears);
+  const mainChanged = mainJson !== lastKnownMainJson;
+
+  const changedYears = [];
+  for (const y of allYearsToCheck) {
+    const data = buckets.get(y) || { transactions: [], transfers: [] };
+    const yJson = serializeYearPart(data.transactions, data.transfers);
+    if (yJson !== lastKnownYearJsonMap.get(y)) {
+      changedYears.push({ y, data, yJson });
+    }
+  }
+
+  if (!mainChanged && changedYears.length === 0 && !immediate && !getLocalMetaSafe().dirty) {
     hasPendingLocalPush = false;
     return;
   }
 
   isPushingNow = true;
-  updateCloudUI('syncing', '正在同步至云端...', currentCloudUser);
+  updateCloudUI('syncing', '正在分片同步至云端...', currentCloudUser);
+
   try {
-    await setDoc(userDocRef, payload, { merge: true });
-    lastKnownCloudJson = serialized;
+    // 1. 先写入所有有变动的年份分片文档
+    await Promise.all(
+      changedYears.map(({ y, data }) =>
+        setDoc(getYearDocRef(uid, y), {
+          year: y,
+          transactions: data.transactions,
+          transfers: data.transfers,
+          updatedAt: nowTs
+        })
+      )
+    );
+
+    // 2. 再写入/更新主文档元数据（schemaVersion: 2，不再塞入流水明细，彻底规避 1MB 上限）
+    if (mainChanged || immediate || changedYears.length > 0) {
+      await setDoc(getMainDocRef(uid), {
+        schemaVersion: 2,
+        accounts: appState.accounts || [],
+        categories: appState.categories || [],
+        yearsIndex: currentYears,
+        transactions: [],
+        transfers: [],
+        updatedAt: nowTs
+      }, { merge: true });
+    }
+
+    // 3. 更新本地快照缓存
+    lastKnownYearsIndex = currentYears;
+    lastKnownMainJson = mainJson;
+    for (const { y, data, yJson } of changedYears) {
+      if (data.transactions.length === 0 && data.transfers.length === 0 && !currentYears.includes(y)) {
+        lastKnownYearJsonMap.delete(y);
+      } else {
+        lastKnownYearJsonMap.set(y, yJson);
+      }
+    }
+
+    ensureYearListeners(uid, currentYears);
+
     hasPendingLocalPush = false;
     markSyncedSafe(nowTs);
 
@@ -218,7 +444,6 @@ async function pushStateToCloud(immediate = false) {
     const mm = String(now.getMinutes()).padStart(2, '0');
     updateCloudUI('synced', `云端已同步 (${hh}:${mm})`, currentCloudUser);
   } catch (err) {
-    // 保留 dirty 标记与 hasPendingLocalPush，等待网络恢复或下次操作自动补传
     hasPendingLocalPush = true;
     updateCloudUI('error', '待补传 (网络异常: ' + (err.code || err.message) + ')', currentCloudUser);
   } finally {
@@ -251,13 +476,10 @@ window.scheduleCloudPush = function () {
 async function setupUserCloudSync(user) {
   currentCloudUser = user;
   updateCloudUI('syncing', '正在连接云端账本...', user);
+  clearAllListeners();
 
-  if (unsubscribeSnapshot) {
-    unsubscribeSnapshot();
-    unsubscribeSnapshot = null;
-  }
-
-  const userDocRef = doc(db, 'users', user.uid, 'ledger', 'main');
+  const uid = user.uid;
+  const userDocRef = getMainDocRef(uid);
   const localMeta = getLocalMetaSafe();
 
   try {
@@ -265,75 +487,144 @@ async function setupUserCloudSync(user) {
     if (!snap.exists()) {
       if (hasLocalData()) {
         await pushStateToCloud(true);
-        safeToast('已将本地现有账本自动迁移至云端！');
+        safeToast('已将本地账本按年份分片迁移至云端！');
       } else {
-        lastKnownCloudJson = serializeState(appState);
+        updateSnapshotCachesFromState(appState);
         markSyncedSafe(Date.now());
+        ensureYearListeners(uid, []);
         updateCloudUI('synced', '云端已就绪 (暂无记录)', user);
       }
     } else {
       const data = snap.data();
       const remoteUpdatedAt = Number(data.updatedAt) || 0;
+      const schemaVersion = Number(data.schemaVersion) || 1;
+      const legacyTxs = Array.isArray(data.transactions) ? data.transactions : [];
+      const legacyTrs = Array.isArray(data.transfers) ? data.transfers : [];
+      const remoteYearsIndex = Array.isArray(data.yearsIndex) ? data.yearsIndex.map(String) : [];
+
+      let remoteTxs = [];
+      let remoteTrs = [];
+      let needsLegacyMigration = false;
+
+      if (schemaVersion >= 2) {
+        const fetched = await fetchYearBuckets(uid, remoteYearsIndex);
+        remoteTxs = fetched.transactions;
+        remoteTrs = fetched.transfers;
+        // 兜底：若 main 中仍有残留旧流水，一并合并并触发清理迁移
+        if (legacyTxs.length > 0 || legacyTrs.length > 0) {
+          remoteTxs = mergeArrayById(remoteTxs, legacyTxs, true);
+          remoteTrs = mergeArrayById(remoteTrs, legacyTrs, true);
+          needsLegacyMigration = true;
+        }
+      } else {
+        // 旧版单文档 v1：读取后自动升级拆分到按年份分片
+        remoteTxs = legacyTxs;
+        remoteTrs = legacyTrs;
+        if (remoteYearsIndex.length > 0) {
+          const fetched = await fetchYearBuckets(uid, remoteYearsIndex);
+          remoteTxs = mergeArrayById(remoteTxs, fetched.transactions, false);
+          remoteTrs = mergeArrayById(remoteTrs, fetched.transfers, false);
+        }
+        if (legacyTxs.length > 0 || legacyTrs.length > 0) {
+          needsLegacyMigration = true;
+        }
+      }
+
       const remoteState = {
         accounts: Array.isArray(data.accounts) ? data.accounts : [],
         categories: Array.isArray(data.categories) ? data.categories : [],
-        transactions: Array.isArray(data.transactions) ? data.transactions : [],
-        transfers: Array.isArray(data.transfers) ? data.transfers : []
+        transactions: remoteTxs,
+        transfers: remoteTrs
       };
+
       const remoteHasData = hasAnyData(remoteState);
       const localHasData = hasLocalData();
 
       if (!remoteHasData && localHasData) {
         await pushStateToCloud(true);
-        safeToast('已将本地账本同步至云端！');
+        safeToast('已将本地账本按年份分片同步至云端！');
       } else if (localMeta.dirty && localHasData) {
-        // 本地存在未推上云端的新改动：与云端合并后再回推，绝不静默丢数据
         const preferLocal = (localMeta.updatedAt || 0) >= remoteUpdatedAt;
         const merged = mergeLedgerStates(appState, remoteState, preferLocal);
-        applyStateLocally(merged, Math.max(Date.now(), remoteUpdatedAt));
+        applyStateLocally(merged, Math.max(Date.now(), remoteUpdatedAt), false);
         await pushStateToCloud(true);
         safeToast('已自动合并本地离线改动与云端账本');
-      } else if (!localMeta.dirty && localHasData && !lastKnownCloudJson && serializeState(appState) !== serializeState(remoteState)) {
-        // 首次在本设备登录且本地已有离线账目：自动合并双端记录，避免覆盖本地账本
+      } else if (!localMeta.dirty && localHasData && !lastKnownMainJson && serializeFullState(appState) !== serializeFullState(remoteState)) {
         const merged = mergeLedgerStates(appState, remoteState, true);
-        applyStateLocally(merged, Math.max(Date.now(), remoteUpdatedAt));
+        applyStateLocally(merged, Math.max(Date.now(), remoteUpdatedAt), false);
         await pushStateToCloud(true);
         safeToast('已将本地账目与云端账本合并同步');
       } else {
-        applyStateLocally(remoteState, remoteUpdatedAt);
-        updateCloudUI('synced', '已与云端保持同步', user);
+        applyStateLocally(remoteState, remoteUpdatedAt, true);
+        if (needsLegacyMigration) {
+          // 清空旧 caches 以强制把 v1 流水写入 year_YYYY 并升级 main 为 v2
+          lastKnownMainJson = '';
+          lastKnownYearJsonMap.clear();
+          await pushStateToCloud(true);
+          safeToast('已自动升级为按年分片云存储（突破 1MB 上限）');
+        } else {
+          ensureYearListeners(uid, remoteYearsIndex);
+          updateCloudUI('synced', '已与云端保持同步 (分片)', user);
+        }
       }
     }
   } catch (err) {
     updateCloudUI('error', '读取云端失败: ' + (err.code || err.message), user);
   }
 
-  unsubscribeSnapshot = onSnapshot(userDocRef, (docSnap) => {
+  // 监听主文档元数据变化（账户、分类、年份索引）
+  unsubscribeMain = onSnapshot(userDocRef, async (docSnap) => {
     if (!docSnap.exists() || docSnap.metadata.hasPendingWrites) return;
     const data = docSnap.data();
     const remoteUpdatedAt = Number(data.updatedAt) || 0;
-    const incoming = {
-      accounts: Array.isArray(data.accounts) ? data.accounts : [],
-      categories: Array.isArray(data.categories) ? data.categories : [],
-      transactions: Array.isArray(data.transactions) ? data.transactions : [],
-      transfers: Array.isArray(data.transfers) ? data.transfers : []
-    };
-    const incomingJson = serializeState(incoming);
-    if (incomingJson === lastKnownCloudJson) return;
+    const remoteAccounts = Array.isArray(data.accounts) ? data.accounts : [];
+    const remoteCategories = Array.isArray(data.categories) ? data.categories : [];
+    const remoteYears = Array.isArray(data.yearsIndex) ? data.yearsIndex.map(String) : [];
 
-    // 防抖期 / 断网待补传期间收到云端推送：合并而非直接覆盖本地新记的账
+    const incomingMainJson = serializeMainPart({ accounts: remoteAccounts, categories: remoteCategories }, remoteYears);
+    if (incomingMainJson === lastKnownMainJson) return;
+
+    // 若云端新增了本地尚未监听的新年份，补拉该年份分片
+    const missingYears = remoteYears.filter(y => !lastKnownYearJsonMap.has(y));
+    let addedTxs = [];
+    let addedTrs = [];
+    if (missingYears.length > 0) {
+      try {
+        const extra = await fetchYearBuckets(uid, missingYears);
+        addedTxs = extra.transactions;
+        addedTrs = extra.transfers;
+      } catch (e) {}
+    }
+
     if (hasPendingLocalPush || getLocalMetaSafe().dirty) {
-      const merged = mergeLedgerStates(appState, incoming, true);
-      if (serializeState(merged) !== serializeState(appState)) {
-        applyStateLocally(merged, Math.max(Date.now(), remoteUpdatedAt));
+      const nextState = {
+        accounts: mergeArrayById(appState.accounts, remoteAccounts, true),
+        categories: mergeArrayById(appState.categories, remoteCategories, true),
+        transactions: mergeArrayById(appState.transactions, addedTxs, true),
+        transfers: mergeArrayById(appState.transfers, addedTrs, true)
+      };
+      if (serializeFullState(nextState) !== serializeFullState(appState)) {
+        applyStateLocally(nextState, Math.max(Date.now(), remoteUpdatedAt), false);
+        lastKnownMainJson = incomingMainJson;
+        lastKnownYearsIndex = remoteYears;
+        ensureYearListeners(uid, remoteYears);
         window.scheduleCloudPush();
-        updateCloudUI('synced', '已合并云端与本地最新账目', user);
+        updateCloudUI('synced', '已合并云端与本地最新配置', user);
       }
       return;
     }
 
-    applyStateLocally(incoming, remoteUpdatedAt);
-    updateCloudUI('synced', '已接收云端最新账目', user);
+    const nextState = {
+      accounts: remoteAccounts,
+      categories: remoteCategories,
+      transactions: addedTxs.length > 0 ? mergeArrayById(appState.transactions, addedTxs, false) : (appState.transactions || []),
+      transfers: addedTrs.length > 0 ? mergeArrayById(appState.transfers, addedTrs, false) : (appState.transfers || [])
+    };
+    lastKnownMainJson = incomingMainJson;
+    lastKnownYearsIndex = remoteYears;
+    ensureYearListeners(uid, remoteYears);
+    applyStateLocally(nextState, remoteUpdatedAt, false);
+    updateCloudUI('synced', '已接收云端最新账户与分类', user);
   });
 }
 
@@ -346,7 +637,6 @@ window.handleGoogleSignIn = async function () {
   updateCloudUI('syncing', '正在打开 Google 登录窗口...', null);
 
   try {
-    // 现代浏览器与 PWA 优先使用弹窗登录，规避跨站第三方存储限制导致 redirect 跳回丢失登录态
     await signInWithPopup(auth, provider);
     safeToast('Google 登录成功！');
   } catch (popErr) {
@@ -381,13 +671,12 @@ window.handleGoogleSignOut = function () {
       cloudPushTimer = null;
     }
     hasPendingLocalPush = false;
-    if (unsubscribeSnapshot) {
-      unsubscribeSnapshot();
-      unsubscribeSnapshot = null;
-    }
+    clearAllListeners();
     await signOut(auth);
     currentCloudUser = null;
-    lastKnownCloudJson = '';
+    lastKnownMainJson = '';
+    lastKnownYearJsonMap.clear();
+    lastKnownYearsIndex = [];
     updateCloudUI('', '已退出登录，当前为本地模式', null);
     safeToast('已安全退出 Google 账号');
   };
@@ -432,15 +721,11 @@ window.initFirebaseCloudSync = function () {
         clearTimeout(cloudPushTimer);
         cloudPushTimer = null;
       }
-      if (unsubscribeSnapshot) {
-        unsubscribeSnapshot();
-        unsubscribeSnapshot = null;
-      }
+      clearAllListeners();
       updateCloudUI('', '登录 Google 账号即可开启跨设备云同步', null);
     }
   });
 
-  // 切后台/关闭页面前立即冲刷未发送的同步任务
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       flushPendingCloudPush();
@@ -448,7 +733,6 @@ window.initFirebaseCloudSync = function () {
   });
   window.addEventListener('pagehide', flushPendingCloudPush);
 
-  // 恢复联网时自动补传离线期间的改动
   window.addEventListener('online', () => {
     if (currentCloudUser && (hasPendingLocalPush || getLocalMetaSafe().dirty)) {
       pushStateToCloud(true);

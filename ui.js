@@ -380,10 +380,27 @@ function formatMoney(num) {
   return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function getItemSortTime(item) {
+  if (item && Number(item.createdAt) > 0) return Number(item.createdAt);
+  const id = item && typeof item.id === 'string' ? item.id : '';
+  const parts = id.split('_');
+  if (parts.length >= 2) {
+    const parsed = parseInt(parts[1], 36);
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+  }
+  return 0;
+}
+
+function compareRecordsDesc(a, b) {
+  const d = (b.date || '').localeCompare(a.date || '');
+  if (d !== 0) return d;
+  return getItemSortTime(b) - getItemSortTime(a);
+}
+
 function renderAll() {
-  const monthStr = `${currentYear}年${currentMonth}月`;
+  const homeMonthStr = `${homeYear}年${homeMonth}月`;
   const homeMonthEl = document.getElementById('homeMonthLabel');
-  if (homeMonthEl) homeMonthEl.textContent = monthStr;
+  if (homeMonthEl) homeMonthEl.textContent = homeMonthStr;
 
   renderHomeView();
   if (currentView === 'detail') {
@@ -511,6 +528,8 @@ function switchView(viewName, focusSection = null) {
   const ledgerEl = document.getElementById('ledgerView');
   const growthEl = document.getElementById('growthView');
   const dockEl = document.getElementById('bottomMainDock');
+  const dockPill = document.getElementById('dockPillContainer');
+  const fabBtn = document.getElementById('quickFabBtn');
   const dockLedgerBtn = document.getElementById('dockTabLedger');
   const dockGrowthBtn = document.getElementById('dockTabGrowth');
 
@@ -519,9 +538,14 @@ function switchView(viewName, focusSection = null) {
   if (ledgerEl) ledgerEl.classList.toggle('hidden', viewName !== 'ledger');
   if (growthEl) growthEl.classList.toggle('hidden', viewName !== 'growth');
 
+  const showDockNav = viewName === 'home' || viewName === 'growth';
+  const showFab = viewName === 'home' || viewName === 'ledger';
   if (dockEl) {
-    dockEl.classList.toggle('hidden', viewName !== 'home' && viewName !== 'growth');
+    dockEl.classList.toggle('hidden', !showDockNav && !showFab);
+    dockEl.classList.toggle('dock-fab-only', !showDockNav && showFab);
   }
+  if (dockPill) dockPill.classList.toggle('hidden', !showDockNav);
+  if (fabBtn) fabBtn.classList.toggle('hidden', !showFab);
   if (dockLedgerBtn) dockLedgerBtn.classList.toggle('active', viewName === 'home');
   if (dockGrowthBtn) dockGrowthBtn.classList.toggle('active', viewName === 'growth');
 
@@ -535,6 +559,18 @@ function switchView(viewName, focusSection = null) {
     renderHomeView();
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function changeHomeMonth(delta) {
+  homeMonth += delta;
+  if (homeMonth > 12) {
+    homeMonth = 1;
+    homeYear += 1;
+  } else if (homeMonth < 1) {
+    homeMonth = 12;
+    homeYear -= 1;
+  }
+  renderAll();
 }
 
 function changeMonth(delta) {
@@ -815,7 +851,7 @@ function renderEpfSection(snap) {
         <div class="single-cat-title-row">
           <span class="single-cat-name">${escapeHtml(displayName)}</span>
         </div>
-        <div class="single-cat-sub tabular-nums">${currentMonth}月存入 +${formatMoney(monthInflow)} · 占总资产 ${share.toFixed(1)}%</div>
+        <div class="single-cat-sub tabular-nums">${homeMonth}月存入 +${formatMoney(monthInflow)} · 占总资产 ${share.toFixed(1)}%</div>
       </div>
       <div class="single-cat-right">
         <div class="single-cat-amount tabular-nums" style="color: #DDD6FE;">${formatMoney(snap.epfTotal)}</div>
@@ -911,7 +947,7 @@ function checkTierLevelUp(milestone) {
 
 function renderHomeView() {
   const snap = computeAssetsSnapshot(null);
-  const mBounds = buildBoundsForMonth(currentYear, currentMonth);
+  const mBounds = buildBoundsForMonth(homeYear, homeMonth);
   const mMetrics = computePeriodMetrics(mBounds.startStr, mBounds.endStr);
   const milestone = computeWealthMilestone(snap.netWorth);
   checkTierLevelUp(milestone);
@@ -977,7 +1013,7 @@ function renderHomeView() {
   renderEpfSection(snap);
 
   // 3. 按大类板块与自定义排序渲染当月记账项目栏
-  const mKey = getMonthKey(currentYear, currentMonth);
+  const mKey = getMonthKey(homeYear, homeMonth);
   const listEl = document.getElementById('homeCategoriesList');
   applyHomeLayoutMode(currentHomeLayoutMode);
 
@@ -1268,13 +1304,9 @@ function openTxDirectlyFromDetail(txId) {
   const tx = appState.transactions.find(t => t.id === txId);
   if (!tx) return;
   const txMonthStr = (tx.date || '').slice(0, 7);
-  if (/^\d{4}-\d{2}$/.test(txMonthStr)) {
-    const [yy, mm] = txMonthStr.split('-').map(Number);
-    currentYear = yy;
-    currentMonth = mm;
-  }
+  const targetMKey = /^\d{4}-\d{2}$/.test(txMonthStr) ? txMonthStr : null;
   activeHistoryCategoryId = tx.categoryId;
-  openTxHistoryModal(tx.categoryId);
+  openTxHistoryModal(tx.categoryId, targetMKey);
   setTimeout(() => {
     startEditSingleTx(tx.id);
   }, 60);
@@ -1318,11 +1350,11 @@ function toggleLedgerFilterDrawer() {
 }
 
 function resetLedgerFilters() {
-  ledgerFilterMode = 'inflow';
+  ledgerFilterMode = 'all';
   ledgerAccountFilter = 'all';
   ledgerSearchQuery = '';
   document.querySelectorAll('#ledgerFilterChips .filter-chip').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-filter') === 'inflow');
+    btn.classList.toggle('active', btn.getAttribute('data-filter') === 'all');
   });
   const accSel = document.getElementById('ledgerAccountFilter');
   if (accSel) accSel.value = 'all';
@@ -1541,10 +1573,42 @@ function renderFundDetailsSection(metrics, snap) {
     });
   }
 
-  combinedItems.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  combinedItems.sort(compareRecordsDesc);
 
   const countEl = document.getElementById('ledgerResultCount');
   if (countEl) countEl.textContent = `${combinedItems.length} 条`;
+
+  const subEl = document.getElementById('ledgerFilteredSubtotal');
+  if (subEl) {
+    const hasFilter = ledgerFilterMode !== 'all' || (ledgerAccountFilter && ledgerAccountFilter !== 'all') || Boolean(ledgerSearchQuery);
+    if (hasFilter && combinedItems.length > 0) {
+      let fIn = 0;
+      let fOut = 0;
+      let fTr = 0;
+      combinedItems.forEach(it => {
+        const amt = Number(it.amount) || 0;
+        if (it._isTransfer) {
+          fTr += amt;
+        } else if (it.kind === 'income' || (it.kind === 'deposit' && it.sourceMode !== 'internal')) {
+          fIn += amt;
+        } else if (it.kind === 'expense' || it.kind === 'repay') {
+          fOut += amt;
+        }
+      });
+      const parts = [];
+      if (fIn > 0) parts.push(`进 +${formatMoney(fIn)}`);
+      if (fOut > 0) parts.push(`出 -${formatMoney(fOut)}`);
+      if (fTr > 0 && ledgerFilterMode === 'transfer') parts.push(`互转 ${formatMoney(fTr)}`);
+      if (parts.length > 0) {
+        subEl.textContent = parts.join(' · ');
+        subEl.classList.remove('hidden');
+      } else {
+        subEl.classList.add('hidden');
+      }
+    } else {
+      subEl.classList.add('hidden');
+    }
+  }
 
   const ledgerBody = document.getElementById('fundLedgerTableBody');
   if (combinedItems.length === 0) {
@@ -1565,7 +1629,7 @@ function renderFundDetailsSection(metrics, snap) {
       const toAcc = appState.accounts.find(a => a.id === item.toAccountId);
       const accText = `${fromAcc ? fromAcc.name : (item.fromAccountNameSnapshot || '已删账户')} → ${toAcc ? toAcc.name : (item.toAccountNameSnapshot || '已删账户')}`;
       return `
-        <tr class="ledger-clickable-row" onclick="deleteTransferFromDetail('${item.id}')" title="点击撤销此笔账户互转">
+        <tr class="ledger-clickable-row" onclick="openEditTransferModal('${item.id}')" title="点击修改或撤销此笔账户互转">
           <td class="tbl-date-cell"><span class="date-full">${item.date}</span><span class="date-short">${shortDate}</span></td>
           <td>
             <div class="tbl-primary-title"><strong>账户互转</strong></div>
@@ -2326,9 +2390,13 @@ function openTransferModal(presetFromId = null) {
     showToast('请至少创建两个账户后再进行互转');
     return;
   }
+  document.getElementById('transferModalTitle').textContent = '账户自由互转';
+  document.getElementById('editTransferId').value = '';
+  const histBtn = document.getElementById('btnTransferHistoryEntry');
+  if (histBtn) histBtn.classList.remove('hidden');
+
   const fromSel = document.getElementById('transferFromSelect');
   const toSel = document.getElementById('transferToSelect');
-
   const optionsHtml = buildGroupedAccountOptionsHtml(true);
 
   fromSel.innerHTML = optionsHtml;
@@ -2343,11 +2411,54 @@ function openTransferModal(presetFromId = null) {
   document.getElementById('transferAmountInput').value = '';
   document.getElementById('transferDateInput').value = getTodayISO();
   document.getElementById('transferNoteInput').value = '';
+  toggleModalDeleteBtn('transferForm', false);
+  openModal('transferModal');
+  setTimeout(() => {
+    const amtEl = document.getElementById('transferAmountInput');
+    if (amtEl) amtEl.focus();
+  }, 90);
+}
+
+function openEditTransferModal(trId) {
+  const tr = appState.transfers.find(t => t.id === trId);
+  if (!tr) return;
+
+  document.getElementById('transferModalTitle').textContent = '修改账户互转';
+  document.getElementById('editTransferId').value = tr.id;
+  const histBtn = document.getElementById('btnTransferHistoryEntry');
+  if (histBtn) histBtn.classList.add('hidden');
+
+  const fromSel = document.getElementById('transferFromSelect');
+  const toSel = document.getElementById('transferToSelect');
+  const optionsHtml = buildGroupedAccountOptionsHtml(true);
+
+  fromSel.innerHTML = optionsHtml;
+  toSel.innerHTML = optionsHtml;
+
+  if (tr.fromAccountId && !appState.accounts.some(a => a.id === tr.fromAccountId)) {
+    fromSel.insertAdjacentHTML('afterbegin', `<option value="${escapeHtml(tr.fromAccountId)}">原账户: ${escapeHtml(tr.fromAccountNameSnapshot || '已删除账户')} (已删除)</option>`);
+  }
+  if (tr.toAccountId && !appState.accounts.some(a => a.id === tr.toAccountId)) {
+    toSel.insertAdjacentHTML('afterbegin', `<option value="${escapeHtml(tr.toAccountId)}">原账户: ${escapeHtml(tr.toAccountNameSnapshot || '已删除账户')} (已删除)</option>`);
+  }
+
+  fromSel.value = tr.fromAccountId;
+  toSel.value = tr.toAccountId;
+  document.getElementById('transferAmountInput').value = tr.amount;
+  document.getElementById('transferDateInput').value = tr.date;
+  document.getElementById('transferNoteInput').value = tr.note || '';
+
+  toggleModalDeleteBtn('transferForm', true, '撤销此笔互转', function () {
+    closeModal('transferModal');
+    deleteTransferFromDetail(tr.id);
+  });
+
   openModal('transferModal');
 }
 
 function saveTransferForm(e) {
   e.preventDefault();
+  const editId = document.getElementById('editTransferId').value;
   const amount = parseFloat(document.getElementById('transferAmountInput').value);
   const fromId = document.getElementById('transferFromSelect').value;
   const toId = document.getElementById('transferToSelect').value;
@@ -2365,6 +2476,25 @@ function saveTransferForm(e) {
 
   const fromAccObj = appState.accounts.find(a => a.id === fromId);
   const toAccObj = appState.accounts.find(a => a.id === toId);
+
+  if (editId) {
+    const tr = appState.transfers.find(t => t.id === editId);
+    if (tr) {
+      tr.fromAccountId = fromId;
+      if (fromAccObj) tr.fromAccountNameSnapshot = fromAccObj.name;
+      tr.toAccountId = toId;
+      if (toAccObj) tr.toAccountNameSnapshot = toAccObj.name;
+      tr.amount = Number(amount.toFixed(2));
+      tr.date = date;
+      tr.note = note;
+      saveState();
+      closeModal('transferModal');
+      renderAll();
+      showToast('已更新该笔账户互转');
+      return;
+    }
+  }
+
   appState.transfers.push({
     id: generateId('tr'),
     fromAccountId: fromId,
@@ -2373,7 +2503,8 @@ function saveTransferForm(e) {
     toAccountNameSnapshot: toAccObj ? toAccObj.name : '',
     amount: Number(amount.toFixed(2)),
     date,
-    note
+    note,
+    createdAt: Date.now()
   });
 
   saveState();
@@ -2383,10 +2514,12 @@ function saveTransferForm(e) {
 }
 
 function openTransferHistoryModal() {
-  const mKey = getMonthKey(currentYear, currentMonth);
-  document.getElementById('thMonthLabel').textContent = `${currentYear}年${currentMonth}月`;
+  const mKey = getMonthKey(homeYear, homeMonth);
+  document.getElementById('thMonthLabel').textContent = `${homeYear}年${homeMonth}月`;
   const listEl = document.getElementById('transferHistoryList');
-  const monthTransfers = appState.transfers.filter(t => t.date && t.date.startsWith(mKey));
+  const monthTransfers = appState.transfers
+    .filter(t => t.date && t.date.startsWith(mKey))
+    .sort(compareRecordsDesc);
 
   if (monthTransfers.length === 0) {
     listEl.innerHTML = `<div class="empty-state">本月暂无账户互转记录</div>`;
@@ -2402,8 +2535,9 @@ function openTransferHistoryModal() {
             </div>
             <div class="tx-meta">${tr.date} ${tr.note ? '· ' + escapeHtml(tr.note) : ''}</div>
           </div>
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <span class="tabular-nums" style="font-weight: 700;">${formatMoney(tr.amount)}</span>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span class="tabular-nums" style="font-weight: 700; margin-right: 4px;">${formatMoney(tr.amount)}</span>
+            <button class="btn btn-sm btn-secondary" onclick="closeModal('transferHistoryModal'); openEditTransferModal('${tr.id}')">修改</button>
             <button class="btn btn-sm btn-danger" onclick="deleteTransfer('${tr.id}')">撤销</button>
           </div>
         </div>
@@ -2414,11 +2548,17 @@ function openTransferHistoryModal() {
 }
 
 function deleteTransfer(trId) {
-  appState.transfers = appState.transfers.filter(t => t.id !== trId);
-  saveState();
-  openTransferHistoryModal();
-  renderAll();
-  showToast('已撤销该笔账户互转');
+  showConfirmModal(
+    '撤销账户互转',
+    '确定要撤销这笔账户互转记录吗？撤销后对应转出与转入账户余额将自动恢复。',
+    function () {
+      appState.transfers = appState.transfers.filter(t => t.id !== trId);
+      saveState();
+      openTransferHistoryModal();
+      renderAll();
+      showToast('已撤销该笔账户互转');
+    }
+  );
 }
 
 /* ==========================================================================
@@ -2456,15 +2596,19 @@ function buildGroupedAccountOptionsHtml(withBalance = false) {
   }).join('');
 }
 
-function populateAccountSelect(selectId, selectedId = null) {
+function populateAccountSelect(selectId, selectedId = null, missingSnapshotName = '') {
   const el = document.getElementById(selectId);
   if (!el) return;
-  if (appState.accounts.length === 0) {
+  if (appState.accounts.length === 0 && !selectedId) {
     el.innerHTML = `<option value="">请先添加账户</option>`;
     return;
   }
   el.innerHTML = buildGroupedAccountOptionsHtml(false);
   if (selectedId && appState.accounts.some(a => a.id === selectedId)) {
+    el.value = selectedId;
+  } else if (selectedId) {
+    const snapLabel = missingSnapshotName ? `原账户: ${escapeHtml(missingSnapshotName)} (已删除)` : '原账户 (已删除)';
+    el.insertAdjacentHTML('afterbegin', `<option value="${escapeHtml(selectedId)}">${snapLabel}</option>`);
     el.value = selectedId;
   } else {
     const firstBank = appState.accounts.find(a => getAccountCategory(a) === 'bank' && a.type !== 'liability')
@@ -2702,6 +2846,10 @@ function openQuickRecordModal(catId) {
   document.getElementById('qrNoteInput').value = '';
 
   openModal('quickRecordModal');
+  setTimeout(() => {
+    const amtEl = document.getElementById('qrAmountInput');
+    if (amtEl) amtEl.focus();
+  }, 90);
 }
 
 function saveQuickRecordForm(e) {
@@ -2754,7 +2902,8 @@ function saveQuickRecordForm(e) {
     sourceMode: cat.sourceMode || 'external',
     fromAccountId,
     fromAccountNameSnapshot: fromAccObj ? fromAccObj.name : '',
-    note
+    note,
+    createdAt: Date.now()
   });
 
   saveState();
@@ -2775,18 +2924,22 @@ function switchQuickRecordToEdit() {
   openCategoryModal(catId);
 }
 
-function openTxHistoryModal(catId) {
+let activeHistoryMonthKey = null;
+
+function openTxHistoryModal(catId, targetMonthKey = null) {
   activeHistoryCategoryId = catId;
   const cat = appState.categories.find(c => c.id === catId);
-  const mKey = getMonthKey(currentYear, currentMonth);
+  const mKey = targetMonthKey || getMonthKey(homeYear, homeMonth);
+  activeHistoryMonthKey = mKey;
+  const [dispY, dispM] = mKey.split('-').map(Number);
 
-  document.getElementById('txHistoryTitle').textContent = `${cat ? cat.name : '项目'} · 本月明细`;
-  document.getElementById('txHistorySub').textContent = `${currentYear}年${currentMonth}月`;
+  document.getElementById('txHistoryTitle').textContent = `${cat ? cat.name : '项目'} · 明细`;
+  document.getElementById('txHistorySub').textContent = `${dispY}年${dispM}月`;
   cancelEditSingleTx();
 
   const txs = appState.transactions
     .filter(t => t.categoryId === catId && t.date && t.date.startsWith(mKey))
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort(compareRecordsDesc);
 
   const listEl = document.getElementById('txHistoryList');
   if (txs.length === 0) {
@@ -2821,7 +2974,18 @@ function startEditSingleTx(txId) {
   document.getElementById('editTxId').value = tx.id;
   document.getElementById('editTxAmount').value = tx.amount;
   document.getElementById('editTxDate').value = tx.date;
-  populateAccountSelect('editTxAccount', tx.accountId);
+
+  const catSel = document.getElementById('editTxCategory');
+  if (catSel) {
+    const sameKindCats = getSortedCategoriesForKind(tx.kind);
+    catSel.innerHTML = sameKindCats.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+    if (tx.categoryId && !sameKindCats.some(c => c.id === tx.categoryId)) {
+      catSel.insertAdjacentHTML('afterbegin', `<option value="${escapeHtml(tx.categoryId)}">原项目: ${escapeHtml(tx.categoryNameSnapshot || '已删除项目')} (已删除)</option>`);
+    }
+    catSel.value = tx.categoryId;
+  }
+
+  populateAccountSelect('editTxAccount', tx.accountId, tx.accountNameSnapshot);
   document.getElementById('editTxNote').value = tx.note || '';
 
   const accLabelEl = document.getElementById('editTxAccountLabel');
@@ -2832,12 +2996,12 @@ function startEditSingleTx(txId) {
   if (tx.kind === 'deposit' && tx.sourceMode === 'internal') {
     if (accLabelEl) accLabelEl.textContent = '存入目标账户';
     if (fromLabelEl) fromLabelEl.textContent = '扣款来源账户';
-    populateAccountSelect('editTxFromAccount', tx.fromAccountId);
+    populateAccountSelect('editTxFromAccount', tx.fromAccountId, tx.fromAccountNameSnapshot);
     if (fromGroupEl) fromGroupEl.classList.remove('hidden');
   } else if (tx.kind === 'repay') {
     if (accLabelEl) accLabelEl.textContent = '偿还负债账户';
     if (fromLabelEl) fromLabelEl.textContent = '扣款资产账户 (可选)';
-    populateAccountSelect('editTxFromAccount', tx.fromAccountId);
+    populateAccountSelect('editTxFromAccount', tx.fromAccountId, tx.fromAccountNameSnapshot);
     if (fromSelEl) {
       fromSelEl.insertAdjacentHTML('afterbegin', '<option value="">不扣减资产账户 (仅减少欠债)</option>');
       fromSelEl.value = tx.fromAccountId || '';
@@ -2882,6 +3046,8 @@ function saveEditSingleTx() {
   const newDate = document.getElementById('editTxDate').value;
   const newAccId = document.getElementById('editTxAccount').value;
   const newNote = document.getElementById('editTxNote').value.trim();
+  const catSel = document.getElementById('editTxCategory');
+  const newCatId = catSel ? catSel.value : tx.categoryId;
 
   if (!newAmt || newAmt <= 0) {
     showToast('金额必须大于 0');
@@ -2905,6 +3071,17 @@ function saveEditSingleTx() {
 
   const newAccObj = appState.accounts.find(a => a.id === newAccId);
   const newFromObj = newFromAccId ? appState.accounts.find(a => a.id === newFromAccId) : null;
+
+  if (newCatId && newCatId !== tx.categoryId) {
+    const newCatObj = appState.categories.find(c => c.id === newCatId);
+    if (newCatObj) {
+      tx.categoryId = newCatObj.id;
+      tx.categoryNameSnapshot = newCatObj.name;
+      if (newCatObj.kind === 'expense') tx.subType = newCatObj.subType || 'essential';
+      activeHistoryCategoryId = newCatObj.id;
+    }
+  }
+
   tx.amount = Number(newAmt.toFixed(2));
   tx.date = newDate;
   tx.accountId = newAccId;
@@ -2921,17 +3098,24 @@ function saveEditSingleTx() {
 
   saveState();
   cancelEditSingleTx();
-  openTxHistoryModal(activeHistoryCategoryId);
+  const nextMKey = /^\d{4}-\d{2}$/.test((newDate || '').slice(0, 7)) ? newDate.slice(0, 7) : activeHistoryMonthKey;
+  openTxHistoryModal(activeHistoryCategoryId, nextMKey);
   renderAll();
   showToast('已修改该笔流水，账户余额已自动同步重算');
 }
 
 function deleteSingleTx(txId) {
-  appState.transactions = appState.transactions.filter(t => t.id !== txId);
-  saveState();
-  openTxHistoryModal(activeHistoryCategoryId);
-  renderAll();
-  showToast('已删除该笔错账，对应账户余额已退回');
+  showConfirmModal(
+    '删除流水记录',
+    '确定要删除这笔流水记录吗？删除后对应账户余额将自动退回。',
+    function () {
+      appState.transactions = appState.transactions.filter(t => t.id !== txId);
+      saveState();
+      openTxHistoryModal(activeHistoryCategoryId, activeHistoryMonthKey);
+      renderAll();
+      showToast('已删除该笔错账，对应账户余额已退回');
+    }
+  );
 }
 
 /* ==========================================================================
@@ -3051,17 +3235,38 @@ function showConfirmModal(title, message, onConfirm) {
   openModal('confirmModal');
 }
 
-function showToast(msg) {
+function showToast(msg, undoCallback = null) {
   const container = document.getElementById('toastContainer');
   const el = document.createElement('div');
   el.className = 'toast-msg';
-  el.textContent = msg;
-  container.appendChild(el);
-  setTimeout(() => {
+
+  const span = document.createElement('span');
+  span.textContent = msg;
+  el.appendChild(span);
+
+  let removed = false;
+  const dismiss = () => {
+    if (removed) return;
+    removed = true;
     el.style.opacity = '0';
     el.style.transition = 'opacity 0.2s';
     setTimeout(() => el.remove(), 220);
-  }, 2400);
+  };
+
+  if (typeof undoCallback === 'function') {
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.className = 'toast-undo-btn';
+    undoBtn.textContent = '撤销';
+    undoBtn.onclick = () => {
+      dismiss();
+      undoCallback();
+    };
+    el.appendChild(undoBtn);
+  }
+
+  container.appendChild(el);
+  setTimeout(dismiss, typeof undoCallback === 'function' ? 3800 : 2400);
 }
 
 function escapeHtml(str) {
@@ -3545,4 +3750,256 @@ function setCashflowDonutTab(mode) {
   if (paneInf) paneInf.classList.toggle('hidden', valid !== 'inflow');
   if (badgeExp) badgeExp.classList.toggle('hidden', valid !== 'expense');
   if (badgeInf) badgeInf.classList.toggle('hidden', valid !== 'inflow');
+}
+
+
+/* ==========================================================================
+   第 1 步新增：悬浮球极速记账（直接选类别 + 输金额 + 快捷日期 + 撤销）
+   ========================================================================== */
+let fabActiveKind = 'expense';
+const FAB_LAST_CAT_KEY = 'zhijian_fab_last_cat_v1';
+
+function getDateOffsetISO(daysOffset) {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + daysOffset);
+  return formatDateISO(dt);
+}
+
+function setFabDateOffset(daysOffset) {
+  const iso = getDateOffsetISO(daysOffset);
+  const input = document.getElementById('fabDateInput');
+  if (input) input.value = iso;
+  syncFabDateChips(iso);
+}
+
+function onFabDateInputChange() {
+  const input = document.getElementById('fabDateInput');
+  if (input) syncFabDateChips(input.value);
+}
+
+function syncFabDateChips(dateStr) {
+  const today = getDateOffsetISO(0);
+  const yesterday = getDateOffsetISO(-1);
+  const before = getDateOffsetISO(-2);
+  const tBtn = document.getElementById('fabDateToday');
+  const yBtn = document.getElementById('fabDateYesterday');
+  const bBtn = document.getElementById('fabDateBefore');
+  if (tBtn) tBtn.classList.toggle('active', dateStr === today);
+  if (yBtn) yBtn.classList.toggle('active', dateStr === yesterday);
+  if (bBtn) bBtn.classList.toggle('active', dateStr === before);
+}
+
+function openFabQuickModal() {
+  if (appState.accounts.length === 0) {
+    showToast('请先添加一个账户');
+    return;
+  }
+  if (appState.categories.length === 0) {
+    showToast('暂无记账项目，请先点「+ 项目」创建');
+    openCategoryModal();
+    return;
+  }
+
+  let initialKind = 'expense';
+  let lastCatId = '';
+  try {
+    lastCatId = localStorage.getItem(FAB_LAST_CAT_KEY) || '';
+  } catch (e) {}
+
+  const lastCat = lastCatId ? appState.categories.find(c => c.id === lastCatId) : null;
+  if (lastCat) {
+    initialKind = lastCat.kind;
+  } else if (!appState.categories.some(c => c.kind === 'expense')) {
+    initialKind = appState.categories[0].kind;
+  }
+
+  document.getElementById('fabAmountInput').value = '';
+  document.getElementById('fabNoteInput').value = '';
+  setFabDateOffset(0);
+
+  selectFabKind(initialKind, lastCat ? lastCat.id : null);
+  openModal('fabQuickModal');
+
+  setTimeout(() => {
+    const amtEl = document.getElementById('fabAmountInput');
+    if (amtEl) amtEl.focus();
+  }, 90);
+}
+
+function selectFabKind(kind, preferredCatId = null) {
+  fabActiveKind = kind;
+  const kindMap = {
+    expense: { id: 'fabKindExpense', cls: 'active-red' },
+    income: { id: 'fabKindIncome', cls: 'active-green' },
+    deposit: { id: 'fabKindDeposit', cls: 'active-indigo' },
+    repay: { id: 'fabKindRepay', cls: 'active-indigo' }
+  };
+  Object.keys(kindMap).forEach(k => {
+    const btn = document.getElementById(kindMap[k].id);
+    if (!btn) return;
+    btn.className = 'fab-kind-btn' + (k === kind ? ' ' + kindMap[k].cls : '');
+  });
+
+  const list = getSortedCategoriesForKind(kind);
+  const pillsHost = document.getElementById('fabCategoryPills');
+  const hiddenCatEl = document.getElementById('fabSelectedCatId');
+
+  if (list.length === 0) {
+    pillsHost.innerHTML = `<div class="fab-cat-empty">该大类暂无项目，可点右上或主页「+ 项目」创建</div>`;
+    hiddenCatEl.value = '';
+    document.getElementById('fabFromAccountGroup').classList.add('hidden');
+    populateAccountSelect('fabPrimaryAccountSelect');
+    return;
+  }
+
+  pillsHost.innerHTML = list.map(cat => {
+    let dotColor = '#38BDF8';
+    if (cat.kind === 'expense' && cat.subType === 'discretionary') dotColor = '#FBBF24';
+    else if (cat.kind === 'income') dotColor = '#34D399';
+    else if (cat.kind === 'deposit' || cat.kind === 'repay') dotColor = '#818CF8';
+    return `
+      <button type="button" class="fab-cat-pill" data-fab-cat="${cat.id}" onclick="selectFabCategory('${cat.id}')">
+        <span class="fab-cat-dot" style="background: ${dotColor};"></span>
+        <span>${escapeHtml(cat.name)}</span>
+      </button>
+    `;
+  }).join('');
+
+  const targetCat = (preferredCatId && list.some(c => c.id === preferredCatId))
+    ? preferredCatId
+    : list[0].id;
+  selectFabCategory(targetCat);
+}
+
+function selectFabCategory(catId) {
+  const cat = appState.categories.find(c => c.id === catId);
+  if (!cat) return;
+
+  document.getElementById('fabSelectedCatId').value = cat.id;
+  document.querySelectorAll('#fabCategoryPills .fab-cat-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-fab-cat') === cat.id);
+  });
+
+  const primaryLabel = document.getElementById('fabPrimaryAccountLabel');
+  const fromGroup = document.getElementById('fabFromAccountGroup');
+  const fromLabel = document.getElementById('fabFromAccountLabel');
+
+  populateAccountSelect('fabPrimaryAccountSelect', cat.defaultAccountId);
+
+  if (cat.kind === 'expense') {
+    primaryLabel.textContent = '扣款账户';
+    fromGroup.classList.add('hidden');
+  } else if (cat.kind === 'income') {
+    primaryLabel.textContent = '入账账户';
+    fromGroup.classList.add('hidden');
+  } else if (cat.kind === 'deposit') {
+    primaryLabel.textContent = '存入目标账户';
+    if (cat.sourceMode === 'internal') {
+      fromGroup.classList.remove('hidden');
+      fromLabel.textContent = '扣款来源账户';
+      populateAccountSelect('fabFromAccountSelect', cat.fromAccountId);
+    } else {
+      fromGroup.classList.add('hidden');
+    }
+  } else if (cat.kind === 'repay') {
+    primaryLabel.textContent = '偿还负债账户';
+    fromGroup.classList.remove('hidden');
+    fromLabel.textContent = '扣款资产账户 (可选)';
+    populateAccountSelect('fabFromAccountSelect', cat.fromAccountId);
+    const fromSel = document.getElementById('fabFromAccountSelect');
+    fromSel.insertAdjacentHTML('afterbegin', '<option value="">不扣减资产账户 (仅减少欠债)</option>');
+    fromSel.value = cat.fromAccountId || '';
+  }
+}
+
+function submitFabQuickForm(e, keepOpen = false) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+
+  const catId = document.getElementById('fabSelectedCatId').value;
+  const cat = appState.categories.find(c => c.id === catId);
+  if (!cat) {
+    showToast('请先选择一个项目类别');
+    return;
+  }
+
+  const amount = parseFloat(document.getElementById('fabAmountInput').value);
+  const date = document.getElementById('fabDateInput').value;
+  const primaryAccountId = document.getElementById('fabPrimaryAccountSelect').value;
+  const note = document.getElementById('fabNoteInput').value.trim();
+
+  if (!amount || amount <= 0) {
+    showToast('请输入有效金额');
+    document.getElementById('fabAmountInput').focus();
+    return;
+  }
+  if (!primaryAccountId) {
+    showToast('请选择关联账户');
+    return;
+  }
+
+  let fromAccountId = null;
+  if (cat.kind === 'deposit' && cat.sourceMode === 'internal') {
+    fromAccountId = document.getElementById('fabFromAccountSelect').value;
+    if (fromAccountId === primaryAccountId) {
+      showToast('存入目标账户与扣款账户不能相同');
+      return;
+    }
+  } else if (cat.kind === 'repay') {
+    fromAccountId = document.getElementById('fabFromAccountSelect').value || null;
+    if (fromAccountId && fromAccountId === primaryAccountId) {
+      showToast('还款目标与扣款账户不能相同');
+      return;
+    }
+  }
+
+  const priAccObj = appState.accounts.find(a => a.id === primaryAccountId);
+  const fromAccObj = fromAccountId ? appState.accounts.find(a => a.id === fromAccountId) : null;
+  if (!cat.defaultAccountId || !appState.accounts.some(a => a.id === cat.defaultAccountId)) {
+    cat.defaultAccountId = primaryAccountId;
+  }
+
+  const newTxId = generateId('tx');
+  appState.transactions.push({
+    id: newTxId,
+    categoryId: cat.id,
+    categoryNameSnapshot: cat.name,
+    kind: cat.kind,
+    subType: cat.subType || null,
+    amount: Number(amount.toFixed(2)),
+    date,
+    accountId: primaryAccountId,
+    accountNameSnapshot: priAccObj ? priAccObj.name : '',
+    sourceMode: cat.sourceMode || 'external',
+    fromAccountId,
+    fromAccountNameSnapshot: fromAccObj ? fromAccObj.name : '',
+    note,
+    createdAt: Date.now()
+  });
+
+  try {
+    localStorage.setItem(FAB_LAST_CAT_KEY, cat.id);
+  } catch (err) {}
+
+  saveState();
+  renderAll();
+
+  const undoFn = () => {
+    appState.transactions = appState.transactions.filter(t => t.id !== newTxId);
+    saveState();
+    renderAll();
+    showToast(`已撤销「${cat.name}」 ${formatMoney(amount)}`);
+  };
+
+  showToast(`已记「${cat.name}」 ${formatMoney(amount)}`, undoFn);
+
+  if (keepOpen) {
+    document.getElementById('fabAmountInput').value = '';
+    document.getElementById('fabNoteInput').value = '';
+    setTimeout(() => {
+      const amtEl = document.getElementById('fabAmountInput');
+      if (amtEl) amtEl.focus();
+    }, 60);
+  } else {
+    closeModal('fabQuickModal');
+  }
 }

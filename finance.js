@@ -15,12 +15,14 @@ function getTodayISO() {
 const LIQUID_EXCLUDE_KEYWORDS = ['epf', '公积金', '定投', '定期'];
 
 const _initNow = new Date();
+let homeYear = _initNow.getFullYear();
+let homeMonth = _initNow.getMonth() + 1; // 主页独立月份状态 1 - 12
 let currentYear = _initNow.getFullYear();
-let currentMonth = _initNow.getMonth() + 1; // 1 - 12
-let currentView = 'home'; // 'home' | 'detail'
+let currentMonth = _initNow.getMonth() + 1; // 报告与流水页周期状态 1 - 12
+let currentView = 'home'; // 'home' | 'detail' | 'ledger' | 'growth'
 let reportPeriodMode = 'month'; // 'year' | 'month' | 'week'
 let reportWeekAnchor = getTodayISO(); // 周视图基准日期 YYYY-MM-DD
-let ledgerFilterMode = 'inflow'; // 'inflow' | 'income' | 'ext_deposit' | 'transfer' | 'all'
+let ledgerFilterMode = 'all'; // 'all' | 'inflow' | 'income' | 'ext_deposit' | 'transfer'
 let ledgerAccountFilter = 'all';
 let ledgerSearchQuery = '';
 let activeHistoryCategoryId = null;
@@ -474,7 +476,7 @@ function computeAssetsSnapshot(upToDateStr = null) {
 }
 
 function getAccountMonthInflow(accId) {
-  const mKey = getMonthKey(currentYear, currentMonth);
+  const mKey = getMonthKey(homeYear, homeMonth);
   let sum = 0;
   appState.transactions.forEach(t => {
     if (t.kind === 'deposit' && t.accountId === accId && t.date && t.date.startsWith(mKey)) {

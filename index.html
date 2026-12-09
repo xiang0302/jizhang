@@ -192,7 +192,11 @@
 
       <!-- 主页核心区：无框极简月份切换条 + 排法 + 新增项目 -->
       <div class="month-switcher-bar home-month-frameless month-bar-singleline">
-        <span class="section-title" style="font-size: 13px; color: var(--text-secondary);">本月记账</span>
+        <div class="month-nav-group" style="gap: 6px;">
+          <button type="button" class="month-arrow-btn" onclick="changeHomeMonth(-1)" aria-label="上个月">&lt;</button>
+          <span class="current-month-label tabular-nums" id="homeMonthLabel" style="min-width: 78px; font-size: 13.5px;">2026年12月</span>
+          <button type="button" class="month-arrow-btn" onclick="changeHomeMonth(1)" aria-label="下个月">&gt;</button>
+        </div>
         <div class="account-actions-compact">
           <button type="button" class="btn btn-sm btn-secondary btn-icon-compact" id="layoutModeBtn" onclick="cycleHomeLayoutMode()" title="切换排法（长按项目卡片可拖动排序）" aria-label="切换排法">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
@@ -501,9 +505,10 @@
           <div class="ledger-list-title-wrap">
             <span class="source-donut-heading">完整资金流水明细</span>
             <span id="ledgerResultCount" class="ledger-count-pill tabular-nums">0 条</span>
+            <span id="ledgerFilteredSubtotal" class="ledger-subtotal-pill tabular-nums hidden"></span>
           </div>
           <div class="ledger-toolbar-right">
-            <span id="ledgerActiveFilterTag" class="ledger-active-tag">全部流入</span>
+            <span id="ledgerActiveFilterTag" class="ledger-active-tag">全部明细</span>
             <button type="button" class="btn btn-sm btn-secondary ledger-toggle-btn" id="btnToggleLedgerFilters" onclick="toggleLedgerFilterDrawer()">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
               <span id="ledgerDrawerBtnText">筛选与搜索</span>
@@ -513,11 +518,11 @@
 
         <div id="ledgerFilterDrawer" class="ledger-filter-drawer hidden">
           <div class="filter-chips" id="ledgerFilterChips">
-            <button type="button" class="filter-chip active" data-filter="inflow" onclick="setLedgerFilter('inflow')">全部流入</button>
+            <button type="button" class="filter-chip active" data-filter="all" onclick="setLedgerFilter('all')">全部明细</button>
+            <button type="button" class="filter-chip" data-filter="inflow" onclick="setLedgerFilter('inflow')">全部流入</button>
             <button type="button" class="filter-chip" data-filter="income" onclick="setLedgerFilter('income')">仅收入</button>
             <button type="button" class="filter-chip" data-filter="ext_deposit" onclick="setLedgerFilter('ext_deposit')">外部存入</button>
             <button type="button" class="filter-chip" data-filter="transfer" onclick="setLedgerFilter('transfer')">账户互转</button>
-            <button type="button" class="filter-chip" data-filter="all" onclick="setLedgerFilter('all')">全部明细</button>
           </div>
           <div class="ledger-subfilter-bar" style="margin-bottom: 0;">
             <select id="ledgerAccountFilter" class="form-control ledger-mini-select" onchange="setLedgerAccountFilter(this.value)">
@@ -630,16 +635,21 @@
 
   </div>
 
-  <!-- 底部悬浮毛玻璃双主界面切换 Dock -->
+  <!-- 底部悬浮毛玻璃双主界面切换 Dock + 极速记账悬浮球 -->
   <nav id="bottomMainDock" class="bottom-glass-dock no-print" aria-label="主界面切换">
-    <div class="dock-pill-container">
-      <button type="button" class="dock-tab-btn active" id="dockTabLedger" onclick="switchView('home')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-        <span>财务账本</span>
-      </button>
-      <button type="button" class="dock-tab-btn" id="dockTabGrowth" onclick="switchView('growth')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-        <span>个人成长</span>
+    <div class="dock-row-wrap">
+      <div class="dock-pill-container" id="dockPillContainer">
+        <button type="button" class="dock-tab-btn active" id="dockTabLedger" onclick="switchView('home')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          <span>财务账本</span>
+        </button>
+        <button type="button" class="dock-tab-btn" id="dockTabGrowth" onclick="switchView('growth')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>个人成长</span>
+        </button>
+      </div>
+      <button type="button" class="quick-fab-btn" id="quickFabBtn" onclick="openFabQuickModal()" title="极速记一笔" aria-label="极速记一笔">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       </button>
     </div>
   </nav>
@@ -813,16 +823,17 @@
   <div id="transferModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'transferModal')">
     <div class="modal-panel">
       <div class="modal-header">
-        <h3 class="modal-title">账户自由互转</h3>
+        <h3 class="modal-title" id="transferModalTitle">账户自由互转</h3>
         <div style="display: flex; align-items: center; gap: 6px;">
-          <button type="button" class="btn btn-sm btn-secondary" onclick="closeModal('transferModal'); openTransferHistoryModal();">互转记录</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="btnTransferHistoryEntry" onclick="closeModal('transferModal'); openTransferHistoryModal();">互转记录</button>
           <button class="modal-close" onclick="closeModal('transferModal')">&times;</button>
         </div>
       </div>
-      <form onsubmit="saveTransferForm(event)">
+      <form id="transferForm" onsubmit="saveTransferForm(event)">
+        <input type="hidden" id="editTransferId" />
         <div class="form-group">
           <label class="form-label">转账金额</label>
-          <input type="number" step="0.01" min="0.01" id="transferAmountInput" class="form-control amount-input-hero tabular-nums" placeholder="0.00" required />
+          <input type="number" step="0.01" min="0.01" inputmode="decimal" id="transferAmountInput" class="form-control amount-input-hero tabular-nums" placeholder="0.00" required />
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
           <div class="form-group">
@@ -1013,7 +1024,7 @@
         <input type="hidden" id="qrCategoryId" />
         <div class="form-group">
           <label class="form-label">金额</label>
-          <input type="number" step="0.01" min="0.01" id="qrAmountInput" class="form-control amount-input-hero tabular-nums" placeholder="0.00" required />
+          <input type="number" step="0.01" min="0.01" id="qrAmountInput" inputmode="decimal" class="form-control amount-input-hero tabular-nums" placeholder="0.00" required />
         </div>
 
         <div class="form-group">
@@ -1071,10 +1082,14 @@
       <div id="editSingleTxBox" class="hidden" style="background: var(--bg-subtle); border: 1.5px solid #60A5FA; border-radius: var(--radius-sm); padding: 14px; margin-bottom: 14px;">
         <div style="font-size: 13px; font-weight: 700; color: #60A5FA; margin-bottom: 10px;">修改单笔流水记录</div>
         <input type="hidden" id="editTxId" />
+        <div id="editTxCategoryGroup" style="margin-bottom: 8px;">
+          <label class="form-label" style="font-size: 11px;">所属项目</label>
+          <select id="editTxCategory" class="form-control" style="padding: 8px 10px;"></select>
+        </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
           <div>
             <label class="form-label" style="font-size: 11px;">金额</label>
-            <input type="number" step="0.01" min="0.01" id="editTxAmount" class="form-control tabular-nums" style="padding: 8px 10px;" />
+            <input type="number" step="0.01" min="0.01" id="editTxAmount" inputmode="decimal" class="form-control tabular-nums" style="padding: 8px 10px;" />
           </div>
           <div>
             <label class="form-label" style="font-size: 11px;">日期</label>
@@ -1207,6 +1222,68 @@
         </div>
         <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="importBackupJSON(event)" />
       </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       模态弹窗 10：悬浮球极速记账面板（直接选类别 + 输金额）
+       ======================================================================== -->
+  <div id="fabQuickModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'fabQuickModal')">
+    <div class="modal-panel fab-modal-panel">
+      <div class="modal-header" style="margin-bottom: 12px;">
+        <h3 class="modal-title">极速记一笔</h3>
+        <button type="button" class="modal-close" onclick="closeModal('fabQuickModal')">&times;</button>
+      </div>
+
+      <form id="fabQuickForm" onsubmit="submitFabQuickForm(event, false)">
+        <!-- 大类胶囊切换 -->
+        <div class="fab-kind-tabs" role="tablist">
+          <button type="button" class="fab-kind-btn active-red" id="fabKindExpense" onclick="selectFabKind('expense')">支出</button>
+          <button type="button" class="fab-kind-btn" id="fabKindIncome" onclick="selectFabKind('income')">收入</button>
+          <button type="button" class="fab-kind-btn" id="fabKindDeposit" onclick="selectFabKind('deposit')">存入</button>
+          <button type="button" class="fab-kind-btn" id="fabKindRepay" onclick="selectFabKind('repay')">还债</button>
+        </div>
+
+        <!-- 金额输入 -->
+        <div class="form-group" style="margin-bottom: 12px;">
+          <input type="number" step="0.01" min="0.01" inputmode="decimal" id="fabAmountInput" class="form-control amount-input-hero tabular-nums" placeholder="0.00" required />
+        </div>
+
+        <!-- 快捷日期选择 -->
+        <div class="fab-date-row">
+          <div class="fab-date-chips">
+            <button type="button" class="fab-date-chip active" id="fabDateToday" onclick="setFabDateOffset(0)">今天</button>
+            <button type="button" class="fab-date-chip" id="fabDateYesterday" onclick="setFabDateOffset(-1)">昨天</button>
+            <button type="button" class="fab-date-chip" id="fabDateBefore" onclick="setFabDateOffset(-2)">前天</button>
+          </div>
+          <input type="date" id="fabDateInput" class="form-control fab-date-picker tabular-nums" onchange="onFabDateInputChange()" required />
+        </div>
+
+        <!-- 类别胶囊直选墙 -->
+        <div class="form-group" style="margin-bottom: 12px;">
+          <div class="fab-section-label">选择项目类别</div>
+          <div id="fabCategoryPills" class="fab-cat-grid"></div>
+          <input type="hidden" id="fabSelectedCatId" />
+        </div>
+
+        <!-- 账户与备注 -->
+        <div class="fab-account-strip">
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label class="form-label" id="fabPrimaryAccountLabel" style="font-size: 11.5px; margin-bottom: 4px;">关联账户</label>
+            <select id="fabPrimaryAccountSelect" class="form-control" style="padding: 9px 12px; font-size: 13.5px;"></select>
+          </div>
+          <div class="form-group hidden" id="fabFromAccountGroup" style="margin-bottom: 8px;">
+            <label class="form-label" id="fabFromAccountLabel" style="font-size: 11.5px; margin-bottom: 4px;">扣款来源账户</label>
+            <select id="fabFromAccountSelect" class="form-control" style="padding: 9px 12px; font-size: 13.5px;"></select>
+          </div>
+          <input type="text" id="fabNoteInput" class="form-control" style="padding: 9px 12px; font-size: 13.5px;" placeholder="备注 (选填)" />
+        </div>
+
+        <div class="modal-footer" style="margin-top: 14px;">
+          <button type="button" class="btn btn-secondary" onclick="submitFabQuickForm(event, true)">保存并再记</button>
+          <button type="submit" class="btn btn-primary">确认记账</button>
+        </div>
+      </form>
     </div>
   </div>
 
