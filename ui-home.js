@@ -646,9 +646,14 @@ function renderInvestSection(snap) {
     let pnlCls = 'is-flat';
     let pnlText = '待录入现值';
     if (valued) {
+      const valDate = a.valueDate || '';
+      const hasNewInflowAfter = Boolean(valDate) && (
+        appState.transactions.some(t => t.accountId === a.id && (t.kind === 'deposit' || t.kind === 'income') && t.date && t.date > valDate) ||
+        appState.transfers.some(tr => tr.toAccountId === a.id && tr.date && tr.date > valDate)
+      );
       const gainSign = gain >= 0 ? '+' : '-';
       pnlCls = gain >= 0 ? 'is-gain' : 'is-loss';
-      pnlText = `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(1)}%)` : ''}`;
+      pnlText = `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(1)}%)` : ''}${hasNewInflowAfter ? ' · 待更新现值' : ''}`;
     }
 
     return `

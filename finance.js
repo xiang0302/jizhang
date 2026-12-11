@@ -406,8 +406,63 @@ function computeAssetsSnapshot(upToDateStr = null) {
   let epfTotal = 0;
   let epfCount = 0;
 
+  // 单次遍历初始化各账户余额，避免每个账户重复扫描全量流水
+  const balanceMap = new Map();
+  const typeMap = new Map();
+  for (const acc of appState.accounts) {
+    balanceMap.set(acc.id, Number(acc.initialBalance) || 0);
+    typeMap.set(acc.id, acc.type === 'liability');
+  }
+
+  for (const tx of appState.transactions) {
+    if (upToDateStr && tx.date > upToDateStr) continue;
+    const amt = Number(tx.amount) || 0;
+    if (tx.kind === 'income') {
+      if (balanceMap.has(tx.accountId)) {
+        const isLiab = typeMap.get(tx.accountId);
+        balanceMap.set(tx.accountId, balanceMap.get(tx.accountId) + (isLiab ? -amt : amt));
+      }
+    } else if (tx.kind === 'expense') {
+      if (balanceMap.has(tx.accountId)) {
+        const isLiab = typeMap.get(tx.accountId);
+        balanceMap.set(tx.accountId, balanceMap.get(tx.accountId) + (isLiab ? amt : -amt));
+      }
+    } else if (tx.kind === 'repay') {
+      if (balanceMap.has(tx.accountId)) {
+        const isLiab = typeMap.get(tx.accountId);
+        balanceMap.set(tx.accountId, balanceMap.get(tx.accountId) + (isLiab ? -amt : amt));
+      }
+      if (tx.fromAccountId && balanceMap.has(tx.fromAccountId)) {
+        const isFromLiab = typeMap.get(tx.fromAccountId);
+        balanceMap.set(tx.fromAccountId, balanceMap.get(tx.fromAccountId) + (isFromLiab ? amt : -amt));
+      }
+    } else if (tx.kind === 'deposit') {
+      if (balanceMap.has(tx.accountId)) {
+        const isLiab = typeMap.get(tx.accountId);
+        balanceMap.set(tx.accountId, balanceMap.get(tx.accountId) + (isLiab ? -amt : amt));
+      }
+      if (tx.sourceMode === 'internal' && tx.fromAccountId && balanceMap.has(tx.fromAccountId)) {
+        const isFromLiab = typeMap.get(tx.fromAccountId);
+        balanceMap.set(tx.fromAccountId, balanceMap.get(tx.fromAccountId) + (isFromLiab ? amt : -amt));
+      }
+    }
+  }
+
+  for (const tr of appState.transfers) {
+    if (upToDateStr && tr.date > upToDateStr) continue;
+    const amt = Number(tr.amount) || 0;
+    if (balanceMap.has(tr.fromAccountId)) {
+      const isLiab = typeMap.get(tr.fromAccountId);
+      balanceMap.set(tr.fromAccountId, balanceMap.get(tr.fromAccountId) + (isLiab ? amt : -amt));
+    }
+    if (balanceMap.has(tr.toAccountId)) {
+      const isLiab = typeMap.get(tr.toAccountId);
+      balanceMap.set(tr.toAccountId, balanceMap.get(tr.toAccountId) + (isLiab ? -amt : amt));
+    }
+  }
+
   const accountDetails = appState.accounts.map(acc => {
-    const rawBal = calculateAccountBalance(acc.id, upToDateStr);
+    const rawBal = Number((balanceMap.get(acc.id) || 0).toFixed(2));
     const accountCategory = getAccountCategory(acc);
     let effectiveBal = rawBal;
     let costBalance = rawBal;

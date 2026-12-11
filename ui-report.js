@@ -533,14 +533,11 @@ function renderFundSourcesDonut(metrics, snap) {
 }
 
 function renderFundDetailsSection(metrics, snap) {
-  document.getElementById('detailTotalInflowBadge').textContent = `周期总流入: +${formatMoney(metrics.totalNewInflow)}`;
-
-  renderFundSourcesDonut(metrics, snap);
-
   const filterNames = {
     inflow: '全部流入',
     income: '仅收入',
     ext_deposit: '外部存入',
+    expense: '仅支出',
     transfer: '账户互转',
     all: '全部明细'
   };
@@ -598,6 +595,10 @@ function renderFundDetailsSection(metrics, snap) {
     combinedItems = metrics.periodTxs
       .filter(t => t.kind === 'deposit' && t.sourceMode !== 'internal')
       .map(t => ({ ...t, _isTransfer: false }));
+  } else if (ledgerFilterMode === 'expense') {
+    combinedItems = metrics.periodTxs
+      .filter(t => t.kind === 'expense')
+      .map(t => ({ ...t, _isTransfer: false }));
   }
 
   if (ledgerAccountFilter && ledgerAccountFilter !== 'all') {
@@ -644,7 +645,7 @@ function renderFundDetailsSection(metrics, snap) {
       let fTr = 0;
       combinedItems.forEach(it => {
         const amt = Number(it.amount) || 0;
-        if (it._isTransfer) {
+        if (it._isTransfer || (it.kind === 'deposit' && it.sourceMode === 'internal')) {
           fTr += amt;
         } else if (it.kind === 'income' || (it.kind === 'deposit' && it.sourceMode !== 'internal')) {
           fIn += amt;
@@ -655,7 +656,7 @@ function renderFundDetailsSection(metrics, snap) {
       const parts = [];
       if (fIn > 0) parts.push(`进 +${formatMoney(fIn)}`);
       if (fOut > 0) parts.push(`出 -${formatMoney(fOut)}`);
-      if (fTr > 0 && ledgerFilterMode === 'transfer') parts.push(`互转 ${formatMoney(fTr)}`);
+      if (fTr > 0 && (ledgerFilterMode === 'transfer' || (fIn === 0 && fOut === 0))) parts.push(`内部 ${formatMoney(fTr)}`);
       if (parts.length > 0) {
         subEl.textContent = parts.join(' · ');
         subEl.classList.remove('hidden');
@@ -724,7 +725,9 @@ function renderFundDetailsSection(metrics, snap) {
       const isExt = tx.sourceMode !== 'internal';
       typeBadge = `<span class="tag-pill badge-deposit">${isExt ? '外部存入' : '内部转存'}</span>`;
       shortBadge = `<span class="tag-pill badge-deposit">${isExt ? '外部存入' : '内部转存'}</span>`;
-      amountHtml = `<span style="color: var(--deposit-indigo); font-weight: 800;">+${formatMoney(tx.amount)}</span>`;
+      amountHtml = isExt
+        ? `<span style="color: var(--deposit-indigo); font-weight: 800;">+${formatMoney(tx.amount)}</span>`
+        : `<span style="color: #A5B4FC; font-weight: 800;">${formatMoney(tx.amount)}</span>`;
     } else if (tx.kind === 'repay') {
       typeBadge = `<span class="tag-pill badge-deposit">还债</span>`;
       shortBadge = `<span class="tag-pill badge-deposit">还债</span>`;
@@ -795,7 +798,7 @@ function buildPrintFinancialStatement(targetBounds = null) {
 
   const assetRows = snap.accountDetails.map(acc => {
     const isDebt = acc.type === 'liability';
-    let kindDesc = isDebt ? '负债类账户' : (acc.isInvestment ? '投资权益类账户' : (isNonLiquidAccountName(acc.name) ? '长期锁仓资产' : '高流动性资产'));
+    let kindDesc = isDebt ? '负债类账户' : (acc.isInvestment ? '投资权益类账户' : (isLockedPoolAccount(acc) ? '长期锁仓资产' : '高流动性资产'));
     if (acc.isInvestment && !isDebt) {
       const cost = Number(acc.costBalance) || 0;
       const valued = acc.marketValue != null && acc.marketValue !== '' && isFinite(Number(acc.marketValue));
@@ -829,8 +832,33 @@ function buildPrintFinancialStatement(targetBounds = null) {
     `;
   }).join('') || `<tr><td colspan="6" style="text-align:center;">本统计周期内暂无新增资金流入</td></tr>`;
 
-  const sortedTxs = [...metrics.periodTxs].sort((a, b) => a.date.localeCompare(b.date));
-  const txRows = sortedTxs.map((tx, idx) => {
+  const periodTransfers = appState.transfers
+    .filter(tr => tr.date && tr.date >= bounds.startStr && tr.date <= bounds.endStr)
+    .map(tr => ({ ...tr, _isTransfer: true }));
+  const sortedTxs = [
+    ...metrics.periodTxs.map(tx => ({ ...tx, _isTransfer: false })),
+    ...periodTransfers
+  ].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+  const txRows = sortedTxs.map((item, idx) => {
+    if (item._isTransfer) {
+      const fromAcc = appState.accounts.find(a => a.id === item.fromAccountId);
+      const toAcc = appState.accounts.find(a => a.id === item.toAccountId);
+      const accText = `${fromAcc ? fromAcc.name : (item.fromAccountNameSnapshot || '已删账户')} -> ${toAcc ? toAcc.name : (item.toAccountNameSnapshot || '已删账户')}`;
+      return `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${item.date}</td>
+          <td>账户互转</td>
+          <td>内部互转</td>
+          <td>${escapeHtml(accText)}</td>
+          <td>${escapeHtml(item.note || '-')}</td>
+          <td class="num">${formatMoney(item.amount)}</td>
+        </tr>
+      `;
+    }
+
+    const tx = item;
     const catObj = appState.categories.find(c => c.id === tx.categoryId);
     const catName = catObj ? catObj.name : (tx.categoryNameSnapshot || '已删除项目');
     const targetAcc = appState.accounts.find(a => a.id === tx.accountId);
@@ -846,8 +874,9 @@ function buildPrintFinancialStatement(targetBounds = null) {
       kindLabel = '收入(资金来源)';
       sign = '+';
     } else if (tx.kind === 'deposit') {
-      kindLabel = tx.sourceMode === 'internal' ? '内部转存' : '外部存入(资金来源)';
-      sign = '+';
+      const isExt = tx.sourceMode !== 'internal';
+      kindLabel = isExt ? '外部存入(资金来源)' : '内部转存';
+      sign = isExt ? '+' : '';
     } else if (tx.kind === 'repay') {
       kindLabel = '偿还负债';
       sign = '-';
