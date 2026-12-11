@@ -1,0 +1,1037 @@
+/* ==========================================================================
+   ui-home.js — 主页视图渲染、4大账户区、排法切换、拖拽排序及全局通用 UI 工具
+   ========================================================================== */
+const CATEGORY_SECTIONS = [
+  { kind: 'expense', title: '支出类', color: 'var(--debt-red)', sign: '-', empty: '暂无支出项目' },
+  { kind: 'deposit', title: '存款', color: 'var(--deposit-indigo)', sign: '+', empty: '暂无存款项目' },
+  { kind: 'income', title: '收入', color: '#34D399', sign: '+', empty: '暂无收入项目' },
+  { kind: 'repay', title: '还债', color: 'var(--deposit-indigo)', sign: '-', empty: '', hideIfEmpty: true }
+];
+
+const SCHOLAR_QUOTES = [
+  '积跬步以至千里，聚微流而成江海',
+  '星光不负赶路人，江河眷顾奋楫者',
+  '一笔一划皆耕耘，一朝一夕终丰盈',
+  '日拱一卒，功不唐捐；细水长流，自有回响',
+  '清风伴读，岁月向荣，静待复利开花'
+];
+
+function getDailyScholarQuote() {
+  const now = new Date();
+  const idx = (now.getFullYear() + now.getMonth() + now.getDate()) % SCHOLAR_QUOTES.length;
+  return SCHOLAR_QUOTES[idx];
+}
+
+const HOME_LAYOUT_MODES = [
+  { key: 'bento', label: '排法·焦点舱' },
+  { key: 'milestone', label: '排法·阶梯流' },
+  { key: 'hybrid', label: '排法·混合' },
+  { key: 'grid', label: '排法·双列网格' },
+  { key: 'grid3', label: '排法·三列网格' }
+];
+const HOME_LAYOUT_STORAGE_KEY = 'zhijian_home_layout_mode';
+const CATEGORY_ORDER_STORAGE_KEY = 'zhijian_category_sort_order_v1';
+let currentHomeLayoutMode = 'bento';
+
+function getSavedCategoryOrderMap() {
+  try {
+    const raw = localStorage.getItem(CATEGORY_ORDER_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    if (Array.isArray(parsed)) {
+      return { _legacy: parsed };
+    }
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveCategoryOrderForKind(kind, orderIds) {
+  try {
+    const map = getSavedCategoryOrderMap();
+    map[kind] = orderIds;
+    localStorage.setItem(CATEGORY_ORDER_STORAGE_KEY, JSON.stringify(map));
+  } catch (e) {}
+}
+
+function getSortedCategoriesForKind(kind) {
+  const items = appState.categories.filter(c => c.kind === kind);
+  const map = getSavedCategoryOrderMap();
+  const orderIds = Array.isArray(map[kind]) ? map[kind] : (Array.isArray(map._legacy) ? map._legacy : []);
+  if (orderIds.length === 0) return items;
+
+  const rankMap = new Map();
+  orderIds.forEach((id, idx) => rankMap.set(id, idx));
+
+  return [...items].sort((a, b) => {
+    const ra = rankMap.has(a.id) ? rankMap.get(a.id) : 999999;
+    const rb = rankMap.has(b.id) ? rankMap.get(b.id) : 999999;
+    return ra - rb;
+  });
+}
+
+function applyHomeLayoutMode(mode) {
+  const valid = HOME_LAYOUT_MODES.some(m => m.key === mode) ? mode : 'bento';
+  currentHomeLayoutMode = valid;
+  const listEl = document.getElementById('homeCategoriesList');
+  if (listEl) {
+    listEl.classList.remove('layout-bento', 'layout-milestone', 'layout-hybrid', 'layout-grid', 'layout-grid3', 'layout-list');
+    listEl.classList.add('layout-' + valid);
+  }
+  const labelEl = document.getElementById('layoutModeLabel');
+  const found = HOME_LAYOUT_MODES.find(m => m.key === valid);
+  if (labelEl && found) {
+    labelEl.textContent = found.label;
+  }
+}
+
+function cycleHomeLayoutMode() {
+  const idx = HOME_LAYOUT_MODES.findIndex(m => m.key === currentHomeLayoutMode);
+  const next = HOME_LAYOUT_MODES[(idx + 1) % HOME_LAYOUT_MODES.length];
+  applyHomeLayoutMode(next.key);
+  try {
+    localStorage.setItem(HOME_LAYOUT_STORAGE_KEY, next.key);
+  } catch (e) {}
+  showToast(`已切换为「${next.label}」（长按卡片可直接拖动排序）`);
+}
+
+let suppressCardClickUntil = 0;
+
+function showDragStatusBanner(text) {
+  let banner = document.getElementById('dragStatusBanner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'dragStatusBanner';
+    banner.className = 'drag-status-banner';
+    document.body.appendChild(banner);
+  }
+  banner.textContent = text;
+}
+
+function hideDragStatusBanner() {
+  const banner = document.getElementById('dragStatusBanner');
+  if (banner) banner.remove();
+}
+
+function bindHomeCardLongPressDrag() {
+  const grids = document.querySelectorAll('#homeCategoriesList .categories-grid[data-kind]');
+  grids.forEach(gridEl => {
+    const kind = gridEl.getAttribute('data-kind');
+    let pressTimer = null;
+    let draggingCard = null;
+    let floatingClone = null;
+    let lastSwappedCard = null;
+    let swapCooldownUntil = 0;
+    let offsetX = 0;
+    let offsetY = 0;
+    let cardW = 0;
+    let cardH = 0;
+    let startX = 0;
+    let startY = 0;
+
+    const getPoint = (e) => {
+      if (e.touches && e.touches.length > 0) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      if (e.changedTouches && e.changedTouches.length > 0) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+      return { x: e.clientX, y: e.clientY };
+    };
+
+    const clearTimer = () => {
+      if (pressTimer) {
+        clearTimeout(pressTimer);
+        pressTimer = null;
+      }
+    };
+
+    const startDragMode = (card, pt) => {
+      draggingCard = card;
+      lastSwappedCard = null;
+      swapCooldownUntil = 0;
+
+      const rect = card.getBoundingClientRect();
+      cardW = rect.width;
+      cardH = rect.height;
+      offsetX = pt.x - rect.left;
+      offsetY = pt.y - rect.top;
+
+      const layoutWrapper = document.createElement('div');
+      layoutWrapper.className = 'drag-clone-scope layout-' + currentHomeLayoutMode;
+      layoutWrapper.style.cssText = `position:fixed; left:${rect.left}px; top:${rect.top}px; width:${cardW}px; height:${cardH}px; z-index:9999; pointer-events:none; margin:0;`;
+
+      const clonedCard = card.cloneNode(true);
+      clonedCard.classList.add('drag-floating-clone');
+      clonedCard.style.width = '100%';
+      clonedCard.style.height = '100%';
+      layoutWrapper.appendChild(clonedCard);
+      floatingClone = layoutWrapper;
+      document.body.appendChild(floatingClone);
+
+      gridEl.classList.add('is-sorting');
+      draggingCard.classList.add('card-placeholder');
+
+      let cardName = '项目';
+      const nameEl = card.querySelector('.category-name');
+      if (nameEl) {
+        const tmpName = nameEl.cloneNode(true);
+        tmpName.querySelectorAll('.milestone-rank-chip').forEach(el => el.remove());
+        cardName = tmpName.textContent.trim() || '项目';
+      }
+      showDragStatusBanner(`拖动中：「${cardName}」 · 拖到目标卡片上松手`);
+
+      suppressCardClickUntil = Date.now() + 800;
+      if (navigator.vibrate) {
+        try { navigator.vibrate(30); } catch (err) {}
+      }
+    };
+
+    const onTouchMove = (e) => {
+      const pt = getPoint(e);
+      if (!draggingCard) {
+        if (Math.abs(pt.x - startX) > 8 || Math.abs(pt.y - startY) > 8) {
+          clearTimer();
+        }
+        return;
+      }
+
+      if (e.cancelable) e.preventDefault();
+      suppressCardClickUntil = Date.now() + 800;
+
+      const cloneLeft = pt.x - offsetX;
+      const cloneTop = pt.y - offsetY;
+      if (floatingClone) {
+        floatingClone.style.left = cloneLeft + 'px';
+        floatingClone.style.top = cloneTop + 'px';
+      }
+
+      const centerX = cloneLeft + cardW / 2;
+      const centerY = cloneTop + cardH / 2;
+
+      const now = Date.now();
+      if (now < swapCooldownUntil) return;
+
+      const cards = Array.from(gridEl.querySelectorAll('.category-grid-card[data-cat-id]'));
+      let targetCard = null;
+
+      for (const c of cards) {
+        if (c === draggingCard) continue;
+        const r = c.getBoundingClientRect();
+        const padX = Math.min(18, r.width * 0.16);
+        const padY = Math.min(14, r.height * 0.16);
+        const insideCenter =
+          centerX >= r.left + padX &&
+          centerX <= r.right - padX &&
+          centerY >= r.top + padY &&
+          centerY <= r.bottom - padY;
+
+        if (insideCenter) {
+          if (c === lastSwappedCard) {
+            return;
+          }
+          targetCard = c;
+          break;
+        }
+      }
+
+      if (lastSwappedCard) {
+        const lr = lastSwappedCard.getBoundingClientRect();
+        const stillOverLast =
+          centerX >= lr.left && centerX <= lr.right && centerY >= lr.top && centerY <= lr.bottom;
+        if (!stillOverLast) {
+          lastSwappedCard = null;
+        }
+      }
+
+      if (targetCard && targetCard !== draggingCard) {
+        const allCards = Array.from(gridEl.querySelectorAll('.category-grid-card[data-cat-id]'));
+        const dragIdx = allCards.indexOf(draggingCard);
+        const targetIdx = allCards.indexOf(targetCard);
+        if (dragIdx < targetIdx) {
+          gridEl.insertBefore(draggingCard, targetCard.nextSibling);
+        } else {
+          gridEl.insertBefore(draggingCard, targetCard);
+        }
+        lastSwappedCard = targetCard;
+        swapCooldownUntil = now + 220;
+      }
+    };
+
+    const onTouchStart = (e) => {
+      if (e.target.closest('button')) return;
+      const card = e.target.closest('.category-grid-card[data-cat-id]');
+      if (!card) return;
+      const pt = getPoint(e);
+      startX = pt.x;
+      startY = pt.y;
+      clearTimer();
+      pressTimer = setTimeout(() => {
+        startDragMode(card, pt);
+      }, 280);
+    };
+
+    const onTouchEnd = () => {
+      clearTimer();
+      if (!draggingCard) return;
+
+      if (floatingClone) {
+        floatingClone.remove();
+        floatingClone = null;
+      }
+      gridEl.classList.remove('is-sorting');
+      draggingCard.classList.remove('card-placeholder');
+      draggingCard = null;
+      lastSwappedCard = null;
+      swapCooldownUntil = 0;
+      hideDragStatusBanner();
+      suppressCardClickUntil = Date.now() + 500;
+
+      const newIds = Array.from(gridEl.querySelectorAll('.category-grid-card[data-cat-id]'))
+        .map(el => el.getAttribute('data-cat-id'));
+      saveCategoryOrderForKind(kind, newIds);
+      showToast('已保存新的排列顺序');
+    };
+
+    gridEl.addEventListener('touchstart', onTouchStart, { passive: true });
+    gridEl.addEventListener('touchmove', onTouchMove, { passive: false });
+    gridEl.addEventListener('touchend', onTouchEnd);
+    gridEl.addEventListener('touchcancel', onTouchEnd);
+
+    const onMouseEnd = () => {
+      window.removeEventListener('mousemove', onTouchMove);
+      window.removeEventListener('mouseup', onMouseEnd);
+      onTouchEnd();
+    };
+
+    gridEl.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      const card = e.target.closest('.category-grid-card[data-cat-id]');
+      if (!card) return;
+      const pt = { x: e.clientX, y: e.clientY };
+      startX = pt.x;
+      startY = pt.y;
+      clearTimer();
+      window.addEventListener('mousemove', onTouchMove);
+      window.addEventListener('mouseup', onMouseEnd);
+      pressTimer = setTimeout(() => startDragMode(card, pt), 280);
+    });
+  });
+}
+
+async function initApp() {
+  try {
+    localStorage.removeItem('zhijian_ledger_v1');
+  } catch (e) {}
+
+  try {
+    const savedLayout = localStorage.getItem(HOME_LAYOUT_STORAGE_KEY);
+    if (savedLayout) applyHomeLayoutMode(savedLayout);
+    else applyHomeLayoutMode('bento');
+  } catch (e) {
+    applyHomeLayoutMode('bento');
+  }
+
+  try {
+    const savedAccTab = localStorage.getItem(HOME_ACC_TAB_KEY);
+    if (savedAccTab) setHomeAccTab(savedAccTab, false);
+    else setHomeAccTab('bank', false);
+  } catch (e) {
+    setHomeAccTab('bank', false);
+  }
+
+  let loaded = null;
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try {
+      loaded = JSON.parse(raw);
+    } catch (e) {}
+  }
+  if (!loaded) {
+    loaded = await readFromIDB();
+  }
+
+  if (loaded && typeof loaded === 'object') {
+    appState = {
+      accounts: Array.isArray(loaded.accounts) ? loaded.accounts : [],
+      categories: Array.isArray(loaded.categories) ? loaded.categories : [],
+      transactions: Array.isArray(loaded.transactions) ? loaded.transactions : [],
+      transfers: Array.isArray(loaded.transfers) ? loaded.transfers : []
+    };
+    saveState(true);
+  } else {
+    resetToEmptyState(true);
+  }
+
+  document.getElementById('openDetailBtn').addEventListener('click', () => switchView('detail'));
+  window.addEventListener('beforeunload', () => saveState(true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveState(true);
+  });
+  bindAccountBalanceSync();
+  renderAll();
+
+  if (typeof window.initFirebaseCloudSync === 'function') {
+    window.initFirebaseCloudSync();
+  }
+}
+
+/* ==========================================================================
+   视图渲染 (Home View & Detail View & 财报级 PDF 选项导出)
+   ========================================================================== */
+function formatMoney(num) {
+  const val = Number(num) || 0;
+  return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function getItemSortTime(item) {
+  if (item && Number(item.createdAt) > 0) return Number(item.createdAt);
+  const id = item && typeof item.id === 'string' ? item.id : '';
+  const parts = id.split('_');
+  if (parts.length >= 2) {
+    const parsed = parseInt(parts[1], 36);
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+  }
+  return 0;
+}
+
+function compareRecordsDesc(a, b) {
+  const d = (b.date || '').localeCompare(a.date || '');
+  if (d !== 0) return d;
+  return getItemSortTime(b) - getItemSortTime(a);
+}
+
+function renderAll() {
+  const homeMonthStr = `${homeYear}年${homeMonth}月`;
+  const homeMonthEl = document.getElementById('homeMonthLabel');
+  if (homeMonthEl) homeMonthEl.textContent = homeMonthStr;
+
+  renderHomeView();
+  if (currentView === 'detail') {
+    renderDetailView();
+  } else if (currentView === 'ledger') {
+    renderLedgerPageView();
+  }
+}
+
+
+function switchView(viewName, focusSection = null) {
+  currentView = viewName;
+  const homeEl = document.getElementById('homeView');
+  const detailEl = document.getElementById('detailView');
+  const ledgerEl = document.getElementById('ledgerView');
+  const dockEl = document.getElementById('bottomMainDock');
+  const fabBtn = document.getElementById('quickFabBtn');
+
+  if (homeEl) homeEl.classList.toggle('hidden', viewName !== 'home');
+  if (detailEl) detailEl.classList.toggle('hidden', viewName !== 'detail');
+  if (ledgerEl) ledgerEl.classList.toggle('hidden', viewName !== 'ledger');
+
+  const showFab = viewName === 'home' || viewName === 'ledger';
+  if (dockEl) dockEl.classList.toggle('hidden', !showFab);
+  if (fabBtn) fabBtn.classList.toggle('hidden', !showFab);
+
+  if (viewName === 'detail') {
+    renderDetailView();
+  } else if (viewName === 'ledger') {
+    renderLedgerPageView();
+  } else {
+    renderHomeView();
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function changeHomeMonth(delta) {
+  homeMonth += delta;
+  if (homeMonth > 12) {
+    homeMonth = 1;
+    homeYear += 1;
+  } else if (homeMonth < 1) {
+    homeMonth = 12;
+    homeYear -= 1;
+  }
+  renderAll();
+}
+
+function changeMonth(delta) {
+  currentMonth += delta;
+  if (currentMonth > 12) {
+    currentMonth = 1;
+    currentYear += 1;
+  } else if (currentMonth < 1) {
+    currentMonth = 12;
+    currentYear -= 1;
+  }
+  renderAll();
+}
+
+function buildCategoryCardHtml(cat, mKey, sectionTotal = 0, rankIndex = 0) {
+  const catMonthTxs = appState.transactions.filter(t => t.categoryId === cat.id && t.date && t.date.startsWith(mKey));
+  const monthSum = catMonthTxs.reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+  const ratioPct = sectionTotal > 0 ? Math.min(100, Math.max(monthSum > 0 ? 6 : 0, (monthSum / sectionTotal) * 100)) : 0;
+
+  let badgeClass = 'badge-essential';
+  let badgeText = '维持';
+  let accentColor = '#38BDF8';
+  let amountColor = 'var(--text-primary)';
+  let amountPrefix = '';
+
+  if (cat.kind === 'expense') {
+    if (cat.subType === 'discretionary') {
+      badgeClass = 'badge-discretionary';
+      badgeText = '非必要';
+      accentColor = '#FBBF24';
+      amountColor = 'var(--discretionary-amber)';
+    } else {
+      badgeClass = 'badge-essential';
+      badgeText = '维持';
+      accentColor = '#38BDF8';
+    }
+    amountPrefix = monthSum > 0 ? '-' : '';
+  } else if (cat.kind === 'income') {
+    badgeClass = 'badge-income';
+    badgeText = '收入';
+    accentColor = '#34D399';
+    amountColor = '#34D399';
+    amountPrefix = monthSum > 0 ? '+' : '';
+  } else if (cat.kind === 'deposit') {
+    badgeClass = 'badge-deposit';
+    badgeText = cat.sourceMode === 'internal' ? '互转存' : '外部存';
+    accentColor = '#818CF8';
+    amountColor = 'var(--deposit-indigo)';
+    amountPrefix = monthSum > 0 ? '+' : '';
+  } else if (cat.kind === 'repay') {
+    badgeClass = 'badge-deposit';
+    badgeText = '还债';
+    accentColor = '#818CF8';
+    amountColor = 'var(--deposit-indigo)';
+    amountPrefix = monthSum > 0 ? '-' : '';
+  }
+
+  const defaultAcc = appState.accounts.find(a => a.id === cat.defaultAccountId);
+  const accHint = defaultAcc ? defaultAcc.name : '未指定账户';
+  const pctText = sectionTotal > 0 && monthSum > 0 ? ` · ${((monthSum / sectionTotal) * 100).toFixed(0)}%` : '';
+  const bentoStarHtml = (currentHomeLayoutMode === 'bento' && rankIndex === 0 && monthSum > 0)
+    ? `<span class="bento-star-badge">本月焦点</span>`
+    : '';
+
+  return `
+    <div class="category-grid-card" data-cat-id="${cat.id}" style="--progress-pct: ${ratioPct.toFixed(1)}%; --cat-accent: ${accentColor};" onclick="if(Date.now() < suppressCardClickUntil) return; openQuickRecordModal('${cat.id}')">
+      <div class="cat-grid-mid">
+        <div class="cat-card-head">
+          <div class="category-name" title="${escapeHtml(cat.name)}">${escapeHtml(cat.name)}</div>
+          ${bentoStarHtml}
+          <span class="tag-pill ${badgeClass}">${badgeText}</span>
+        </div>
+      </div>
+
+      <div class="cat-grid-bottom">
+        <div class="category-month-sum tabular-nums" style="color: ${amountColor};">
+          ${amountPrefix}${formatMoney(monthSum)}
+        </div>
+        <div class="category-sub">${escapeHtml(accHint)} · ${catMonthTxs.length}笔${pctText}</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderBankSection(snap) {
+  const gridEl = document.getElementById('homeBankGrid');
+  if (!gridEl) return;
+
+  const list = snap.accountDetails.filter(a => a.accountCategory === 'bank');
+  if (list.length === 0) {
+    gridEl.innerHTML = `<div class="accounts-empty-inline">暂无银行账户，点击右上角「+ 添加」创建</div>`;
+    return;
+  }
+
+  gridEl.innerHTML = list.map(acc => {
+    const isDebt = acc.type === 'liability';
+    const cardModifier = isDebt ? 'is-debt' : '';
+    const displayBal = isDebt
+      ? (acc.currentBalance > 0 ? '-' + formatMoney(acc.currentBalance) : '0.00')
+      : formatMoney(acc.currentBalance);
+    const initBalStr = formatMoney(acc.initialBalance || 0);
+    return `
+      <div class="account-mini-card ${cardModifier}" onclick="openEditAccountModal('${acc.id}')" title="点击设置或修改起始金额">
+        <div class="account-mini-top">
+          <span class="account-name">${escapeHtml(acc.name)}</span>
+          <div class="account-mini-actions" onclick="event.stopPropagation()">
+            <button class="account-transfer-shortcut" title="从此账户转出" onclick="openTransferModal('${acc.id}')">
+              互转
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="account-balance tabular-nums ${isDebt ? 'text-debt' : 'text-asset'}">${displayBal}</div>
+          <div class="account-type-tag" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>${isDebt ? '<span style="color: var(--debt-red);">负债</span>' : ''}</span>
+            <span class="tabular-nums">起始: ${initBalStr}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+const HOME_ACC_TAB_KEY = 'zhijian_home_acc_tab_v1';
+let currentHomeAccTab = 'bank';
+
+function setHomeAccTab(tabKey, persist = true) {
+  const valid = VALID_ACCOUNT_CATEGORIES.includes(tabKey) ? tabKey : 'bank';
+  currentHomeAccTab = valid;
+
+  const map = {
+    bank: { btn: 'accTabBtnBank', pane: 'accPaneBank' },
+    invest: { btn: 'accTabBtnInvest', pane: 'accPaneInvest' },
+    fd: { btn: 'accTabBtnFd', pane: 'accPaneFd' },
+    epf: { btn: 'accTabBtnEpf', pane: 'accPaneEpf' }
+  };
+
+  Object.keys(map).forEach(k => {
+    const btnEl = document.getElementById(map[k].btn);
+    const paneEl = document.getElementById(map[k].pane);
+    if (btnEl) btnEl.classList.toggle('active', k === valid);
+    if (paneEl) paneEl.classList.toggle('hidden', k !== valid);
+  });
+
+  if (persist) {
+    try { localStorage.setItem(HOME_ACC_TAB_KEY, valid); } catch (e) {}
+  }
+}
+
+function openActiveCategoryAddModal() {
+  openAddAccountModal(currentHomeAccTab || 'bank');
+}
+
+function renderInvestSection(snap) {
+  const gridEl = document.getElementById('homeInvestGrid');
+  const sumEl = document.getElementById('homeInvestSummaryStrip');
+  if (!gridEl) return;
+
+  const list = snap.accountDetails.filter(a => a.accountCategory === 'invest' && a.type !== 'liability');
+  if (list.length === 0) {
+    if (sumEl) sumEl.innerHTML = '';
+    gridEl.innerHTML = `<div class="accounts-empty-inline">暂无投资账户，点击右上角「+ 添加」追踪本金与现值</div>`;
+    return;
+  }
+
+  let costSum = 0;
+  let valSum = 0;
+  list.forEach(a => {
+    const cost = a.costBalance;
+    const valued = a.marketValue != null && a.marketValue !== '' && isFinite(Number(a.marketValue));
+    const val = valued ? a.currentBalance : cost;
+    costSum += cost;
+    valSum += val;
+  });
+  const totalGain = valSum - costSum;
+  const totalGainSign = totalGain >= 0 ? '+' : '-';
+  const totalGainColor = totalGain >= 0 ? '#34D399' : '#F87171';
+  const share = snap.totalAssets > 0 ? (valSum / snap.totalAssets * 100) : 0;
+
+  if (sumEl) {
+    sumEl.innerHTML = `
+      <div class="invest-mini-summary tabular-nums">
+        <span>持仓现值 <strong style="color: #93C5FD;">${formatMoney(valSum)}</strong></span>
+        <span>累计盈亏 <strong style="color: ${totalGainColor};">${totalGainSign}${formatMoney(Math.abs(totalGain))}</strong></span>
+        <span>占总资产 <strong>${share.toFixed(1)}%</strong></span>
+      </div>
+    `;
+  }
+
+  gridEl.innerHTML = list.map(a => {
+    const cost = a.costBalance;
+    const valued = a.marketValue != null && a.marketValue !== '' && isFinite(Number(a.marketValue));
+    const value = valued ? a.currentBalance : cost;
+    const gain = valued ? value - cost : 0;
+    const rate = valued && cost > 0 ? (gain / cost * 100) : null;
+
+    let pnlCls = 'is-flat';
+    let pnlText = '待录入现值';
+    if (valued) {
+      const gainSign = gain >= 0 ? '+' : '-';
+      pnlCls = gain >= 0 ? 'is-gain' : 'is-loss';
+      pnlText = `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(1)}%)` : ''}`;
+    }
+
+    return `
+      <div class="account-mini-card is-invest" onclick="openEditAccountModal('${a.id}')" title="点击设置账户或修改起始本金">
+        <div class="account-mini-top">
+          <span class="account-name">${escapeHtml(a.name)}</span>
+          <div class="account-mini-actions" onclick="event.stopPropagation()">
+            <button class="account-transfer-shortcut" title="更新当前持仓现值" onclick="openInvestModal('${a.id}')">
+              现值
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="account-balance tabular-nums" style="color: #93C5FD;">${formatMoney(value)}</div>
+          <div class="invest-mini-pnl tabular-nums ${pnlCls}">${pnlText}</div>
+          <div class="account-type-tag" style="display: flex; justify-content: flex-end; align-items: center;">
+            <span class="tabular-nums">本金: ${formatMoney(cost)}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderFdSection(snap) {
+  const wrapEl = document.getElementById('homeFdCardWrap');
+  if (!wrapEl) return;
+
+  const list = snap.accountDetails.filter(a => a.accountCategory === 'fd' && a.type !== 'liability');
+  if (list.length === 0) {
+    wrapEl.innerHTML = `<div class="accounts-empty-inline" style="cursor: pointer;" onclick="openAddAccountModal('fd')">暂无定期存款，点击此处或右上角「+ 添加」记录定存单据</div>`;
+    return;
+  }
+
+  const share = snap.totalAssets > 0 ? (snap.fdTotal / snap.totalAssets * 100) : 0;
+  wrapEl.innerHTML = `
+    <div class="single-category-card is-fd" onclick="openFdListModal()">
+      <div class="single-cat-left">
+        <div class="single-cat-title-row">
+          <span class="single-cat-name">定期存款总额</span>
+          <span class="single-cat-pill is-fd tabular-nums">持有 ${list.length} 笔</span>
+        </div>
+        <div class="single-cat-sub tabular-nums">占总资产 ${share.toFixed(1)}%</div>
+      </div>
+      <div class="single-cat-right">
+        <div class="single-cat-amount tabular-nums" style="color: #FDE68A;">${formatMoney(snap.fdTotal)}</div>
+        <div class="single-cat-hint" style="color: #FBBF24;">
+          查看明细
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderEpfSection(snap) {
+  const wrapEl = document.getElementById('homeEpfCardWrap');
+  if (!wrapEl) return;
+
+  const list = snap.accountDetails.filter(a => a.accountCategory === 'epf' && a.type !== 'liability');
+  if (list.length === 0) {
+    wrapEl.innerHTML = `<div class="accounts-empty-inline" style="cursor: pointer;" onclick="openAddAccountModal('epf')">暂无 EPF 账户，点击此处或右上角「+ 添加」建立公积金账户</div>`;
+    return;
+  }
+
+  const share = snap.totalAssets > 0 ? (snap.epfTotal / snap.totalAssets * 100) : 0;
+  const monthInflow = list.reduce((sum, a) => sum + getAccountMonthInflow(a.id), 0);
+  const displayName = list.length === 1 ? list[0].name : `EPF 公积金 (${list.length}个)`;
+  const clickHandler = list.length === 1
+    ? `openEditAccountModal('${list[0].id}')`
+    : `openEpfListOrFirst('${list[0].id}')`;
+
+  wrapEl.innerHTML = `
+    <div class="single-category-card is-epf" onclick="${clickHandler}">
+      <div class="single-cat-left">
+        <div class="single-cat-title-row">
+          <span class="single-cat-name">${escapeHtml(displayName)}</span>
+        </div>
+        <div class="single-cat-sub tabular-nums">${homeMonth}月存入 +${formatMoney(monthInflow)} · 占总资产 ${share.toFixed(1)}%</div>
+      </div>
+      <div class="single-cat-right">
+        <div class="single-cat-amount tabular-nums" style="color: #DDD6FE;">${formatMoney(snap.epfTotal)}</div>
+        <div class="single-cat-hint" style="color: #C4B5FD;">
+          设置 / 校准
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function openFdListModal() {
+  const snap = computeAssetsSnapshot(null);
+  const fds = snap.accountDetails.filter(a => a.accountCategory === 'fd' && a.type !== 'liability');
+
+  document.getElementById('fdListModalTitle').textContent = '定期存款明细';
+  document.getElementById('fdListModalSub').textContent = '点击任意一笔可校准余额、改分类或删除';
+
+  const summaryBar = document.getElementById('fdModalSummaryBar');
+  summaryBar.innerHTML = `
+    <span style="color: var(--text-secondary);">定期存款总额 (${fds.length} 笔)</span>
+    <strong style="font-size: 16px; color: #FDE68A;">${formatMoney(snap.fdTotal)}</strong>
+  `;
+
+  const bodyEl = document.getElementById('fdListBody');
+  if (fds.length === 0) {
+    bodyEl.innerHTML = `<div class="empty-state">暂无定期存款，点击右上角「+ 新增」添加</div>`;
+  } else {
+    bodyEl.innerHTML = fds.map(fd => {
+      const share = snap.fdTotal > 0 ? ((fd.currentBalance / snap.fdTotal) * 100).toFixed(1) : '0.0';
+      return `
+        <div class="tx-row fd-list-row" onclick="closeModal('fdListModal'); openEditAccountModal('${fd.id}')">
+          <div style="min-width: 0; flex: 1;">
+            <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);">${escapeHtml(fd.name)}</div>
+            <div class="tx-meta tabular-nums">起始: ${formatMoney(fd.initialBalance || 0)} · 占定存 ${share}%</div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+            <span class="tabular-nums" style="font-size: 15px; font-weight: 700; color: #FDE68A;">${formatMoney(fd.currentBalance)}</span>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); closeModal('fdListModal'); openTransferModal('${fd.id}')">互转</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  openModal('fdListModal');
+}
+
+function openEpfListOrFirst(firstId) {
+  const snap = computeAssetsSnapshot(null);
+  const epfs = snap.accountDetails.filter(a => a.accountCategory === 'epf' && a.type !== 'liability');
+  if (epfs.length <= 1) {
+    openEditAccountModal(firstId);
+    return;
+  }
+
+  document.getElementById('fdListModalTitle').textContent = 'EPF 账户明细';
+  document.getElementById('fdListModalSub').textContent = '点击任意账户可校准余额或修改设置';
+  document.getElementById('fdModalSummaryBar').innerHTML = `
+    <span style="color: var(--text-secondary);">EPF 总额 (${epfs.length} 个账户)</span>
+    <strong style="font-size: 16px; color: #DDD6FE;">${formatMoney(snap.epfTotal)}</strong>
+  `;
+  document.getElementById('fdListBody').innerHTML = epfs.map(epf => {
+    return `
+      <div class="tx-row fd-list-row" onclick="closeModal('fdListModal'); openEditAccountModal('${epf.id}')">
+        <div style="min-width: 0; flex: 1;">
+          <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);">${escapeHtml(epf.name)}</div>
+          <div class="tx-meta tabular-nums">起始: ${formatMoney(epf.initialBalance || 0)}</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+          <span class="tabular-nums" style="font-size: 15px; font-weight: 700; color: #DDD6FE;">${formatMoney(epf.currentBalance)}</span>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); closeModal('fdListModal'); openTransferModal('${epf.id}')">互转</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+  openModal('fdListModal');
+}
+
+const LAST_TIER_STORAGE_KEY = 'zhijian_last_wealth_tier_v1';
+
+function checkTierLevelUp(milestone) {
+  try {
+    const prevRaw = localStorage.getItem(LAST_TIER_STORAGE_KEY);
+    const prevTier = prevRaw ? parseInt(prevRaw, 10) : 0;
+    if (prevTier > 0 && milestone.tierIdx > prevTier) {
+      showToast(`✨ 恭喜晋级「${milestone.badge} · ${milestone.title}」：${milestone.desc}`);
+    }
+    localStorage.setItem(LAST_TIER_STORAGE_KEY, String(milestone.tierIdx));
+  } catch (e) {}
+}
+
+function renderHomeView() {
+  const snap = computeAssetsSnapshot(null);
+  const mBounds = buildBoundsForMonth(homeYear, homeMonth);
+  const mMetrics = computePeriodMetrics(mBounds.startStr, mBounds.endStr);
+  const milestone = computeWealthMilestone(snap.netWorth);
+  checkTierLevelUp(milestone);
+
+  document.getElementById('homeTotalAssets').textContent = formatMoney(snap.totalAssets);
+  document.getElementById('homeNetWorth').textContent = formatMoney(snap.netWorth);
+  document.getElementById('homeTotalDebt').textContent = snap.totalDebt > 0 ? '-' + formatMoney(snap.totalDebt) : '0.00';
+
+  const deltaBadge = document.getElementById('homeMonthDeltaBadge');
+  if (deltaBadge) {
+    deltaBadge.textContent = `${milestone.subStage} · ${milestone.progressPct}%`;
+    deltaBadge.classList.remove('is-negative');
+  }
+  const savingsEl = document.getElementById('homeSavingsRate');
+  if (savingsEl) {
+    savingsEl.textContent = `${mMetrics.savingsRate.toFixed(1)}%`;
+    savingsEl.style.color = mMetrics.savingsRate >= 30 ? '#6EE7B7' : (mMetrics.savingsRate >= 0 ? '#93C5FD' : '#FCA5A5');
+  }
+
+  // 更新净资产里程碑段位进度条 + 书生雅句与阶段寄语
+  const badgeEl = document.getElementById('homeMilestoneBadge');
+  const targetEl = document.getElementById('homeMilestoneTarget');
+  const barEl = document.getElementById('homeMilestoneBar');
+  if (badgeEl && targetEl && barEl) {
+    badgeEl.textContent = `${milestone.badge} · ${milestone.title}`;
+    targetEl.textContent = milestone.remaining > 0
+      ? `距 ${formatMoney(milestone.target)}`
+      : `已达成 ${formatMoney(milestone.target)}`;
+    barEl.style.width = `${milestone.progressPct}%`;
+
+    const milestoneBox = barEl.closest('.hero-milestone-box');
+    if (milestoneBox) {
+      let mottoEl = document.getElementById('homeScholarMotto');
+      if (!mottoEl) {
+        mottoEl = document.createElement('div');
+        mottoEl.id = 'homeScholarMotto';
+        mottoEl.className = 'hero-scholar-motto';
+        milestoneBox.appendChild(mottoEl);
+      }
+      mottoEl.innerHTML = `
+        <span>${escapeHtml(milestone.desc)}</span>
+        <span class="hero-scholar-quote">${escapeHtml(getDailyScholarQuote())}</span>
+      `;
+    }
+  }
+
+  // 更新本月战报速览条
+  const pulseNetEl = document.getElementById('pulseNetCreated');
+  if (pulseNetEl) {
+    const wc = mMetrics.totalWealthCreated;
+    pulseNetEl.textContent = `${wc >= 0 ? '+' : '-'}${formatMoney(Math.abs(wc))}`;
+    pulseNetEl.style.color = wc >= 0 ? '#34D399' : '#F87171';
+  }
+  const pulseInEl = document.getElementById('pulseInflow');
+  if (pulseInEl) pulseInEl.textContent = `+${formatMoney(mMetrics.totalNewInflow)}`;
+  const pulseExpEl = document.getElementById('pulseExpense');
+  if (pulseExpEl) pulseExpEl.textContent = formatMoney(mMetrics.totalExpense);
+
+  // 1-4. 渲染 4 大独立账户分类区
+  renderBankSection(snap);
+  renderInvestSection(snap);
+  renderFdSection(snap);
+  renderEpfSection(snap);
+
+  // 3. 按大类板块与自定义排序渲染当月记账项目栏
+  const mKey = getMonthKey(homeYear, homeMonth);
+  const listEl = document.getElementById('homeCategoriesList');
+  applyHomeLayoutMode(currentHomeLayoutMode);
+
+  if (appState.categories.length === 0) {
+    listEl.innerHTML = `<div class="detail-card empty-state">暂无记账项目，点击上方“+ 新增项目”创建您的第一个账目分类</div>`;
+    return;
+  }
+
+  const sumByCatId = {};
+  appState.transactions.forEach(t => {
+    if (t.date && t.date.startsWith(mKey)) {
+      sumByCatId[t.categoryId] = (sumByCatId[t.categoryId] || 0) + (Number(t.amount) || 0);
+    }
+  });
+
+  listEl.innerHTML = CATEGORY_SECTIONS.map(sec => {
+    const items = getSortedCategoriesForKind(sec.kind);
+    if (items.length === 0 && sec.hideIfEmpty) return '';
+
+    const total = items.reduce((acc, c) => acc + (sumByCatId[c.id] || 0), 0);
+    const totalText = total > 0 ? sec.sign + formatMoney(total) : '0.00';
+
+    const cardsHtml = items.length > 0
+      ? items.map((cat, idx) => buildCategoryCardHtml(cat, mKey, total, idx)).join('')
+      : `<div class="cat-section-empty">${sec.empty}，点右上「+ 新增项目」添加</div>`;
+
+    return `
+      <section class="cat-section">
+        <div class="cat-section-head">
+          <span class="cat-section-bar" style="background: ${sec.color};"></span>
+          <span class="cat-section-title">${sec.title}</span>
+          <span class="cat-section-count">${items.length}个项目</span>${items.length > 1 ? '<span class="drag-hint-pill">长按可拖动</span>' : ''}
+          <span class="cat-section-total tabular-nums" style="color: ${sec.color};">本月 ${totalText}</span>
+        </div>
+        <div class="categories-grid" data-kind="${sec.kind}">${cardsHtml}</div>
+      </section>
+    `;
+  }).join('');
+
+  bindHomeCardLongPressDrag();
+}
+
+
+function toggleModalDeleteBtn(formSelector, show, labelText = '', onClickFn = null) {
+  const formEl = formSelector.startsWith('#')
+    ? document.querySelector(formSelector)
+    : document.getElementById(formSelector);
+  if (!formEl) return;
+
+  let zone = formEl.querySelector('.hidden-danger-zone');
+  if (!zone) {
+    zone = document.createElement('div');
+    zone.className = 'hidden-danger-zone';
+    zone.style.cssText = 'margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border-strong); text-align: center;';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-sm btn-danger';
+    btn.style.width = '100%';
+    zone.appendChild(btn);
+    formEl.appendChild(zone);
+  }
+
+  const btn = zone.querySelector('button');
+  if (!show) {
+    zone.classList.add('hidden');
+    btn.onclick = null;
+  } else {
+    zone.classList.remove('hidden');
+    btn.textContent = labelText;
+    btn.onclick = onClickFn;
+  }
+}
+
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function closeModalOnBackdrop(event, id) {
+  if (event.target.id === id) {
+    closeModal(id);
+  }
+}
+
+function showConfirmModal(title, message, onConfirm) {
+  document.getElementById('confirmModalTitle').textContent = title;
+  document.getElementById('confirmModalBody').textContent = message;
+  const okBtn = document.getElementById('confirmModalOkBtn');
+  const newBtn = okBtn.cloneNode(true);
+  okBtn.parentNode.replaceChild(newBtn, okBtn);
+  newBtn.addEventListener('click', function () {
+    closeModal('confirmModal');
+    if (typeof onConfirm === 'function') onConfirm();
+  });
+  openModal('confirmModal');
+}
+
+function showToast(msg, undoCallback = null) {
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = 'toast-msg';
+
+  const span = document.createElement('span');
+  span.textContent = msg;
+  el.appendChild(span);
+
+  let removed = false;
+  const dismiss = () => {
+    if (removed) return;
+    removed = true;
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 0.2s';
+    setTimeout(() => el.remove(), 220);
+  };
+
+  if (typeof undoCallback === 'function') {
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.className = 'toast-undo-btn';
+    undoBtn.textContent = '撤销';
+    undoBtn.onclick = () => {
+      dismiss();
+      undoCallback();
+    };
+    el.appendChild(undoBtn);
+  }
+
+  container.appendChild(el);
+  setTimeout(dismiss, typeof undoCallback === 'function' ? 3800 : 2400);
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+window.onload = initApp;
+
