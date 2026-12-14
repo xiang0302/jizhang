@@ -73,7 +73,7 @@ function getSortedCategoriesForKind(kind) {
 function applyHomeLayoutMode(mode) {
   const valid = HOME_LAYOUT_MODES.some(m => m.key === mode) ? mode : 'bento';
   currentHomeLayoutMode = valid;
-  const listEl = document.getElementById('homeCategoriesList');
+  const listEl = document.getElementById('categoriesList');
   if (listEl) {
     listEl.classList.remove('layout-bento', 'layout-milestone', 'layout-hybrid', 'layout-grid', 'layout-grid3', 'layout-list');
     listEl.classList.add('layout-' + valid);
@@ -114,7 +114,7 @@ function hideDragStatusBanner() {
 }
 
 function bindHomeCardLongPressDrag() {
-  const grids = document.querySelectorAll('#homeCategoriesList .categories-grid[data-kind]');
+  const grids = document.querySelectorAll('#categoriesList .categories-grid[data-kind]');
   grids.forEach(gridEl => {
     const kind = gridEl.getAttribute('data-kind');
     let pressTimer = null;
@@ -401,12 +401,16 @@ function renderAll() {
   const homeMonthStr = `${homeYear}年${homeMonth}月`;
   const homeMonthEl = document.getElementById('homeMonthLabel');
   if (homeMonthEl) homeMonthEl.textContent = homeMonthStr;
+  const catMonthEl = document.getElementById('categoriesMonthLabel');
+  if (catMonthEl) catMonthEl.textContent = homeMonthStr;
 
   renderHomeView();
   if (currentView === 'detail') {
     renderDetailView();
   } else if (currentView === 'ledger') {
     renderLedgerPageView();
+  } else if (currentView === 'categories') {
+    renderCategoriesView();
   }
 }
 
@@ -416,14 +420,16 @@ function switchView(viewName, focusSection = null) {
   const homeEl = document.getElementById('homeView');
   const detailEl = document.getElementById('detailView');
   const ledgerEl = document.getElementById('ledgerView');
+  const categoriesEl = document.getElementById('categoriesView');
   const dockEl = document.getElementById('bottomMainDock');
   const fabBtn = document.getElementById('quickFabBtn');
 
   if (homeEl) homeEl.classList.toggle('hidden', viewName !== 'home');
   if (detailEl) detailEl.classList.toggle('hidden', viewName !== 'detail');
   if (ledgerEl) ledgerEl.classList.toggle('hidden', viewName !== 'ledger');
+  if (categoriesEl) categoriesEl.classList.toggle('hidden', viewName !== 'categories');
 
-  const showFab = viewName === 'home' || viewName === 'ledger';
+  const showFab = viewName === 'home' || viewName === 'ledger' || viewName === 'categories';
   if (dockEl) dockEl.classList.toggle('hidden', !showFab);
   if (fabBtn) fabBtn.classList.toggle('hidden', !showFab);
 
@@ -431,6 +437,8 @@ function switchView(viewName, focusSection = null) {
     renderDetailView();
   } else if (viewName === 'ledger') {
     renderLedgerPageView();
+  } else if (viewName === 'categories') {
+    renderCategoriesView();
   } else {
     renderHomeView();
   }
@@ -893,13 +901,242 @@ function renderHomeView() {
   renderFdSection(snap);
   renderEpfSection(snap);
 
-  // 3. 按大类板块与自定义排序渲染当月记账项目栏
+  // 3. 主页下方：渲染每日日历项目卡片流（仅呈现有记录的日期，倒序排列）
+  renderHomeCalendarCards();
+}
+
+const WEEKDAY_NAMES_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+function getCalendarDateMeta(dateStr) {
+  const parts = (dateStr || '').split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) {
+    return { dayText: '--', monthText: '', weekdayText: '', relativeTag: '', isToday: false };
+  }
+  const [y, m, d] = parts;
+  const dt = new Date(y, m - 1, d);
+  const weekdayText = WEEKDAY_NAMES_ZH[dt.getDay()] || '';
+  const todayStr = getTodayISO();
+  const yestDt = new Date();
+  yestDt.setDate(yestDt.getDate() - 1);
+  const yesterdayStr = formatDateISO(yestDt);
+
+  let relativeTag = '';
+  let isToday = false;
+  if (dateStr === todayStr) {
+    relativeTag = '今天';
+    isToday = true;
+  } else if (dateStr === yesterdayStr) {
+    relativeTag = '昨天';
+  }
+  return {
+    dayText: String(d).padStart(2, '0'),
+    monthText: `${m}月`,
+    weekdayText,
+    relativeTag,
+    isToday
+  };
+}
+
+function renderHomeCalendarCards() {
+  const host = document.getElementById('homeCalendarList');
+  if (!host) return;
+
   const mKey = getMonthKey(homeYear, homeMonth);
-  const listEl = document.getElementById('homeCategoriesList');
+  const dayMap = new Map();
+
+  const pushToDay = (dateStr, entry) => {
+    if (!dateStr || !dateStr.startsWith(mKey)) return;
+    if (!dayMap.has(dateStr)) dayMap.set(dateStr, []);
+    dayMap.get(dateStr).push(entry);
+  };
+
+  (appState.transactions || []).forEach(tx => {
+    if (tx && tx.date && tx.date.startsWith(mKey)) {
+      pushToDay(tx.date, { ...tx, _isTransfer: false });
+    }
+  });
+
+  (appState.transfers || []).forEach(tr => {
+    if (tr && tr.date && tr.date.startsWith(mKey)) {
+      pushToDay(tr.date, { ...tr, _isTransfer: true });
+    }
+  });
+
+  if (dayMap.size === 0) {
+    const emptyHint = appState.categories.length === 0
+      ? '先创建一个记账项目，记下第一笔后这里会自动生成日期卡片'
+      : '本月暂无记账记录，记一笔后这里会自动生成当天的日历项目卡片';
+    host.innerHTML = `
+      <div class="cal-empty-card">
+        <div class="cal-empty-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </div>
+        <div class="cal-empty-title">${homeYear}年${homeMonth}月还没有日历卡片</div>
+        <div class="cal-empty-sub">${emptyHint}</div>
+        <div class="cal-empty-actions">
+          <button type="button" class="btn btn-sm btn-primary" onclick="openFabQuickModal()">+ 记一笔</button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="switchView('categories')">查看全部项目</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const sortedDates = Array.from(dayMap.keys()).sort((a, b) => b.localeCompare(a));
+
+  host.innerHTML = sortedDates.map(dateStr => {
+    const items = dayMap.get(dateStr).sort(compareRecordsDesc);
+    const meta = getCalendarDateMeta(dateStr);
+
+    let dayInflow = 0;
+    let dayExpense = 0;
+    let dayRepay = 0;
+    let dayInternal = 0;
+
+    items.forEach(item => {
+      const amt = Number(item.amount) || 0;
+      if (item._isTransfer) {
+        dayInternal += amt;
+      } else if (item.kind === 'income' || (item.kind === 'deposit' && item.sourceMode !== 'internal')) {
+        dayInflow += amt;
+      } else if (item.kind === 'deposit' && item.sourceMode === 'internal') {
+        dayInternal += amt;
+      } else if (item.kind === 'repay') {
+        dayRepay += amt;
+      } else {
+        dayExpense += amt;
+      }
+    });
+
+    const summaryParts = [];
+    if (dayInflow > 0) {
+      summaryParts.push(`<span class="cal-sum-pill is-inflow">+${formatMoney(dayInflow)}</span>`);
+    }
+    if (dayExpense > 0) {
+      summaryParts.push(`<span class="cal-sum-pill is-expense">-${formatMoney(dayExpense)}</span>`);
+    }
+    if (dayInflow === 0 && dayExpense === 0) {
+      const neutralAmt = dayRepay > 0 ? dayRepay : dayInternal;
+      const neutralLabel = dayRepay > 0 ? '还债' : '内部';
+      if (neutralAmt > 0) {
+        summaryParts.push(`<span class="cal-sum-pill is-neutral">${neutralLabel} ${formatMoney(neutralAmt)}</span>`);
+      }
+    }
+
+    const rowsHtml = items.map(item => {
+      if (item._isTransfer) {
+        const fromAcc = appState.accounts.find(a => a.id === item.fromAccountId);
+        const toAcc = appState.accounts.find(a => a.id === item.toAccountId);
+        const accFlow = `${fromAcc ? fromAcc.name : (item.fromAccountNameSnapshot || '已删账户')} → ${toAcc ? toAcc.name : (item.toAccountNameSnapshot || '已删账户')}`;
+        const subText = item.note ? `${accFlow} · ${item.note}` : accFlow;
+        return `
+          <div class="cal-tx-row" onclick="openEditTransferModal('${item.id}')" role="button" tabindex="0">
+            <span class="cal-tx-accent" style="background: #60A5FA;"></span>
+            <div class="cal-tx-main">
+              <div class="cal-tx-title-line">
+                <span class="cal-tx-name">账户互转</span>
+                <span class="tag-pill badge-deposit">互转</span>
+              </div>
+              <div class="cal-tx-sub">${escapeHtml(subText)}</div>
+            </div>
+            <div class="cal-tx-amount tabular-nums" style="color: #93C5FD;">${formatMoney(item.amount)}</div>
+          </div>
+        `;
+      }
+
+      const tx = item;
+      const catObj = appState.categories.find(c => c.id === tx.categoryId);
+      const catName = catObj ? catObj.name : (tx.categoryNameSnapshot || '已删除项目');
+      const targetAcc = appState.accounts.find(a => a.id === tx.accountId);
+      let accFlow = targetAcc ? targetAcc.name : (tx.accountNameSnapshot || '未知账户');
+      if ((tx.kind === 'deposit' && tx.sourceMode === 'internal') || (tx.kind === 'repay' && tx.fromAccountId)) {
+        const fromAcc = appState.accounts.find(a => a.id === tx.fromAccountId);
+        accFlow = `${fromAcc ? fromAcc.name : (tx.fromAccountNameSnapshot || '未知')} → ${accFlow}`;
+      }
+      const subText = tx.note ? `${accFlow} · ${tx.note}` : accFlow;
+
+      let dotColor = '#38BDF8';
+      let badgeCls = 'badge-essential';
+      let badgeText = '维持';
+      let amtColor = 'var(--text-primary)';
+      let amtText = `-${formatMoney(tx.amount)}`;
+
+      if (tx.kind === 'income') {
+        dotColor = '#34D399';
+        badgeCls = 'badge-income';
+        badgeText = '收入';
+        amtColor = '#34D399';
+        amtText = `+${formatMoney(tx.amount)}`;
+      } else if (tx.kind === 'deposit') {
+        const isExt = tx.sourceMode !== 'internal';
+        dotColor = '#818CF8';
+        badgeCls = 'badge-deposit';
+        badgeText = isExt ? '外部存' : '内部存';
+        amtColor = isExt ? 'var(--deposit-indigo)' : '#A5B4FC';
+        amtText = `${isExt ? '+' : ''}${formatMoney(tx.amount)}`;
+      } else if (tx.kind === 'repay') {
+        dotColor = '#818CF8';
+        badgeCls = 'badge-deposit';
+        badgeText = '还债';
+        amtColor = 'var(--deposit-indigo)';
+        amtText = `-${formatMoney(tx.amount)}`;
+      } else if (tx.subType === 'discretionary') {
+        dotColor = '#FBBF24';
+        badgeCls = 'badge-discretionary';
+        badgeText = '非必要';
+        amtColor = 'var(--discretionary-amber)';
+        amtText = `-${formatMoney(tx.amount)}`;
+      }
+
+      return `
+        <div class="cal-tx-row" onclick="openTxDirectlyFromDetail('${tx.id}')" role="button" tabindex="0">
+          <span class="cal-tx-accent" style="background: ${dotColor};"></span>
+          <div class="cal-tx-main">
+            <div class="cal-tx-title-line">
+              <span class="cal-tx-name">${escapeHtml(catName)}</span>
+              <span class="tag-pill ${badgeCls}">${badgeText}</span>
+            </div>
+            <div class="cal-tx-sub">${escapeHtml(subText)}</div>
+          </div>
+          <div class="cal-tx-amount tabular-nums" style="color: ${amtColor};">${amtText}</div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <article class="calendar-day-card${meta.isToday ? ' is-today' : ''}">
+        <div class="cal-day-head">
+          <div class="cal-date-group">
+            <div class="cal-date-badge tabular-nums${meta.isToday ? ' is-today' : ''}">
+              <span class="cal-date-day">${meta.dayText}</span>
+            </div>
+            <div class="cal-date-meta">
+              <div class="cal-date-title-row">
+                <span class="cal-date-weekday">${meta.monthText} · ${meta.weekdayText}</span>
+                ${meta.relativeTag ? `<span class="cal-rel-tag${meta.isToday ? ' is-today' : ''}">${meta.relativeTag}</span>` : ''}
+              </div>
+              <div class="cal-date-count tabular-nums">共 ${items.length} 笔记录</div>
+            </div>
+          </div>
+          <div class="cal-day-summary tabular-nums">${summaryParts.join('')}</div>
+        </div>
+        <div class="cal-day-items">${rowsHtml}</div>
+      </article>
+    `;
+  }).join('');
+}
+
+function renderCategoriesView() {
+  const mKey = getMonthKey(homeYear, homeMonth);
+  const catMonthEl = document.getElementById('categoriesMonthLabel');
+  if (catMonthEl) catMonthEl.textContent = `${homeYear}年${homeMonth}月`;
+
+  const listEl = document.getElementById('categoriesList');
+  if (!listEl) return;
   applyHomeLayoutMode(currentHomeLayoutMode);
 
   if (appState.categories.length === 0) {
-    listEl.innerHTML = `<div class="detail-card empty-state">暂无记账项目，点击上方“+ 新增项目”创建您的第一个账目分类</div>`;
+    listEl.innerHTML = `<div class="detail-card empty-state">暂无记账项目，点击右上角「+ 项目」创建您的第一个账目分类</div>`;
     return;
   }
 
@@ -919,7 +1156,7 @@ function renderHomeView() {
 
     const cardsHtml = items.length > 0
       ? items.map((cat, idx) => buildCategoryCardHtml(cat, mKey, total, idx)).join('')
-      : `<div class="cat-section-empty">${sec.empty}，点右上「+ 新增项目」添加</div>`;
+      : `<div class="cat-section-empty">${sec.empty}，点右上「+ 项目」添加</div>`;
 
     return `
       <section class="cat-section">

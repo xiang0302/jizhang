@@ -9,10 +9,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=69" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=69" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=69" />
-  <link rel="stylesheet" href="style.css?v=69" />
+  <link rel="manifest" href="manifest.json?v=70" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=70" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=70" />
+  <link rel="stylesheet" href="style.css?v=70" />
 </head>
 <body>
 
@@ -190,13 +190,35 @@
         </div>
       </section>
 
-      <!-- 主页核心区：无框极简月份切换条 + 排法 + 新增项目 -->
+      <!-- 主页核心区：无框极简月份切换条 + 跳转全部项目次级页 -->
       <div class="month-switcher-bar home-month-frameless month-bar-singleline">
         <div class="month-nav-group" style="gap: 6px;">
           <button type="button" class="month-arrow-btn" onclick="changeHomeMonth(-1)" aria-label="上个月">&lt;</button>
           <span class="current-month-label tabular-nums" id="homeMonthLabel" style="min-width: 78px; font-size: 13.5px;">2026年12月</span>
           <button type="button" class="month-arrow-btn" onclick="changeHomeMonth(1)" aria-label="下个月">&gt;</button>
         </div>
+        <div class="account-actions-compact">
+          <button type="button" class="btn btn-sm btn-secondary btn-compact-pill home-categories-entry-btn" onclick="switchView('categories')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            全部项目
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 每日日历项目卡片流（按日期倒序呈现当天记录的项目） -->
+      <div id="homeCalendarList" class="home-calendar-list"></div>
+    </div>
+
+    <!-- ======================================================================
+         视图 4：记账项目次级页 (Categories View — 原主页下方所有项目)
+         ====================================================================== -->
+    <div id="categoriesView" class="hidden no-print">
+      <div class="detail-header-bar">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="switchView('home')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="15 18 9 12 15 6"/></svg>
+          返回主页
+        </button>
         <div class="account-actions-compact">
           <button type="button" class="btn btn-sm btn-secondary btn-icon-compact" id="layoutModeBtn" onclick="cycleHomeLayoutMode()" title="切换排法（长按项目卡片可拖动排序）" aria-label="切换排法">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
@@ -208,8 +230,17 @@
         </div>
       </div>
 
-      <!-- 记账项目分类板块区 -->
-      <div id="homeCategoriesList" class="category-sections"></div>
+      <div class="month-switcher-bar home-month-frameless month-bar-singleline" style="margin-top: 4px;">
+        <div class="month-nav-group" style="gap: 6px;">
+          <button type="button" class="month-arrow-btn" onclick="changeHomeMonth(-1)" aria-label="上个月">&lt;</button>
+          <span class="current-month-label tabular-nums" id="categoriesMonthLabel" style="min-width: 78px; font-size: 13.5px;">2026年12月</span>
+          <button type="button" class="month-arrow-btn" onclick="changeHomeMonth(1)" aria-label="下个月">&gt;</button>
+        </div>
+        <span class="categories-page-hint">点击记一笔 · 长按可排序</span>
+      </div>
+
+      <!-- 全部记账项目分类板块区 -->
+      <div id="categoriesList" class="category-sections"></div>
     </div>
 
     <!-- ======================================================================
@@ -1207,15 +1238,15 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=69"></script>
-  <script src="ui-home.js?v=69"></script>
-  <script src="ui-report.js?v=69"></script>
-  <script src="ui-modals.js?v=69"></script>
-  <script type="module" src="cloud.js?v=69"></script>
+  <script src="finance.js?v=70"></script>
+  <script src="ui-home.js?v=70"></script>
+  <script src="ui-report.js?v=70"></script>
+  <script src="ui-modals.js?v=70"></script>
+  <script type="module" src="cloud.js?v=70"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=69').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=70').catch(function () {});
       });
     }
   </script>
