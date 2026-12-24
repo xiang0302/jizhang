@@ -702,16 +702,17 @@ function renderFdSection(snap) {
   if (fdSum.totalExpectedInterest > 0) {
     subParts.push(`预计 +${formatMoney(fdSum.totalExpectedInterest)}`);
   }
-  const alertPill = fdSum.maturedCount > 0
-    ? `<span class="single-cat-pill is-fd-alert tabular-nums">${fdSum.maturedCount}笔已到期</span>`
-    : (fdSum.soonCount > 0 ? `<span class="single-cat-pill is-fd-soon tabular-nums">${fdSum.soonCount}笔将到期</span>` : '');
+  if (fdSum.maturedCount > 0) {
+    subParts.push(`${fdSum.maturedCount}笔已到期`);
+  } else if (fdSum.soonCount > 0) {
+    subParts.push(`${fdSum.soonCount}笔将到期`);
+  }
 
   wrapEl.innerHTML = `
     <div class="single-category-card is-fd" onclick="openFdListModal()">
       <div class="single-cat-left">
         <div class="single-cat-title-row">
           <span class="single-cat-name">定期存款</span>
-          ${alertPill}
         </div>
         <div class="single-cat-sub tabular-nums">${subParts.join(' · ')}</div>
       </div>
@@ -738,7 +739,11 @@ function renderEpfSection(snap) {
 
   const share = snap.totalAssets > 0 ? (snap.epfTotal / snap.totalAssets * 100) : 0;
   const monthInflow = list.reduce((sum, a) => sum + getAccountMonthInflow(a.id), 0);
-  const displayName = list.length === 1 ? list[0].name : `EPF 公积金 (${list.length}个)`;
+  const displayName = list.length === 1 ? list[0].name : 'EPF 公积金';
+  const epfSubParts = [];
+  if (list.length > 1) epfSubParts.push(`${list.length} 个账户`);
+  epfSubParts.push(`${homeMonth}月存入 +${formatMoney(monthInflow)}`);
+  epfSubParts.push(`${share.toFixed(1)}%`);
   const clickHandler = list.length === 1
     ? `openEditAccountModal('${list[0].id}')`
     : `openEpfListOrFirst('${list[0].id}')`;
@@ -749,12 +754,12 @@ function renderEpfSection(snap) {
         <div class="single-cat-title-row">
           <span class="single-cat-name">${escapeHtml(displayName)}</span>
         </div>
-        <div class="single-cat-sub tabular-nums">${homeMonth}月存入 +${formatMoney(monthInflow)} · 占总资产 ${share.toFixed(1)}%</div>
+        <div class="single-cat-sub tabular-nums">${epfSubParts.join(' · ')}</div>
       </div>
       <div class="single-cat-right">
         <div class="single-cat-amount tabular-nums" style="color: #DDD6FE;">${formatMoney(snap.epfTotal)}</div>
         <div class="single-cat-hint" style="color: #C4B5FD;">
-          设置 / 校准
+          ${list.length > 1 ? '明细' : '设置'}
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
       </div>
@@ -797,30 +802,22 @@ function openFdListModal() {
 
     bodyEl.innerHTML = sortedFds.map(({ fd, m }) => {
       const share = snap.fdTotal > 0 ? ((fd.currentBalance / snap.fdTotal) * 100).toFixed(1) : '0.0';
-      const badges = [];
-      if (m.rate > 0) badges.push(`<span class="fd-badge-rate">${m.rate.toFixed(2)}%</span>`);
-      if (m.status === 'matured') badges.push(`<span class="fd-badge-matured">已到期</span>`);
-      else if (m.status === 'soon') badges.push(`<span class="fd-badge-soon">${m.daysRemaining}天后到期</span>`);
-
       const metaParts = [];
+      if (m.rate > 0) metaParts.push(`${m.rate.toFixed(2)}%`);
       if (m.startDate && m.maturityDate) metaParts.push(`${m.startDate} ~ ${m.maturityDate}`);
       else if (m.maturityDate) metaParts.push(`到期 ${m.maturityDate}`);
-      if (m.expectedInterest > 0) metaParts.push(`预计息 +${formatMoney(m.expectedInterest)}`);
-      metaParts.push(`占定存 ${share}%`);
+      if (m.expectedInterest > 0) metaParts.push(`预计 +${formatMoney(m.expectedInterest)}`);
+      if (m.status === 'matured') metaParts.push('已到期');
+      else if (m.status === 'soon') metaParts.push(`${m.daysRemaining}天后到期`);
+      if (metaParts.length === 0) metaParts.push(`${share}%`);
 
       return `
         <div class="tx-row fd-list-row" onclick="closeModal('fdListModal'); openEditAccountModal('${fd.id}')">
           <div style="min-width: 0; flex: 1;">
-            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-              <span style="font-size: 14px; font-weight: 700; color: var(--text-primary);">${escapeHtml(fd.name)}</span>
-              ${badges.join('')}
-            </div>
+            <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);">${escapeHtml(fd.name)}</div>
             <div class="tx-meta tabular-nums">${metaParts.join(' · ')}</div>
           </div>
-          <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
-            <span class="tabular-nums" style="font-size: 15px; font-weight: 700; color: #FDE68A;">${formatMoney(fd.currentBalance)}</span>
-            <button type="button" class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); closeModal('fdListModal'); openTransferModal('${fd.id}')">互转</button>
-          </div>
+          <span class="tabular-nums" style="font-size: 15px; font-weight: 700; color: #FDE68A; flex-shrink: 0;">${formatMoney(fd.currentBalance)}</span>
         </div>
       `;
     }).join('');
@@ -850,10 +847,7 @@ function openEpfListOrFirst(firstId) {
           <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);">${escapeHtml(epf.name)}</div>
           <div class="tx-meta tabular-nums">起始: ${formatMoney(epf.initialBalance || 0)}</div>
         </div>
-        <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
-          <span class="tabular-nums" style="font-size: 15px; font-weight: 700; color: #DDD6FE;">${formatMoney(epf.currentBalance)}</span>
-          <button type="button" class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); closeModal('fdListModal'); openTransferModal('${epf.id}')">互转</button>
-        </div>
+        <span class="tabular-nums" style="font-size: 15px; font-weight: 700; color: #DDD6FE; flex-shrink: 0;">${formatMoney(epf.currentBalance)}</span>
       </div>
     `;
   }).join('');

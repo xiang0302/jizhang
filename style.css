@@ -2241,3 +2241,18 @@ button:active { transform: scale(0.96); }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* v75: EPF 与定存卡片保持一致的极简无标签样式 */
+.single-category-card.is-epf {
+  padding: 15px 16px;
+}
+
+.single-category-card.is-epf .single-cat-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.single-category-card .single-cat-pill {
+  display: none !important;
+}
