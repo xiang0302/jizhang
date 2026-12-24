@@ -1392,11 +1392,14 @@ function renderWealthAndCashflowTrends(bounds) {
         </linearGradient>
       </defs>
       ${gridLines}
+      <line id="netCrosshairLine" class="trend-crosshair-line" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" style="opacity:0;" />
       <path d="${areaPath}" fill="url(#netWorthAreaGrad)" />
       <path d="${linePath}" fill="none" stroke="#34A853" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
       ${nodesSvg}
-      ${pts.map((p, i) => `<rect class="trend-hit-area" x="${Math.max(padL - 6, p.x - netHitW / 2).toFixed(1)}" y="${padT}" width="${netHitW.toFixed(1)}" height="${plotH + 22}" fill="transparent" onclick="selectTrendPoint('net', ${i})" />`).join('')}
+      <circle id="netActiveOuter" class="trend-active-ring" cx="0" cy="0" r="10" style="opacity:0;" />
+      <circle id="netActiveDot" class="trend-active-dot" cx="0" cy="0" r="5" style="opacity:0;" />
     </svg>
+    <div id="netFloatTooltip" class="trend-float-tooltip hidden tabular-nums"></div>
   `;
 
   // --- 进账 vs 花销柱状图 ---
@@ -1433,23 +1436,100 @@ function renderWealthAndCashflowTrends(bounds) {
   cfHost.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="资金流入与支出对比图">
       ${cfGrid}
+      <rect id="cfActiveBand" class="trend-active-band" x="0" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH}" rx="6" style="opacity:0;" />
+      <line id="cfCrosshairLine" class="trend-crosshair-line" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" style="opacity:0;" />
       <line x1="${padL}" y1="${(padT + plotH).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH).toFixed(1)}" stroke="rgba(148,163,184,0.28)" />
       ${barsSvg}
-      ${cfSeries.map((s, i) => {
-        const x = padL + i * slotW;
-        return `<rect class="trend-hit-area" x="${x.toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH + 22}" fill="transparent" onclick="selectTrendPoint('cf', ${i})" />`;
-      }).join('')}
     </svg>
+    <div id="cfFloatTooltip" class="trend-float-tooltip hidden tabular-nums"></div>
   `;
 
   window.__latestNetTrendSeries = netSeries;
   window.__latestCfTrendSeries = cfSeries;
   window.__latestTrendSeries = netSeries;
-  selectTrendPoint('net', netSeries.length - 1);
-  selectTrendPoint('cf', cfSeries.length - 1);
+  window.__netTrendGeom = { W, H, padL, padR, padT, plotW, plotH, pts };
+  window.__cfTrendGeom = { W, H, padL, padR, padT, plotW, plotH, slotW, count: cfSeries.length };
+
+  attachTrendScrubbing(netHost, 'net');
+  attachTrendScrubbing(cfHost, 'cf');
+
+  // 初始高亮最新一期（不自动弹出浮窗，保持画面干净；点击或滑动手指立即弹出并跟随）
+  selectTrendPoint('net', netSeries.length - 1, false);
+  selectTrendPoint('cf', cfSeries.length - 1, false);
 }
 
-function selectTrendPoint(kind, idx) {
+function getNearestTrendIdxFromClientX(host, kind, clientX) {
+  const geom = kind === 'net' ? window.__netTrendGeom : window.__cfTrendGeom;
+  if (!geom) return 0;
+  const svg = host.querySelector('svg');
+  if (!svg) return 0;
+  const rect = svg.getBoundingClientRect();
+  if (!rect.width) return 0;
+  const svgX = ((clientX - rect.left) / rect.width) * geom.W;
+  if (kind === 'net') {
+    let best = 0;
+    let bestDist = Infinity;
+    geom.pts.forEach((p, i) => {
+      const d = Math.abs(p.x - svgX);
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    });
+    return best;
+  } else {
+    const raw = Math.floor((svgX - geom.padL) / geom.slotW);
+    return Math.max(0, Math.min(geom.count - 1, raw));
+  }
+}
+
+function attachTrendScrubbing(host, kind) {
+  if (!host) return;
+  let dragging = false;
+  let lastIdx = -1;
+
+  const handleAt = (clientX) => {
+    const idx = getNearestTrendIdxFromClientX(host, kind, clientX);
+    if (idx !== lastIdx) {
+      lastIdx = idx;
+      selectTrendPoint(kind, idx, true);
+    } else {
+      selectTrendPoint(kind, idx, true);
+    }
+  };
+
+  host.onpointerdown = (e) => {
+    dragging = true;
+    handleAt(e.clientX);
+  };
+  host.onpointermove = (e) => {
+    if (dragging || e.pointerType === 'mouse') {
+      handleAt(e.clientX);
+    }
+  };
+  host.onpointerup = () => {
+    dragging = false;
+  };
+  host.onpointercancel = () => {
+    dragging = false;
+  };
+  host.onpointerleave = (e) => {
+    dragging = false;
+    if (e.pointerType === 'mouse') {
+      const tip = document.getElementById(kind === 'net' ? 'netFloatTooltip' : 'cfFloatTooltip');
+      if (tip) tip.classList.add('hidden');
+    }
+  };
+}
+
+function positionTrendTooltip(tip, pctX) {
+  if (!tip) return;
+  const clamped = Math.max(18, Math.min(82, pctX));
+  tip.style.left = `${clamped.toFixed(1)}%`;
+  tip.classList.remove('hidden');
+}
+
+function selectTrendPoint(kind, idx, showFloat = false) {
   const series = kind === 'net'
     ? (window.__latestNetTrendSeries || window.__latestTrendSeries || [])
     : (window.__latestCfTrendSeries || window.__latestTrendSeries || []);
@@ -1457,10 +1537,49 @@ function selectTrendPoint(kind, idx) {
   const safeIdx = Math.max(0, Math.min(series.length - 1, idx));
   const cur = series[safeIdx];
   const prev = safeIdx > 0 ? series[safeIdx - 1] : null;
+
   if (kind === 'net') {
+    const geom = window.__netTrendGeom;
+    if (geom && geom.pts[safeIdx]) {
+      const p = geom.pts[safeIdx];
+      const line = document.getElementById('netCrosshairLine');
+      const outer = document.getElementById('netActiveOuter');
+      const dot = document.getElementById('netActiveDot');
+      if (line) {
+        line.setAttribute('x1', p.x.toFixed(1));
+        line.setAttribute('x2', p.x.toFixed(1));
+        line.style.opacity = showFloat ? '1' : '0';
+      }
+      if (outer) {
+        outer.setAttribute('cx', p.x.toFixed(1));
+        outer.setAttribute('cy', p.y.toFixed(1));
+        outer.style.opacity = showFloat ? '1' : '0';
+      }
+      if (dot) {
+        dot.setAttribute('cx', p.x.toFixed(1));
+        dot.setAttribute('cy', p.y.toFixed(1));
+        dot.style.opacity = showFloat ? '1' : '0';
+      }
+
+      const tip = document.getElementById('netFloatTooltip');
+      if (tip) {
+        if (showFloat) {
+          let subHtml = '';
+          if (prev) {
+            const d = cur.netWorth - prev.netWorth;
+            subHtml = `<span class="${d >= 0 ? 'text-asset' : 'text-debt'}">较上期 ${d >= 0 ? '+' : '-'}${formatMoney(Math.abs(d))}</span>`;
+          }
+          tip.innerHTML = `<div class="tft-title">${escapeHtml(cur.fullLabel || cur.label)}</div><div class="tft-val">${formatMoney(cur.netWorth)}</div>${subHtml ? `<div class="tft-sub">${subHtml}</div>` : ''}`;
+          positionTrendTooltip(tip, (p.x / geom.W) * 100);
+        } else {
+          tip.classList.add('hidden');
+        }
+      }
+    }
+
     const el = document.getElementById('netTrendReadout');
     if (!el) return;
-    let deltaHtml = '<span class="trend-readout-muted">点柱/点查看详情</span>';
+    let deltaHtml = '<span class="trend-readout-muted">左右滑动查看各期</span>';
     if (prev) {
       const d = cur.netWorth - prev.netWorth;
       const cls = d >= 0 ? 'text-asset' : 'text-debt';
@@ -1468,6 +1587,39 @@ function selectTrendPoint(kind, idx) {
     }
     el.innerHTML = `<span class="trend-readout-label">${escapeHtml(cur.fullLabel || cur.label)} 净资产</span><strong class="trend-readout-val">${formatMoney(cur.netWorth)}</strong>${deltaHtml}`;
   } else {
+    const geom = window.__cfTrendGeom;
+    if (geom) {
+      const bandX = geom.padL + safeIdx * geom.slotW;
+      const cx = bandX + geom.slotW / 2;
+      const band = document.getElementById('cfActiveBand');
+      const line = document.getElementById('cfCrosshairLine');
+      if (band) {
+        band.setAttribute('x', bandX.toFixed(1));
+        band.style.opacity = showFloat ? '1' : '0';
+      }
+      if (line) {
+        line.setAttribute('x1', cx.toFixed(1));
+        line.setAttribute('x2', cx.toFixed(1));
+        line.style.opacity = showFloat ? '0.65' : '0';
+      }
+
+      const tip = document.getElementById('cfFloatTooltip');
+      if (tip) {
+        if (showFloat) {
+          const net = cur.inflow - cur.expense;
+          tip.innerHTML = `
+            <div class="tft-title">${escapeHtml(cur.fullLabel || cur.label)}</div>
+            <div class="tft-row"><span style="color:#4285F4;">进</span><strong>+${formatMoney(cur.inflow)}</strong></div>
+            <div class="tft-row"><span style="color:#FBBC04;">出</span><strong>-${formatMoney(cur.expense)}</strong></div>
+            <div class="tft-row tft-net"><span class="${net >= 0 ? 'text-asset' : 'text-debt'}">结余</span><strong class="${net >= 0 ? 'text-asset' : 'text-debt'}">${net >= 0 ? '+' : '-'}${formatMoney(Math.abs(net))}</strong></div>
+          `;
+          positionTrendTooltip(tip, (cx / geom.W) * 100);
+        } else {
+          tip.classList.add('hidden');
+        }
+      }
+    }
+
     const el = document.getElementById('cfTrendReadout');
     if (!el) return;
     const net = cur.inflow - cur.expense;

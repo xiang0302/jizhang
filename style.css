@@ -2903,3 +2903,95 @@ button:active { transform: scale(0.96); }
 .in-pane-period-bar {
   margin: 0 0 12px 0;
 }
+
+/* v100: 趋势图跟手滑动准星与浮动气泡卡片 */
+.svg-trend-host {
+  position: relative;
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.trend-crosshair-line {
+  stroke: var(--text-muted);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.trend-active-ring {
+  fill: rgba(52, 168, 83, 0.22);
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.trend-active-dot {
+  fill: #FBBC04;
+  stroke: var(--bg-card);
+  stroke-width: 2;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.trend-active-band {
+  fill: rgba(66, 133, 244, 0.13);
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.trend-float-tooltip {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+  border-radius: 10px;
+  padding: 6px 9px;
+  min-width: 112px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.tft-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+  white-space: nowrap;
+}
+.tft-val {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.tft-sub {
+  font-size: 10.5px;
+  margin-top: 1px;
+  white-space: nowrap;
+}
+.tft-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.tft-row strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+.tft-net {
+  border-top: 1px dashed var(--border-color);
+  margin-top: 2px;
+  padding-top: 2px;
+}
+#cfTrendReadout {
+  font-size: 10.8px;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+  justify-content: space-between;
+}
