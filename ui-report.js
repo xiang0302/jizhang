@@ -137,6 +137,14 @@ function renderDetailView() {
       ? `${bounds.label}净积累 +${formatMoney(wc)}`
       : `${bounds.label}净变动 -${formatMoney(Math.abs(wc))}`;
     rateBigEl.textContent = `${metrics.savingsRate.toFixed(0)}%`;
+    const ringEl = document.getElementById('achScoreRingProgress');
+    if (ringEl) {
+      const circ = 2 * Math.PI * 28; // 175.93
+      const clamped = Math.max(0, Math.min(100, Number(metrics.savingsRate) || 0));
+      ringEl.setAttribute('stroke-dasharray', circ.toFixed(2));
+      ringEl.setAttribute('stroke-dashoffset', (circ * (1 - clamped / 100)).toFixed(2));
+      ringEl.setAttribute('stroke', clamped >= 30 ? '#34A853' : (clamped >= 10 ? '#4285F4' : (metrics.savingsRate < 0 ? '#EA4335' : '#FBBC04')));
+    }
 
     const medals = [];
     medals.push(`<span class="ach-medal-pill gold">LV.${milestone.level}</span>`);
@@ -217,11 +225,14 @@ function renderDetailView() {
       return { order: 0, label: '流动资金', cls: 'tag-liquid' };
     };
 
-    const sortedAccounts = [...snap.accountDetails].sort((a, b) => {
-      return getAccPoolMeta(a).order - getAccPoolMeta(b).order;
-    });
+    const groupDefs = [
+      { key: 0, title: '流动资金', dot: '#34A853', isDebt: false },
+      { key: 1, title: '投资持仓', dot: '#4285F4', isDebt: false },
+      { key: 2, title: '长期锁仓', dot: '#FBBC04', isDebt: false },
+      { key: 3, title: '负债账户', dot: '#EA4335', isDebt: true }
+    ];
 
-    detailAccEl.innerHTML = `<div class="acc-flat-list">` + sortedAccounts.map(acc => {
+    const renderAccRow = (acc) => {
       const meta = getAccPoolMeta(acc);
       const isDebt = acc.type === 'liability';
       const displayBal = isDebt
@@ -253,7 +264,6 @@ function renderDetailView() {
             <div class="acc-clean-left">
               <div class="acc-clean-name-line">
                 <span class="acc-clean-name">${escapeHtml(acc.name)}</span>
-                <span class="acc-cat-tag ${meta.cls}">${meta.label}</span>
                 <button type="button" class="acc-clean-action no-print" onclick="openInvestModal('${acc.id}')">更新现值</button>
               </div>
               <div class="acc-clean-sub tabular-nums">本金 ${formatMoney(cost)}${sharePctStr ? ` · 占 ${sharePctStr}` : ''}</div>
@@ -271,7 +281,6 @@ function renderDetailView() {
           <div class="acc-clean-left">
             <div class="acc-clean-name-line">
               <span class="acc-clean-name">${escapeHtml(acc.name)}</span>
-              <span class="acc-cat-tag ${meta.cls}">${meta.label}</span>
             </div>
             ${sharePctStr ? `<div class="acc-clean-sub tabular-nums">占总资产 ${sharePctStr}</div>` : ''}
           </div>
@@ -280,7 +289,29 @@ function renderDetailView() {
           </div>
         </div>
       `;
-    }).join('') + `</div>`;
+    };
+
+    const groupsHtml = groupDefs.map(def => {
+      const items = snap.accountDetails.filter(a => getAccPoolMeta(a).order === def.key);
+      if (items.length === 0) return '';
+      const subtotal = items.reduce((sum, a) => sum + (Number(a.currentBalance) || 0), 0);
+      const subText = def.isDebt
+        ? (subtotal > 0 ? '-' + formatMoney(subtotal) : '0.00')
+        : formatMoney(subtotal);
+      return `
+        <details class="acc-group-details" open>
+          <summary class="acc-group-summary">
+            <span class="acc-group-title"><i class="alloc-dot" style="background: ${def.dot};"></i>${def.title} <em class="acc-group-count">${items.length}</em></span>
+            <span class="acc-group-sub tabular-nums ${def.isDebt ? 'text-debt' : ''}">${subText}</span>
+          </summary>
+          <div class="acc-flat-list acc-group-body">
+            ${items.map(renderAccRow).join('')}
+          </div>
+        </details>
+      `;
+    }).join('');
+
+    detailAccEl.innerHTML = `<div class="acc-groups-wrap">${groupsHtml}</div>`;
   }
 
   const health = computeFinancialHealthMetrics(snap, metrics, bounds);
@@ -332,6 +363,38 @@ function renderDetailView() {
     growthEl.style.color = rate >= 0 ? 'var(--asset-green)' : 'var(--debt-red)';
   }
 
+  const setHealthPill = (id, text, cls) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = `health-status-pill ${cls}`;
+  };
+  if (health.runwayMonths === null) setHealthPill('healthPillRunway', '待测算', 'is-neutral');
+  else if (health.runwayMonths >= 6) setHealthPill('healthPillRunway', '充足', 'is-good');
+  else if (health.runwayMonths >= 3) setHealthPill('healthPillRunway', '稳健', 'is-warn');
+  else setHealthPill('healthPillRunway', '偏紧', 'is-risk');
+
+  setHealthPill('healthPillCash', metrics.netProfit >= 0 ? '正结余' : '净流出', metrics.netProfit >= 0 ? 'is-good' : 'is-warn');
+
+  if (prevSnap.netWorth === 0) setHealthPill('healthPillGrowth', '无基期', 'is-neutral');
+  else {
+    const gr = ((snap.netWorth - prevSnap.netWorth) / Math.abs(prevSnap.netWorth)) * 100;
+    setHealthPill('healthPillGrowth', gr > 0 ? '增长' : (gr === 0 ? '持平' : '回撤'), gr > 0 ? 'is-good' : (gr === 0 ? 'is-neutral' : 'is-risk'));
+  }
+
+  if (health.essentialRatio <= 50) setHealthPill('healthPillEss', '健康', 'is-good');
+  else if (health.essentialRatio <= 70) setHealthPill('healthPillEss', '适中', 'is-warn');
+  else setHealthPill('healthPillEss', '偏高', 'is-risk');
+
+  if (snap.totalDebt === 0) setHealthPill('healthPillCover', '零负债', 'is-good');
+  else if (Number(health.debtCoverRatio) >= 2) setHealthPill('healthPillCover', '安全', 'is-good');
+  else setHealthPill('healthPillCover', '注意', 'is-warn');
+
+  if (snap.totalDebt === 0) setHealthPill('healthPillDebt', '无债', 'is-good');
+  else if (snap.debtRatio <= 35) setHealthPill('healthPillDebt', '可控', 'is-warn');
+  else setHealthPill('healthPillDebt', '偏高', 'is-risk');
+  renderHealthVerdict(metrics, prevMetrics, snap, prevSnap, health, bounds);
+
   document.getElementById('detailTotalInflowBadge').textContent = `周期总流入: +${formatMoney(metrics.totalNewInflow)}`;
   renderFundSourcesDonut(metrics, snap);
 
@@ -341,6 +404,8 @@ function renderDetailView() {
   document.getElementById('detailTotalExpenseBadge').textContent = `总支出: ${formatMoney(metrics.totalExpense)}`;
   document.getElementById('donutCenterTotal').textContent = formatMoney(metrics.totalExpense);
   renderExpenseDonutChart(metrics, prevMetrics);
+  renderMomTopChanges(metrics, prevMetrics);
+  renderEssDisSplitCard(metrics, bounds);
 
   renderRichCashflowSection(metrics, prevMetrics, bounds);
   renderWealthAndCashflowTrends(bounds);
@@ -498,7 +563,7 @@ function renderFundSourcesDonut(metrics, snap) {
     const pct = ((seg.amount / totalInflow) * 100).toFixed(1);
     const shortType = seg.sourceType.includes('收入') ? '收入' : (seg.sourceType.includes('存入') ? '外部存入' : '流入');
     return `
-      <div class="source-legend-item">
+      <div class="source-legend-item is-clickable" data-cat-name="${escapeHtml(seg.name)}" onclick="toggleReportCatDrilldownFromEl(this, 'inflow')" title="点击查看本期明细">
         <div class="source-legend-top">
           <div class="source-legend-left">
             <span class="source-swatch" style="background: ${seg.color};"></span>
@@ -1171,7 +1236,7 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
       const pct = (item.amount / total) * 100;
       const barColor = item.subType === 'discretionary' ? '#FBBC04' : '#4285F4';
       return `
-        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-top: 6px;">
+        <div class="exp-cat-click-row" data-cat-name="${escapeHtml(item.name)}" onclick="toggleReportCatDrilldownFromEl(this, 'expense')" title="点击查看本期明细">
           <span>${escapeHtml(item.name)} <span style="color: var(--text-muted);">(${item.subType === 'discretionary' ? '非必要' : '维持'})</span></span>
           <span class="tabular-nums" style="font-weight: 600;">${formatMoney(item.amount)} · <span style="color: ${barColor};">${pct.toFixed(1)}%</span></span>
         </div>
@@ -1192,25 +1257,64 @@ function formatCompactAxisNum(num) {
   return `${sign}${abs.toFixed(0)}`;
 }
 
+let netTrendScope = '6';
+let cfTrendScope = '6';
+
+function setTrendChartScope(kind, scope) {
+  if (kind === 'net') {
+    netTrendScope = scope;
+  } else {
+    cfTrendScope = scope;
+  }
+  document.querySelectorAll(`.trend-seg-btn[data-kind="${kind}"]`).forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.scope === scope);
+  });
+  const bounds = window.__latestReportBounds || (typeof getReportBounds === 'function' ? getReportBounds() : null);
+  if (bounds) {
+    renderWealthAndCashflowTrends(bounds);
+  }
+}
+
+function resolveTrendSeriesForScope(bounds, scope) {
+  if (scope === 'year') {
+    return {
+      series: computeWealthTrendSeries({ ...bounds, mode: 'year' }, 6),
+      unitWord: '年',
+      countLabel: '近6年'
+    };
+  }
+  const count = scope === '12' ? 12 : 6;
+  const unitWord = bounds.mode === 'year' ? '年' : (bounds.mode === 'week' ? '周' : '月');
+  return {
+    series: computeWealthTrendSeries(bounds, count),
+    unitWord,
+    countLabel: `近${count}${unitWord}`
+  };
+}
+
 function renderWealthAndCashflowTrends(bounds) {
-  const series = computeWealthTrendSeries(bounds, 6);
+  window.__latestReportBounds = bounds;
+  const netMeta = resolveTrendSeriesForScope(bounds, netTrendScope);
+  const cfMeta = resolveTrendSeriesForScope(bounds, cfTrendScope);
+  const netSeries = netMeta.series;
+  const cfSeries = cfMeta.series;
+
   const titleEl = document.getElementById('detailTrendTitle');
   const badgeEl = document.getElementById('detailTrendSummaryBadge');
   const netHost = document.getElementById('netWorthTrendChart');
   const cfHost = document.getElementById('cashflowBarTrendChart');
 
-  if (!netHost || !cfHost || series.length === 0) return;
+  if (!netHost || !cfHost || netSeries.length === 0 || cfSeries.length === 0) return;
 
-  const unitWord = bounds.mode === 'year' ? '年' : (bounds.mode === 'week' ? '周' : '月');
   if (titleEl) {
-    titleEl.textContent = `净资产爬坡与收支对比 (近6${unitWord})`;
+    titleEl.textContent = `净资产走势与收支对比`;
   }
 
-  const firstNet = series[0].netWorth;
-  const lastNet = series[series.length - 1].netWorth;
+  const firstNet = netSeries[0].netWorth;
+  const lastNet = netSeries[netSeries.length - 1].netWorth;
   const spanDelta = Number((lastNet - firstNet).toFixed(2));
   if (badgeEl) {
-    badgeEl.textContent = `近6${unitWord}净资产变动 ${spanDelta >= 0 ? '+' : '-'}${formatMoney(Math.abs(spanDelta))}`;
+    badgeEl.textContent = `${netMeta.countLabel}净增 ${spanDelta >= 0 ? '+' : '-'}${formatMoney(Math.abs(spanDelta))}`;
   }
 
   const W = 340, H = 165;
@@ -1218,24 +1322,21 @@ function renderWealthAndCashflowTrends(bounds) {
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
-  const netVals = series.map(s => s.netWorth);
+  // --- 净资产折线图 ---
+  const netVals = netSeries.map(s => s.netWorth);
   let minVal = Math.min(...netVals, 0);
   let maxVal = Math.max(...netVals, 100);
-  if (minVal === maxVal) {
-    maxVal = minVal + 100;
-  }
+  if (minVal === maxVal) maxVal = minVal + 100;
   const rangeVal = maxVal - minVal;
 
-  const getX = (idx) => {
-    if (series.length === 1) return padL + plotW / 2;
-    return padL + (idx / (series.length - 1)) * plotW;
+  const getNetX = (idx) => {
+    if (netSeries.length === 1) return padL + plotW / 2;
+    return padL + (idx / (netSeries.length - 1)) * plotW;
   };
-  const getY = (val) => {
-    return padT + (1 - (val - minVal) / rangeVal) * plotH;
-  };
+  const getNetY = (val) => padT + (1 - (val - minVal) / rangeVal) * plotH;
 
-  const zeroY = Math.min(padT + plotH, Math.max(padT, getY(0)));
-  const pts = series.map((s, i) => ({ x: getX(i), y: getY(s.netWorth), item: s }));
+  const zeroY = Math.min(padT + plotH, Math.max(padT, getNetY(0)));
+  const pts = netSeries.map((s, i) => ({ x: getNetX(i), y: getNetY(s.netWorth), item: s }));
   const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
   const areaPath = pts.length > 0
     ? `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${zeroY.toFixed(1)} L ${pts[0].x.toFixed(1)} ${zeroY.toFixed(1)} Z`
@@ -1250,14 +1351,18 @@ function renderWealthAndCashflowTrends(bounds) {
     `;
   }).join('');
 
+  const netDense = pts.length > 8;
+  const netHitW = Math.max(20, Math.min(48, plotW / pts.length));
   const nodesSvg = pts.map((p, i) => {
     const isCurrent = i === pts.length - 1;
-    const rDot = isCurrent ? 4.5 : 3.2;
+    const showVal = !netDense || isCurrent || i === 0 || i % 3 === 0;
+    const showLbl = !netDense || isCurrent || i % 2 === 0;
+    const rDot = isCurrent ? 4.5 : (netDense ? 2.6 : 3.2);
     const fillDot = isCurrent ? 'var(--google-yellow)' : 'var(--google-green)';
     return `
       <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rDot}" fill="${fillDot}" stroke="var(--bg-card)" stroke-width="1.5" />
-      <text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" text-anchor="middle" fill="${isCurrent ? 'var(--gold-accent-text)' : 'var(--text-primary)'}" font-size="8.5" font-weight="${isCurrent ? '800' : '600'}">${formatCompactAxisNum(p.item.netWorth)}</text>
-      <text x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? 'var(--asset-green)' : 'var(--text-secondary)'}" font-size="9.5" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(p.item.label)}</text>
+      ${showVal ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" text-anchor="middle" fill="${isCurrent ? 'var(--gold-accent-text)' : 'var(--text-primary)'}" font-size="${netDense ? '7.5' : '8.5'}" font-weight="${isCurrent ? '800' : '600'}">${formatCompactAxisNum(p.item.netWorth)}</text>` : ''}
+      ${showLbl ? `<text x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? 'var(--asset-green)' : 'var(--text-secondary)'}" font-size="${netDense ? '8' : '9.5'}" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(p.item.label)}</text>` : ''}
     `;
   }).join('');
 
@@ -1273,15 +1378,15 @@ function renderWealthAndCashflowTrends(bounds) {
       <path d="${areaPath}" fill="url(#netWorthAreaGrad)" />
       <path d="${linePath}" fill="none" stroke="#34A853" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
       ${nodesSvg}
+      ${pts.map((p, i) => `<rect class="trend-hit-area" x="${Math.max(padL - 6, p.x - netHitW / 2).toFixed(1)}" y="${padT}" width="${netHitW.toFixed(1)}" height="${plotH + 22}" fill="transparent" onclick="selectTrendPoint('net', ${i})" />`).join('')}
     </svg>
   `;
 
-  const maxCf = Math.max(
-    ...series.map(s => Math.max(s.inflow, s.expense)),
-    100
-  );
-  const slotW = plotW / series.length;
-  const barW = Math.min(11, Math.max(5, slotW * 0.28));
+  // --- 进账 vs 花销柱状图 ---
+  const maxCf = Math.max(...cfSeries.map(s => Math.max(s.inflow, s.expense)), 100);
+  const slotW = plotW / cfSeries.length;
+  const barW = Math.min(11, Math.max(3.5, slotW * 0.28));
+  const cfDense = cfSeries.length > 8;
 
   const cfGrid = [0, 0.5, 1].map(ratio => {
     const yPos = padT + ratio * plotH;
@@ -1292,18 +1397,19 @@ function renderWealthAndCashflowTrends(bounds) {
     `;
   }).join('');
 
-  const barsSvg = series.map((s, i) => {
+  const barsSvg = cfSeries.map((s, i) => {
     const cx = padL + i * slotW + slotW / 2;
     const inH = Math.max(1.5, (s.inflow / maxCf) * plotH);
     const exH = Math.max(1.5, (s.expense / maxCf) * plotH);
     const inY = padT + plotH - inH;
     const exY = padT + plotH - exH;
-    const isCurrent = i === series.length - 1;
+    const isCurrent = i === cfSeries.length - 1;
+    const showLbl = !cfDense || isCurrent || i % 2 === 0;
 
     return `
-      <rect x="${(cx - barW - 1).toFixed(1)}" y="${(s.inflow > 0 ? inY : padT + plotH).toFixed(1)}" width="${barW}" height="${(s.inflow > 0 ? inH : 0).toFixed(1)}" rx="2" fill="#60A5FA" opacity="${s.inflow > 0 ? '0.92' : '0.15'}" />
-      <rect x="${(cx + 1).toFixed(1)}" y="${(s.expense > 0 ? exY : padT + plotH).toFixed(1)}" width="${barW}" height="${(s.expense > 0 ? exH : 0).toFixed(1)}" rx="2" fill="#FBBF24" opacity="${s.expense > 0 ? '0.92' : '0.15'}" />
-      <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? 'var(--brand-primary)' : 'var(--text-secondary)'}" font-size="9.5" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(s.label)}</text>
+      <rect x="${(cx - barW - 0.8).toFixed(1)}" y="${(s.inflow > 0 ? inY : padT + plotH).toFixed(1)}" width="${barW.toFixed(1)}" height="${(s.inflow > 0 ? inH : 0).toFixed(1)}" rx="1.8" fill="#4285F4" opacity="${s.inflow > 0 ? '0.92' : '0.15'}" />
+      <rect x="${(cx + 0.8).toFixed(1)}" y="${(s.expense > 0 ? exY : padT + plotH).toFixed(1)}" width="${barW.toFixed(1)}" height="${(s.expense > 0 ? exH : 0).toFixed(1)}" rx="1.8" fill="#FBBC04" opacity="${s.expense > 0 ? '0.92' : '0.15'}" />
+      ${showLbl ? `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? 'var(--brand-primary)' : 'var(--text-secondary)'}" font-size="${cfDense ? '8' : '9.5'}" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(s.label)}</text>` : ''}
     `;
   }).join('');
 
@@ -1312,8 +1418,44 @@ function renderWealthAndCashflowTrends(bounds) {
       ${cfGrid}
       <line x1="${padL}" y1="${(padT + plotH).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH).toFixed(1)}" stroke="rgba(148,163,184,0.28)" />
       ${barsSvg}
+      ${cfSeries.map((s, i) => {
+        const x = padL + i * slotW;
+        return `<rect class="trend-hit-area" x="${x.toFixed(1)}" y="${padT}" width="${slotW.toFixed(1)}" height="${plotH + 22}" fill="transparent" onclick="selectTrendPoint('cf', ${i})" />`;
+      }).join('')}
     </svg>
   `;
+
+  window.__latestNetTrendSeries = netSeries;
+  window.__latestCfTrendSeries = cfSeries;
+  window.__latestTrendSeries = netSeries;
+  selectTrendPoint('net', netSeries.length - 1);
+  selectTrendPoint('cf', cfSeries.length - 1);
+}
+
+function selectTrendPoint(kind, idx) {
+  const series = kind === 'net'
+    ? (window.__latestNetTrendSeries || window.__latestTrendSeries || [])
+    : (window.__latestCfTrendSeries || window.__latestTrendSeries || []);
+  if (!series.length) return;
+  const safeIdx = Math.max(0, Math.min(series.length - 1, idx));
+  const cur = series[safeIdx];
+  const prev = safeIdx > 0 ? series[safeIdx - 1] : null;
+  if (kind === 'net') {
+    const el = document.getElementById('netTrendReadout');
+    if (!el) return;
+    let deltaHtml = '<span class="trend-readout-muted">点柱/点查看详情</span>';
+    if (prev) {
+      const d = cur.netWorth - prev.netWorth;
+      const cls = d >= 0 ? 'text-asset' : 'text-debt';
+      deltaHtml = `<span class="${cls}">较上期 ${d >= 0 ? '+' : '-'}${formatMoney(Math.abs(d))}</span>`;
+    }
+    el.innerHTML = `<span class="trend-readout-label">${escapeHtml(cur.fullLabel || cur.label)} 净资产</span><strong class="trend-readout-val">${formatMoney(cur.netWorth)}</strong>${deltaHtml}`;
+  } else {
+    const el = document.getElementById('cfTrendReadout');
+    if (!el) return;
+    const net = cur.inflow - cur.expense;
+    el.innerHTML = `<span class="trend-readout-label">${escapeHtml(cur.fullLabel || cur.label)}</span><span style="color: var(--brand-primary);">进 +${formatMoney(cur.inflow)}</span><span style="color: var(--gold-accent-text);">出 -${formatMoney(cur.expense)}</span><strong class="${net >= 0 ? 'text-asset' : 'text-debt'}">${net >= 0 ? '+' : '-'}${formatMoney(Math.abs(net))}</strong>`;
+  }
 }
 
 let expandedCashflowRowKey = null;
@@ -1647,3 +1789,347 @@ function setCashflowDonutTab(mode) {
   if (badgeInf) badgeInf.classList.toggle('hidden', valid !== 'inflow');
 }
 
+
+
+// ==================== v92: 分类下钻查看流水 & 环比涨跌 Top 3 ====================
+let activeDrilldownCat = { expense: null, inflow: null };
+
+function closeReportCatDrilldown(kind) {
+  activeDrilldownCat[kind] = null;
+  const box = document.getElementById(kind === 'expense' ? 'expenseDrilldownBox' : 'inflowDrilldownBox');
+  if (box) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+  }
+  const scope = kind === 'expense' ? '.exp-cat-click-row' : '#fundSourcesDonutWrap .source-legend-item';
+  document.querySelectorAll(scope).forEach(el => el.classList.remove('is-selected'));
+}
+
+function toggleReportCatDrilldownFromEl(el, kind) {
+  const catName = el ? el.getAttribute('data-cat-name') : null;
+  if (!catName) return;
+  if (activeDrilldownCat[kind] === catName) {
+    closeReportCatDrilldown(kind);
+    return;
+  }
+  activeDrilldownCat[kind] = catName;
+  const scope = kind === 'expense' ? '.exp-cat-click-row' : '#fundSourcesDonutWrap .source-legend-item';
+  document.querySelectorAll(scope).forEach(node => {
+    node.classList.toggle('is-selected', node.getAttribute('data-cat-name') === catName);
+  });
+  renderReportCatDrilldown(kind, catName);
+}
+
+function renderReportCatDrilldown(kind, catName) {
+  const box = document.getElementById(kind === 'expense' ? 'expenseDrilldownBox' : 'inflowDrilldownBox');
+  const bounds = window.__latestReportBounds;
+  if (!box || !bounds) return;
+
+  const isOther = catName.startsWith('其他来源 (');
+  const matched = (appState.transactions || []).filter(tx => {
+    if (!tx.date || tx.date < bounds.startStr || tx.date > bounds.endStr) return false;
+    const catObj = (appState.categories || []).find(c => c.id === tx.categoryId);
+    const txCatName = catObj ? catObj.name : (tx.categoryNameSnapshot || '已删除项目');
+    if (kind === 'expense') {
+      return tx.kind === 'expense' && txCatName === catName;
+    }
+    const isInflow = tx.kind === 'income' || (tx.kind === 'deposit' && tx.sourceMode !== 'internal');
+    if (!isInflow) return false;
+    return isOther ? true : txCatName === catName;
+  }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+  const total = matched.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const rowsHtml = matched.length === 0
+    ? `<div class="cat-drilldown-empty">本期暂无「${escapeHtml(catName)}」明细记录</div>`
+    : matched.slice(0, 20).map(tx => {
+        const acc = (appState.accounts || []).find(a => a.id === tx.accountId);
+        const accName = acc ? acc.name : (tx.accountNameSnapshot || '未知账户');
+        const noteText = tx.note ? ` · ${escapeHtml(tx.note)}` : '';
+        const sign = kind === 'expense' ? '-' : '+';
+        const cls = kind === 'expense' ? 'text-debt' : 'text-asset';
+        return `
+          <div class="cat-drilldown-row">
+            <div class="cat-drilldown-meta">
+              <span class="cat-drilldown-date">${escapeHtml(tx.date.slice(5))}</span>
+              <span class="cat-drilldown-desc">${escapeHtml(accName)}${noteText}</span>
+            </div>
+            <strong class="cat-drilldown-amt ${cls}">${sign}${formatMoney(tx.amount)}</strong>
+          </div>
+        `;
+      }).join('');
+
+  box.innerHTML = `
+    <div class="cat-drilldown-head">
+      <span><strong>${escapeHtml(catName)}</strong> · ${matched.length}笔 (${kind === 'expense' ? '-' : '+'}${formatMoney(total)})</span>
+      <button type="button" class="cat-drilldown-close" onclick="closeReportCatDrilldown('${kind}')" aria-label="收起明细">×</button>
+    </div>
+    <div class="cat-drilldown-list">${rowsHtml}</div>
+    ${matched.length > 20 ? `<div class="cat-drilldown-empty">仅展示最近 20 笔</div>` : ''}
+  `;
+  box.classList.remove('hidden');
+}
+
+function renderMomTopChanges(metrics, prevMetrics) {
+  const body = document.getElementById('momTopChangesBody');
+  const hint = document.getElementById('momTopChangesHint');
+  if (!body) return;
+
+  if (!prevMetrics) {
+    if (hint) hint.textContent = '暂无上期基数';
+    body.innerHTML = `<div class="cat-drilldown-empty" style="grid-column: 1 / -1;">暂无上期支出数据，无法计算环比涨跌。</div>`;
+    return;
+  }
+
+  const currMap = new Map((metrics.expenseByCategory || []).map(c => [c.name, Number(c.amount) || 0]));
+  const prevMap = new Map((prevMetrics.expenseByCategory || []).map(c => [c.name, Number(c.amount) || 0]));
+  const allNames = new Set([...currMap.keys(), ...prevMap.keys()]);
+
+  const diffs = [];
+  allNames.forEach(name => {
+    const curr = currMap.get(name) || 0;
+    const prev = prevMap.get(name) || 0;
+    const delta = Number((curr - prev).toFixed(2));
+    if (Math.abs(delta) >= 0.01) {
+      diffs.push({ name, curr, prev, delta });
+    }
+  });
+
+  const upList = diffs.filter(d => d.delta > 0).sort((a, b) => b.delta - a.delta).slice(0, 3);
+  const downList = diffs.filter(d => d.delta < 0).sort((a, b) => a.delta - b.delta).slice(0, 3);
+
+  if (hint) hint.textContent = `较上期共 ${diffs.length} 项变化`;
+
+  const renderCol = (title, items, isUp) => {
+    const badgeCls = isUp ? 'is-up' : 'is-down';
+    const content = items.length === 0
+      ? `<div class="mom-top-empty">${isUp ? '本期无新增上涨项' : '本期无明显节省项'}</div>`
+      : items.map(it => `
+          <div class="mom-top-item">
+            <span class="mom-top-name">${escapeHtml(it.name)}</span>
+            <span class="mom-top-delta ${badgeCls}">${isUp ? '+' : '-'}${formatMoney(Math.abs(it.delta))}</span>
+          </div>
+        `).join('');
+    return `
+      <div class="mom-top-col">
+        <div class="mom-top-col-head ${badgeCls}">${title}</div>
+        ${content}
+      </div>
+    `;
+  };
+
+  body.innerHTML = renderCol('涨得最多', upList, true) + renderCol('省得最多', downList, false);
+}
+
+
+// ==================== v93: 刚性 vs 弹性支出拆解与 30% 测算 ====================
+function renderEssDisSplitCard(metrics, bounds) {
+  const body = document.getElementById('essDisSplitBody');
+  const badge = document.getElementById('essDisSplitBadge');
+  if (!body) return;
+
+  const ess = Number(metrics.essentialExpense) || 0;
+  const dis = Number(metrics.discretionaryExpense) || 0;
+  const total = ess + dis;
+
+  if (total <= 0) {
+    if (badge) badge.textContent = '暂无支出';
+    body.innerHTML = `<div class="cat-drilldown-empty">本期暂无支出记录，记账后自动拆解刚性与弹性占比。</div>`;
+    return;
+  }
+
+  const essPct = (ess / total) * 100;
+  const disPct = (dis / total) * 100;
+  const save30 = dis * 0.30;
+  const mode = (bounds && bounds.mode) ? bounds.mode : 'month';
+
+  let equivText = '';
+  if (mode === 'month') {
+    equivText = `约合每年多存 +${formatMoney(save30 * 12)}`;
+  } else if (mode === 'year') {
+    equivText = `约合每月多存 +${formatMoney(save30 / 12)}`;
+  } else {
+    equivText = `约合每月多存 +${formatMoney(save30 * 4.33)}`;
+  }
+
+  const inflow = Number(metrics.totalNewInflow) || 0;
+  let rateShiftHtml = '';
+  if (inflow > 0 && save30 > 0) {
+    const curRate = ((inflow - total) / inflow) * 100;
+    const newRate = ((inflow - (total - save30)) / inflow) * 100;
+    rateShiftHtml = `<span class="ess-sim-rate">储蓄率 ${curRate.toFixed(1)}% → <strong>${newRate.toFixed(1)}%</strong></span>`;
+  }
+
+  if (badge) {
+    badge.textContent = disPct <= 30 ? '克制稳健' : (disPct <= 50 ? '适中可控' : '弹性偏高');
+  }
+
+  body.innerHTML = `
+    <div class="ess-split-meta">
+      <div class="ess-split-pill">
+        <i class="ess-dot is-ess"></i>
+        <span>刚性支出</span>
+        <strong>${formatMoney(ess)}</strong>
+        <span class="ess-pct">${essPct.toFixed(1)}%</span>
+      </div>
+      <div class="ess-split-pill">
+        <i class="ess-dot is-dis"></i>
+        <span>弹性支出</span>
+        <strong>${formatMoney(dis)}</strong>
+        <span class="ess-pct">${disPct.toFixed(1)}%</span>
+      </div>
+    </div>
+    <div class="ess-split-track" role="img" aria-label="刚性与弹性支出比例条">
+      <div class="ess-split-seg is-ess" style="width: ${essPct.toFixed(1)}%;"></div>
+      <div class="ess-split-seg is-dis" style="width: ${disPct.toFixed(1)}%;"></div>
+    </div>
+    <div class="ess-sim-box">
+      ${dis > 0
+        ? `<div class="ess-sim-main">如果少花 <strong>30%</strong> 弹性支出，本期可多存 <strong class="text-asset">+${formatMoney(save30)}</strong></div>
+           <div class="ess-sim-sub"><span>${equivText}</span>${rateShiftHtml}</div>`
+        : `<div class="ess-sim-main">本期弹性支出为 0，全部为刚性必要开支。</div>`}
+    </div>
+  `;
+}
+
+
+// ==================== v94: 一句式体检结论 & 一键复制本期文字摘要 ====================
+function renderHealthVerdict(metrics, prevMetrics, snap, prevSnap, health, bounds) {
+  window.__latestReportSummaryData = { metrics, prevMetrics, snap, prevSnap, health, bounds };
+
+  const tagEl = document.getElementById('healthVerdictTag');
+  const textEl = document.getElementById('healthVerdictText');
+  const tipsEl = document.getElementById('healthVerdictTips');
+  if (!tagEl || !textEl || !tipsEl) return;
+
+  const parts = [];
+  const tips = [];
+  let riskScore = 0;
+
+  if (metrics.netProfit >= 0) {
+    parts.push(`现金流呈正结余`);
+  } else {
+    parts.push(`本期出现净流出`);
+    riskScore += 2;
+    tips.push(`优先回看「收支 → 环比涨跌榜」，定位本月上涨最多的支出项。`);
+  }
+
+  if (snap.totalDebt === 0) {
+    parts.push(`零负债`);
+  } else {
+    const debtRatio = snap.totalAssets > 0 ? (snap.totalDebt / snap.totalAssets) * 100 : 100;
+    if (debtRatio <= 35) {
+      parts.push(`负债率可控（${debtRatio.toFixed(1)}%）`);
+    } else {
+      parts.push(`负债偏高（${debtRatio.toFixed(1)}%）`);
+      riskScore += 2;
+      tips.push(`建议把每月新增结余优先用于偿还高息负债，降低杠杆压力。`);
+    }
+  }
+
+  if (health.runwayMonths !== null) {
+    if (health.runwayMonths >= 6) {
+      parts.push(`应急储备充足（${health.runwayMonths.toFixed(1)}个月）`);
+    } else if (health.runwayMonths >= 3) {
+      parts.push(`应急储备稳健（${health.runwayMonths.toFixed(1)}个月）`);
+      riskScore += 1;
+      tips.push(`流动资金可继续稳步补充至 6 个月以上支出，抗风险更从容。`);
+    } else {
+      parts.push(`应急储备偏紧（${health.runwayMonths.toFixed(1)}个月）`);
+      riskScore += 2;
+      tips.push(`当前流动资金覆盖不足 3 个月，暂缓新增锁仓或高波动投资，先补齐安全垫。`);
+    }
+  }
+
+  const totalExp = Number(metrics.totalExpense) || 0;
+  const disExp = Number(metrics.discretionaryExpense) || 0;
+  const disPct = totalExp > 0 ? (disExp / totalExp) * 100 : 0;
+  if (disPct > 45 && totalExp > 0) {
+    riskScore += 1;
+    tips.push(`弹性支出占总支出 ${disPct.toFixed(1)}%，若减少 30% 可多留存 ${formatMoney(disExp * 0.3)}。`);
+  }
+
+  if (prevMetrics && Number(prevMetrics.totalExpense) > 0) {
+    const expDeltaPct = ((totalExp - prevMetrics.totalExpense) / prevMetrics.totalExpense) * 100;
+    if (expDeltaPct >= 20) {
+      parts.push(`但支出较上期上升 ${expDeltaPct.toFixed(0)}%`);
+      riskScore += 1;
+    } else if (expDeltaPct <= -15) {
+      parts.push(`且支出较上期下降 ${Math.abs(expDeltaPct).toFixed(0)}%`);
+    }
+  }
+
+  if (tips.length === 0) {
+    tips.push(`各项核心指标处于健康区间，保持当前储蓄与记账节奏即可。`);
+  }
+
+  let statusLabel = '健康稳健';
+  let statusCls = 'is-good';
+  if (riskScore >= 3) {
+    statusLabel = '需重点关注';
+    statusCls = 'is-risk';
+  } else if (riskScore >= 1) {
+    statusLabel = '总体良好';
+    statusCls = 'is-warn';
+  }
+
+  tagEl.textContent = statusLabel;
+  tagEl.className = `health-verdict-tag ${statusCls}`;
+  textEl.textContent = parts.join('，') + '。';
+  tipsEl.innerHTML = tips.map(t => `<div class="health-verdict-tip-item">• ${escapeHtml(t)}</div>`).join('');
+}
+
+function copyReportSummary() {
+  const data = window.__latestReportSummaryData;
+  if (!data) return;
+  const { metrics, snap, health, bounds } = data;
+  const periodLabel = (bounds && bounds.label) ? bounds.label : '本期';
+  const inflow = Number(metrics.totalNewInflow) || 0;
+  const exp = Number(metrics.totalExpense) || 0;
+  const net = Number(metrics.netProfit) || 0;
+  const savingsRate = inflow > 0 ? ((net / inflow) * 100).toFixed(1) + '%' : '—';
+  const runwayText = health.runwayMonths !== null ? `${health.runwayMonths.toFixed(1)} 个月` : '待测算';
+
+  const lines = [
+    `【智简账本 · ${periodLabel} 资产摘要】`,
+    `净资产：${formatMoney(snap.netWorth)}`,
+    `总资产：${formatMoney(snap.totalAssets)} ｜ 总负债：${formatMoney(snap.totalDebt)}`,
+    `本期进账：+${formatMoney(inflow)}`,
+    `本期支出：-${formatMoney(exp)}`,
+    `本期结余：${net >= 0 ? '+' : '-'}${formatMoney(Math.abs(net))}`,
+    `储蓄率：${savingsRate} ｜ 安全垫：${runwayText}`
+  ];
+  const text = lines.join('\n');
+
+  const onSuccess = () => {
+    if (typeof showToast === 'function') {
+      showToast('已复制本期文字摘要');
+    }
+    const btn = document.getElementById('btnCopyReportSummary');
+    if (btn) {
+      const oldHtml = btn.innerHTML;
+      btn.textContent = '已复制 ✓';
+      setTimeout(() => { btn.innerHTML = oldHtml; }, 1800);
+    }
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(onSuccess).catch(() => fallbackCopyText(text, onSuccess));
+  } else {
+    fallbackCopyText(text, onSuccess);
+  }
+}
+
+function fallbackCopyText(text, cb) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+    if (cb) cb();
+  } catch (e) {}
+  document.body.removeChild(ta);
+}
