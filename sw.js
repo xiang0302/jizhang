@@ -1,5 +1,5 @@
 /* sw.js — 智简账本轻量 PWA Service Worker (网络优先，仅处理同源请求) */
-const CACHE_NAME = 'zhijian-ledger-pwa-v71';
+const CACHE_NAME = 'zhijian-ledger-pwa-v72';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

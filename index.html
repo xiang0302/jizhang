@@ -9,10 +9,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=71" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=71" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=71" />
-  <link rel="stylesheet" href="style.css?v=71" />
+  <link rel="manifest" href="manifest.json?v=72" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=72" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=72" />
+  <link rel="stylesheet" href="style.css?v=72" />
 </head>
 <body>
 
@@ -633,6 +633,37 @@
             提示：可直接修改上方的“起始金额”，或修改此处实际余额自动反算起始金额。
           </div>
         </div>
+        <!-- 定期存款专属字段（仅添加/编辑定存账户时显示） -->
+        <div id="fdFieldsGroup" class="hidden fd-fields-box">
+          <div class="fd-fields-title">定期存款参数（选填，用于自动计算预计利息与到期提醒）</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label class="form-label">年利率 p.a. (%)</label>
+              <input type="number" step="0.01" min="0" max="100" inputmode="decimal" id="fdRateInput" class="form-control tabular-nums" placeholder="如 3.85" oninput="updateFdInterestPreview()" />
+            </div>
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label class="form-label">存期 (月)</label>
+              <input type="number" step="1" min="1" max="120" inputmode="numeric" id="fdTenureInput" class="form-control tabular-nums" placeholder="如 6 / 12" oninput="onFdTenureOrStartChange()" />
+            </div>
+          </div>
+          <div class="fd-tenure-chips">
+            <button type="button" class="fab-date-chip" onclick="setFdTenureQuick(1)">1个月</button>
+            <button type="button" class="fab-date-chip" onclick="setFdTenureQuick(3)">3个月</button>
+            <button type="button" class="fab-date-chip" onclick="setFdTenureQuick(6)">6个月</button>
+            <button type="button" class="fab-date-chip" onclick="setFdTenureQuick(12)">12个月</button>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+            <div class="form-group" style="margin-bottom: 8px;">
+              <label class="form-label">起存日期</label>
+              <input type="date" id="fdStartDateInput" class="form-control tabular-nums" onchange="onFdTenureOrStartChange()" />
+            </div>
+            <div class="form-group" style="margin-bottom: 8px;">
+              <label class="form-label">到期日期</label>
+              <input type="date" id="fdMaturityDateInput" class="form-control tabular-nums" onchange="updateFdInterestPreview()" />
+            </div>
+          </div>
+          <div id="fdInterestPreview" class="fd-interest-preview tabular-nums"></div>
+        </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" onclick="closeModal('accountModal')">取消</button>
           <button type="submit" class="btn btn-primary">确认保存</button>
@@ -744,12 +775,17 @@
         </div>
         <div class="form-group">
           <label class="form-label">当前现值（持仓市值）</label>
-          <input type="number" step="0.01" min="0" id="invValueInput" class="form-control amount-input-hero tabular-nums" placeholder="0.00" required />
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">入金之后，记得回来更新一次现值，盈亏才准确。</div>
+          <input type="number" step="0.01" min="0" inputmode="decimal" id="invValueInput" class="form-control amount-input-hero tabular-nums" placeholder="0.00" oninput="updateInvestLivePreview()" required />
+          <div id="invLivePreview" class="inv-live-preview tabular-nums hidden"></div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">入金或转出之后，回来更新一次现值，盈亏和涨跌都会自动计算。</div>
         </div>
         <div class="form-group">
           <label class="form-label">现值日期</label>
-          <input type="date" id="invDateInput" class="form-control tabular-nums" required />
+          <input type="date" id="invDateInput" class="form-control tabular-nums" onchange="updateInvestLivePreview()" required />
+        </div>
+        <div id="invHistoryWrap" class="inv-history-wrap hidden">
+          <div class="inv-history-head">最近现值记录</div>
+          <div id="invHistoryList" class="inv-history-list tabular-nums"></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" onclick="closeModal('investModal')">取消</button>
@@ -1238,15 +1274,15 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=71"></script>
-  <script src="ui-home.js?v=71"></script>
-  <script src="ui-report.js?v=71"></script>
-  <script src="ui-modals.js?v=71"></script>
-  <script type="module" src="cloud.js?v=71"></script>
+  <script src="finance.js?v=72"></script>
+  <script src="ui-home.js?v=72"></script>
+  <script src="ui-report.js?v=72"></script>
+  <script src="ui-modals.js?v=72"></script>
+  <script type="module" src="cloud.js?v=72"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=71').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=72').catch(function () {});
       });
     }
   </script>

@@ -375,6 +375,119 @@ function hasInvestValueStale(acc) {
 }
 
 
+
+/* ==========================================================================
+   定存 (FD) 利息与到期计算引擎（单利按日/365，无日期时按月数/12，兼容旧账户）
+   ========================================================================== */
+function parseDateUTC(dateStr) {
+  if (!dateStr || typeof dateStr !== 'string') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!m) return null;
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+function daysBetweenISO(fromStr, toStr) {
+  const a = parseDateUTC(fromStr);
+  const b = parseDateUTC(toStr);
+  if (a === null || b === null) return null;
+  return Math.round((b - a) / 86400000);
+}
+
+function addMonthsISO(dateStr, months) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((dateStr || '').trim());
+  const addM = Number(months);
+  if (!m || !isFinite(addM) || addM <= 0) return '';
+  const y = Number(m[1]);
+  const mo = Number(m[2]) - 1 + Math.round(addM);
+  const d = Number(m[3]);
+  const targetYear = y + Math.floor(mo / 12);
+  const targetMonth = ((mo % 12) + 12) % 12;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(d, lastDay);
+  return `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
+function computeFdMetrics(acc, todayStr = getTodayISO()) {
+  const principal = Number((acc && acc.currentBalance != null ? Number(acc.currentBalance) : calculateAccountBalance(acc?.id, null)).toFixed(2));
+  const rate = Number(acc?.fdRate) > 0 ? Number(acc.fdRate) : 0;
+  const startDate = typeof acc?.fdStartDate === 'string' ? acc.fdStartDate.trim() : '';
+  const maturityDate = typeof acc?.fdMaturityDate === 'string' ? acc.fdMaturityDate.trim() : '';
+  const tenureMonths = Number(acc?.fdTenureMonths) > 0 ? Math.round(Number(acc.fdTenureMonths)) : 0;
+
+  let expectedInterest = 0;
+  let durationDays = null;
+  if (startDate && maturityDate) {
+    const diff = daysBetweenISO(startDate, maturityDate);
+    if (diff !== null && diff > 0) {
+      durationDays = diff;
+      if (rate > 0 && principal > 0) {
+        expectedInterest = Number((principal * (rate / 100) * (diff / 365)).toFixed(2));
+      }
+    }
+  } else if (tenureMonths > 0 && rate > 0 && principal > 0) {
+    expectedInterest = Number((principal * (rate / 100) * (tenureMonths / 12)).toFixed(2));
+  }
+
+  const maturityTotal = Number((principal + expectedInterest).toFixed(2));
+  const daysRemaining = maturityDate ? daysBetweenISO(todayStr, maturityDate) : null;
+
+  let status = 'unset';
+  if (daysRemaining !== null) {
+    if (daysRemaining <= 0) status = 'matured';
+    else if (daysRemaining <= 30) status = 'soon';
+    else status = 'active';
+  }
+
+  return {
+    principal,
+    rate,
+    startDate,
+    maturityDate,
+    tenureMonths,
+    durationDays,
+    expectedInterest,
+    maturityTotal,
+    daysRemaining,
+    status
+  };
+}
+
+function computeFdPortfolioSummary(fdAccounts, todayStr = getTodayISO()) {
+  let totalPrincipal = 0;
+  let totalExpectedInterest = 0;
+  let weightedRateNum = 0;
+  let weightedRateDen = 0;
+  let maturedCount = 0;
+  let soonCount = 0;
+  let nearestFd = null;
+
+  for (const acc of (fdAccounts || [])) {
+    const m = computeFdMetrics(acc, todayStr);
+    totalPrincipal += m.principal;
+    totalExpectedInterest += m.expectedInterest;
+    if (m.rate > 0 && m.principal > 0) {
+      weightedRateNum += m.rate * m.principal;
+      weightedRateDen += m.principal;
+    }
+    if (m.status === 'matured') maturedCount += 1;
+    else if (m.status === 'soon') soonCount += 1;
+    if (m.maturityDate && m.daysRemaining !== null) {
+      if (!nearestFd || m.daysRemaining < nearestFd.daysRemaining) {
+        nearestFd = { acc, ...m };
+      }
+    }
+  }
+
+  return {
+    totalPrincipal: Number(totalPrincipal.toFixed(2)),
+    totalExpectedInterest: Number(totalExpectedInterest.toFixed(2)),
+    weightedRate: weightedRateDen > 0 ? Number((weightedRateNum / weightedRateDen).toFixed(2)) : 0,
+    maturedCount,
+    soonCount,
+    nearestFd
+  };
+}
+
 function getMonthKey(year, month) {
   return `${year}-${String(month).padStart(2, '0')}`;
 }

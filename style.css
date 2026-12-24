@@ -2017,3 +2017,146 @@ button:active { transform: scale(0.96); }
   gap: 8px;
   margin-top: 6px;
 }
+
+
+/* ==========================================================================
+   v72 投资现值实时收益预览/历史 & 定存利率到期参数样式
+   ========================================================================== */
+.inv-live-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(96, 165, 250, 0.08);
+  border: 1px solid rgba(96, 165, 250, 0.22);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.inv-history-wrap {
+  margin-top: 6px;
+  margin-bottom: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(10, 14, 23, 0.5);
+  border: 1px solid var(--border-color);
+}
+
+.inv-history-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.inv-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.inv-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.inv-history-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.inv-history-date { color: var(--text-muted); font-size: 11.5px; }
+.inv-history-val { color: var(--text-primary); font-weight: 600; margin-left: auto; }
+.inv-history-delta { min-width: 78px; text-align: right; font-weight: 600; font-size: 11.5px; }
+.inv-history-delta .is-gain { color: var(--asset-green); }
+.inv-history-delta .is-loss { color: var(--debt-red); }
+
+.fd-fields-box {
+  margin-top: 6px;
+  margin-bottom: 6px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(245, 158, 11, 0.06);
+  border: 1px solid rgba(251, 191, 36, 0.22);
+}
+
+.fd-fields-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #FDE68A;
+  margin-bottom: 10px;
+}
+
+.fd-tenure-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fd-interest-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(10, 14, 23, 0.52);
+  border: 1px solid rgba(251, 191, 36, 0.18);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.fd-preview-sep { opacity: 0.45; }
+
+.fd-summary-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.single-cat-pill.is-fd-soon {
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.36);
+}
+
+.single-cat-pill.is-fd-alert {
+  color: #FCA5A5;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(248, 113, 113, 0.38);
+}
+
+.fd-badge-rate,
+.fd-badge-soon,
+.fd-badge-matured {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1.5px 6.5px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.fd-badge-rate {
+  color: #6EE7B7;
+  background: rgba(16, 185, 129, 0.14);
+}
+
+.fd-badge-soon {
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.2);
+}
+
+.fd-badge-matured {
+  color: #FCA5A5;
+  background: rgba(239, 68, 68, 0.2);
+}

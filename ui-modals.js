@@ -29,6 +29,17 @@ function openAddAccountModal(presetCategory = 'bank') {
   document.getElementById('accBalanceLabel').textContent = '起始金额 (默认为 0)';
   document.getElementById('accBalanceHint').classList.toggle('hidden', cat !== 'bank');
   document.getElementById('accCalibrateGroup').classList.add('hidden');
+  const fdGroup = document.getElementById('fdFieldsGroup');
+  if (fdGroup) {
+    fdGroup.classList.toggle('hidden', cat !== 'fd');
+    if (cat === 'fd') {
+      document.getElementById('fdRateInput').value = '';
+      document.getElementById('fdTenureInput').value = '';
+      document.getElementById('fdStartDateInput').value = getTodayISO();
+      document.getElementById('fdMaturityDateInput').value = '';
+      updateFdInterestPreview();
+    }
+  }
   toggleModalDeleteBtn('accountForm', false);
   selectAccountType('asset');
   openModal('accountModal');
@@ -58,6 +69,18 @@ function openEditAccountModal(accId) {
       : '当前最新实际余额 (可选：输入后自动反算起始金额)';
   }
   document.getElementById('accCalibrateCurrentInput').value = currentBal.toFixed(2);
+  const fdGroup = document.getElementById('fdFieldsGroup');
+  const isFdAcc = getAccountCategory(acc) === 'fd';
+  if (fdGroup) {
+    fdGroup.classList.toggle('hidden', !isFdAcc);
+    if (isFdAcc) {
+      document.getElementById('fdRateInput').value = Number(acc.fdRate) > 0 ? String(acc.fdRate) : '';
+      document.getElementById('fdTenureInput').value = Number(acc.fdTenureMonths) > 0 ? String(acc.fdTenureMonths) : '';
+      document.getElementById('fdStartDateInput').value = acc.fdStartDate || '';
+      document.getElementById('fdMaturityDateInput').value = acc.fdMaturityDate || '';
+      updateFdInterestPreview();
+    }
+  }
   toggleModalDeleteBtn('accountForm', true, '删除此账户', function () {
     closeModal('accountModal');
     openDeleteAccountModal(acc.id);
@@ -80,6 +103,7 @@ function bindAccountBalanceSync() {
     const txDelta = oldCurrent - oldInit;
     const newInit = parseFloat(initInput.value) || 0;
     currInput.value = (newInit + txDelta).toFixed(2);
+    updateFdInterestPreview();
   });
 
   currInput.addEventListener('input', function () {
@@ -92,7 +116,79 @@ function bindAccountBalanceSync() {
     const txDelta = oldCurrent - oldInit;
     const targetCurrent = parseFloat(currInput.value) || 0;
     initInput.value = (targetCurrent - txDelta).toFixed(2);
+    updateFdInterestPreview();
   });
+}
+
+
+function setFdTenureQuick(months) {
+  const tenEl = document.getElementById('fdTenureInput');
+  const startEl = document.getElementById('fdStartDateInput');
+  if (tenEl) tenEl.value = String(months);
+  if (startEl && !startEl.value) startEl.value = getTodayISO();
+  onFdTenureOrStartChange();
+}
+
+function onFdTenureOrStartChange() {
+  const startStr = (document.getElementById('fdStartDateInput')?.value || '').trim();
+  const tenure = Number(document.getElementById('fdTenureInput')?.value) || 0;
+  const matEl = document.getElementById('fdMaturityDateInput');
+  if (startStr && tenure > 0 && matEl) {
+    const computed = addMonthsISO(startStr, tenure);
+    if (computed) matEl.value = computed;
+  }
+  updateFdInterestPreview();
+}
+
+function updateFdInterestPreview() {
+  const previewEl = document.getElementById('fdInterestPreview');
+  if (!previewEl) return;
+
+  const editId = document.getElementById('editAccountId')?.value || '';
+  const principal = editId
+    ? (parseFloat(document.getElementById('accCalibrateCurrentInput')?.value) || parseFloat(document.getElementById('accInitialInput')?.value) || 0)
+    : (parseFloat(document.getElementById('accInitialInput')?.value) || 0);
+
+  const mockAcc = {
+    currentBalance: Math.abs(principal),
+    fdRate: parseFloat(document.getElementById('fdRateInput')?.value) || 0,
+    fdTenureMonths: parseInt(document.getElementById('fdTenureInput')?.value, 10) || 0,
+    fdStartDate: document.getElementById('fdStartDateInput')?.value || '',
+    fdMaturityDate: document.getElementById('fdMaturityDateInput')?.value || ''
+  };
+  const m = computeFdMetrics(mockAcc);
+
+  if (m.rate <= 0 && !m.maturityDate) {
+    previewEl.classList.add('hidden');
+    previewEl.innerHTML = '';
+    return;
+  }
+
+  previewEl.classList.remove('hidden');
+  const parts = [];
+  if (m.expectedInterest > 0) {
+    parts.push(`<span>预计利息 <strong style="color: #6EE7B7;">+${formatMoney(m.expectedInterest)}</strong></span>`);
+    parts.push(`<span>到期本息 <strong style="color: #FDE68A;">${formatMoney(m.maturityTotal)}</strong></span>`);
+  }
+  if (m.daysRemaining !== null) {
+    const dText = m.daysRemaining <= 0 ? '已到期' : `剩余 ${m.daysRemaining} 天`;
+    parts.push(`<span>${dText}</span>`);
+  }
+  if (parts.length === 0) {
+    parts.push(`<span>请补充本金与存期/到期日以估算利息</span>`);
+  }
+  previewEl.innerHTML = parts.join('<span class="fd-preview-sep">·</span>');
+}
+
+function readFdFieldsFromForm() {
+  const rateRaw = parseFloat(document.getElementById('fdRateInput')?.value);
+  const tenureRaw = parseInt(document.getElementById('fdTenureInput')?.value, 10);
+  return {
+    fdRate: isFinite(rateRaw) && rateRaw > 0 ? Number(rateRaw.toFixed(2)) : 0,
+    fdTenureMonths: isFinite(tenureRaw) && tenureRaw > 0 ? tenureRaw : 0,
+    fdStartDate: (document.getElementById('fdStartDateInput')?.value || '').trim(),
+    fdMaturityDate: (document.getElementById('fdMaturityDateInput')?.value || '').trim()
+  };
 }
 
 function saveAccountForm(e) {
@@ -107,20 +203,35 @@ function saveAccountForm(e) {
   if (!editId) {
     const targetCat = pendingAddAccountCategory || 'bank';
     const finalPool = (targetCat === 'fd' || targetCat === 'epf') ? 'locked' : 'liquid';
-    appState.accounts.push({
+    const newAcc = {
       id: generateId('acc'),
       name,
       type,
       accountCategory: targetCat,
       poolType: finalPool,
       initialBalance: Number(Math.abs(inputInitVal).toFixed(2))
-    });
+    };
+    if (targetCat === 'fd') {
+      const fdData = readFdFieldsFromForm();
+      if (fdData.fdRate > 0) newAcc.fdRate = fdData.fdRate;
+      if (fdData.fdTenureMonths > 0) newAcc.fdTenureMonths = fdData.fdTenureMonths;
+      if (fdData.fdStartDate) newAcc.fdStartDate = fdData.fdStartDate;
+      if (fdData.fdMaturityDate) newAcc.fdMaturityDate = fdData.fdMaturityDate;
+    }
+    appState.accounts.push(newAcc);
     showToast(`已创建账户「${name}」`);
   } else {
     const acc = appState.accounts.find(a => a.id === editId);
     if (acc) {
       acc.name = name;
       acc.initialBalance = Number(inputInitVal.toFixed(2));
+      if (getAccountCategory(acc) === 'fd') {
+        const fdData = readFdFieldsFromForm();
+        if (fdData.fdRate > 0) acc.fdRate = fdData.fdRate; else delete acc.fdRate;
+        if (fdData.fdTenureMonths > 0) acc.fdTenureMonths = fdData.fdTenureMonths; else delete acc.fdTenureMonths;
+        if (fdData.fdStartDate) acc.fdStartDate = fdData.fdStartDate; else delete acc.fdStartDate;
+        if (fdData.fdMaturityDate) acc.fdMaturityDate = fdData.fdMaturityDate; else delete acc.fdMaturityDate;
+      }
       showToast(`已更新账户「${name}」`);
     }
   }
@@ -203,6 +314,84 @@ function fillInvestFields() {
     closeModal('investModal');
     removeInvestFlag(selectedId);
   });
+
+  renderInvestHistoryInModal(acc);
+  updateInvestLivePreview();
+}
+
+function updateInvestLivePreview() {
+  const previewEl = document.getElementById('invLivePreview');
+  const sel = document.getElementById('invAccSelect');
+  if (!previewEl || !sel) return;
+  const acc = appState.accounts.find(a => a.id === sel.value);
+  const val = parseFloat(document.getElementById('invValueInput')?.value);
+  if (!acc || isNaN(val) || val < 0) {
+    previewEl.classList.add('hidden');
+    previewEl.innerHTML = '';
+    return;
+  }
+
+  const cost = calculateAccountBalance(acc.id, null);
+  const gain = Number((val - cost).toFixed(2));
+  const rate = cost > 0 ? (gain / cost * 100) : null;
+  const gainColor = gain >= 0 ? '#34D399' : '#F87171';
+  const gainSign = gain >= 0 ? '+' : '-';
+
+  const history = getInvestValuationHistory(acc);
+  const dateStr = (document.getElementById('invDateInput')?.value || '').trim();
+  // 找出与本次日期不同的上一条参考快照（同日编辑则比对更早一条）
+  let prevEntry = null;
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].date !== dateStr) {
+      prevEntry = history[i];
+      break;
+    }
+  }
+  const deltaHtml = prevEntry
+    ? (() => {
+        const diff = Number((val - prevEntry.value).toFixed(2));
+        const dColor = diff >= 0 ? '#34D399' : '#F87171';
+        const dSign = diff >= 0 ? '+' : '-';
+        return `<span>较上次 (${prevEntry.date.slice(5)}) <strong style="color: ${dColor};">${dSign}${formatMoney(Math.abs(diff))}</strong></span>`;
+      })()
+    : '';
+
+  previewEl.classList.remove('hidden');
+  previewEl.innerHTML = `
+    <span>累计盈亏 <strong style="color: ${gainColor};">${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(1)}%)` : ''}</strong></span>
+    ${deltaHtml}
+  `;
+}
+
+function renderInvestHistoryInModal(acc) {
+  const wrapEl = document.getElementById('invHistoryWrap');
+  const listEl = document.getElementById('invHistoryList');
+  if (!wrapEl || !listEl) return;
+  const hist = getInvestValuationHistory(acc);
+  if (hist.length === 0) {
+    wrapEl.classList.add('hidden');
+    listEl.innerHTML = '';
+    return;
+  }
+
+  wrapEl.classList.remove('hidden');
+  const recent = hist.slice(-5).reverse();
+  listEl.innerHTML = recent.map((item, idx) => {
+    const older = recent[idx + 1] || (hist.length > recent.length ? hist[hist.length - recent.length - 1] : null);
+    let diffHtml = `<span style="color: var(--text-muted);">首次记录</span>`;
+    if (older) {
+      const diff = Number((item.value - older.value).toFixed(2));
+      const dCls = diff >= 0 ? 'is-gain' : 'is-loss';
+      diffHtml = `<span class="${dCls}">${diff >= 0 ? '+' : '-'}${formatMoney(Math.abs(diff))}</span>`;
+    }
+    return `
+      <div class="inv-history-row">
+        <span class="inv-history-date">${item.date}</span>
+        <span class="inv-history-val">${formatMoney(item.value)}</span>
+        <span class="inv-history-delta">${diffHtml}</span>
+      </div>
+    `;
+  }).join('');
 }
 
 function openInvestModal(accId = null) {
@@ -289,11 +478,28 @@ function saveInvestForm(e) {
   }
   acc.accountCategory = 'invest';
   acc.isInvestment = true;
+  const prevHist = getInvestValuationHistory(acc);
+  let prevEntry = null;
+  for (let i = prevHist.length - 1; i >= 0; i--) {
+    if (prevHist[i].date !== date) {
+      prevEntry = prevHist[i];
+      break;
+    }
+  }
   upsertInvestValuation(acc, date, value, Date.now());
+  const cost = calculateAccountBalance(acc.id, null);
+  const gain = Number((value - cost).toFixed(2));
+  const rateStr = cost > 0 ? ` (${gain >= 0 ? '+' : ''}${(gain / cost * 100).toFixed(1)}%)` : '';
+  const deltaPart = prevEntry
+    ? (() => {
+        const diff = Number((value - prevEntry.value).toFixed(2));
+        return `｜较上次 ${diff >= 0 ? '+' : '-'}${formatMoney(Math.abs(diff))}`;
+      })()
+    : '';
   saveState();
   closeModal('investModal');
   renderAll();
-  showToast(`已更新「${acc.name}」现值`);
+  showToast(`已更新「${acc.name}」${deltaPart}｜累计 ${gain >= 0 ? '+' : '-'}${formatMoney(Math.abs(gain))}${rateStr}`);
 }
 
 function removeInvestFlag(accId = null) {
