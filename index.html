@@ -4,15 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>智简账本 · 个人资产与现金流管理</title>
-  <meta name="theme-color" content="#070B14" />
+  <meta name="theme-color" content="#131314" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=80" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=80" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=80" />
-  <link rel="stylesheet" href="style.css?v=80" />
+  <link rel="manifest" href="manifest.json?v=82" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=82" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=82" />
+  <link rel="stylesheet" href="style.css?v=82" />
 </head>
 <body>
 
@@ -99,7 +99,7 @@
         <div class="hero-glow-orb"></div>
         <div class="hero-top-row">
           <span class="hero-label">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#93C5FD" stroke-width="2.1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#A8C7FA" stroke-width="2.1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
             总资产
           </span>
           <span class="hero-cta-badge">
@@ -127,15 +127,15 @@
         <div class="hero-sub-metrics tabular-nums">
           <div class="hero-sub-item">
             <span>净资产</span>
-            <strong id="homeNetWorth" style="color: #F8FAFC;">0.00</strong>
+            <strong id="homeNetWorth" style="color: #E3E3E3;">0.00</strong>
           </div>
           <div class="hero-sub-item">
             <span>总负债</span>
-            <strong id="homeTotalDebt" style="color: #FDA4AF;">0.00</strong>
+            <strong id="homeTotalDebt" style="color: #F28B82;">0.00</strong>
           </div>
           <div class="hero-sub-item">
             <span>储蓄率</span>
-            <strong id="homeSavingsRate" style="color: #7DD3FC;">0.0%</strong>
+            <strong id="homeSavingsRate" style="color: #A8C7FA;">0.0%</strong>
           </div>
         </div>
       </div>
@@ -154,7 +154,7 @@
         <div class="pulse-divider"></div>
         <div class="pulse-cell">
           <div class="pulse-label">本月总支出</div>
-          <div class="pulse-val" id="pulseExpense" style="color: #E2E8F0;">0.00</div>
+          <div class="pulse-val" id="pulseExpense" style="color: #E3E3E3;">0.00</div>
         </div>
       </div>
 
@@ -1320,15 +1320,15 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=80"></script>
-  <script src="ui-home.js?v=80"></script>
-  <script src="ui-report.js?v=80"></script>
-  <script src="ui-modals.js?v=80"></script>
-  <script type="module" src="cloud.js?v=80"></script>
+  <script src="finance.js?v=82"></script>
+  <script src="ui-home.js?v=82"></script>
+  <script src="ui-report.js?v=82"></script>
+  <script src="ui-modals.js?v=82"></script>
+  <script type="module" src="cloud.js?v=82"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=80').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=82').catch(function () {});
       });
     }
   </script>
