@@ -2364,8 +2364,10 @@ function copyReportSummary() {
   const periodLabel = (bounds && bounds.label) ? bounds.label : '本期';
   const inflow = Number(metrics.totalNewInflow) || 0;
   const exp = Number(metrics.totalExpense) || 0;
-  const net = Number(metrics.netProfit) || 0;
-  const savingsRate = inflow > 0 ? ((net / inflow) * 100).toFixed(1) + '%' : '—';
+  const net = Number(metrics.totalWealthCreated !== undefined ? metrics.totalWealthCreated : (inflow - exp));
+  const savingsRate = (metrics.savingsRate !== undefined && inflow > 0)
+    ? `${Number(metrics.savingsRate).toFixed(1)}%`
+    : (inflow > 0 ? `${((net / inflow) * 100).toFixed(1)}%` : '—');
   const runwayText = health.runwayMonths !== null ? `${health.runwayMonths.toFixed(1)} 个月` : '待测算';
 
   const lines = [
