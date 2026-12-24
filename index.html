@@ -9,10 +9,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=75" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=75" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=75" />
-  <link rel="stylesheet" href="style.css?v=75" />
+  <link rel="manifest" href="manifest.json?v=76" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=76" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=76" />
+  <link rel="stylesheet" href="style.css?v=76" />
 </head>
 <body>
 
@@ -620,7 +620,10 @@
           <input type="hidden" id="accTypeInput" value="asset" />
         </div>
         <div class="form-group" id="accInitialGroup">
-          <label class="form-label" id="accBalanceLabel">起始金额 (默认为 0)</label>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
+            <label class="form-label" id="accBalanceLabel" style="margin-bottom: 0;">起始金额 (默认为 0)</label>
+            <button type="button" id="epfUnlockInitBtn" class="hidden" onclick="unlockEpfInitialInput()" style="background: none; border: none; color: #C4B5FD; font-size: 11px; padding: 0; cursor: pointer;">解锁修改</button>
+          </div>
           <input type="number" step="0.01" id="accInitialInput" class="form-control tabular-nums" placeholder="0.00" value="0" required />
           <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;" id="accBalanceHint">
             负债账户请直接输入当前欠款正数，系统会自动按负债计算。
@@ -643,6 +646,31 @@
               <button type="button" class="btn btn-secondary" id="accGoInvestTransferBtn" style="padding: 6px 10px; font-size: 12px; white-space: nowrap;">互转</button>
               <button type="button" class="btn btn-secondary" id="accGoInvestValBtn" style="padding: 6px 10px; font-size: 12px; white-space: nowrap;">更新现值</button>
             </div>
+          </div>
+        </div>
+
+        <div class="form-group hidden" id="epfUpdateGroup">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(139, 92, 246, 0.12); border: 1px solid rgba(196, 181, 253, 0.22); margin-bottom: 12px;">
+            <div style="font-size: 12px; color: var(--text-secondary);">
+              <div>累计投入本金</div>
+              <strong id="epfCostSummary" class="tabular-nums" style="color: var(--text-primary); font-size: 14px;">0.00</strong>
+            </div>
+            <div style="font-size: 12px; color: var(--text-secondary); text-align: right;">
+              <div>累计派息收益</div>
+              <strong id="epfInterestSummary" class="tabular-nums" style="color: #34D399; font-size: 14px;">+0.00</strong>
+            </div>
+          </div>
+          <label class="form-label">更新最新总额（仅差额计入派息）</label>
+          <input type="number" step="0.01" min="0" inputmode="decimal" id="epfNewTotalInput" class="form-control tabular-nums" placeholder="输入 EPF 当前最新总额" oninput="updateEpfLivePreview()" />
+          <div id="epfLivePreview" class="inv-live-preview tabular-nums hidden"></div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">收入与账户互转转入都只增加本金，不会计为派息。</div>
+          <div style="margin-top: 10px;">
+            <label class="form-label">派息 / 更新日期</label>
+            <input type="date" id="epfDateInput" class="form-control tabular-nums" />
+          </div>
+          <div id="epfHistoryWrap" class="inv-history-wrap hidden">
+            <div class="inv-history-head">最近派息记录</div>
+            <div id="epfHistoryList" class="inv-history-list tabular-nums"></div>
           </div>
         </div>
         <!-- 定期存款专属字段（仅添加/编辑定存账户时显示） -->
@@ -1286,15 +1314,15 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=75"></script>
-  <script src="ui-home.js?v=75"></script>
-  <script src="ui-report.js?v=75"></script>
-  <script src="ui-modals.js?v=75"></script>
-  <script type="module" src="cloud.js?v=75"></script>
+  <script src="finance.js?v=76"></script>
+  <script src="ui-home.js?v=76"></script>
+  <script src="ui-report.js?v=76"></script>
+  <script src="ui-modals.js?v=76"></script>
+  <script type="module" src="cloud.js?v=76"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=75').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=76').catch(function () {});
       });
     }
   </script>

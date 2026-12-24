@@ -636,6 +636,61 @@ function calculateAccountBalance(accountId, upToDateStr = null) {
   return Number(balance.toFixed(2));
 }
 
+
+// ---- EPF 独立派息记录（本金与收入/互转严格分离，仅手动更新现值才计入派息） ----
+function getEpfInterestHistory(acc) {
+  if (!acc || !Array.isArray(acc.epfInterestHistory)) return [];
+  return acc.epfInterestHistory
+    .filter(item => item && item.date && isFinite(Number(item.interestDelta)))
+    .map(item => ({
+      date: String(item.date).trim(),
+      totalBalance: Number(Number(item.totalBalance || 0).toFixed(2)),
+      costAtUpdate: Number(Number(item.costAtUpdate || 0).toFixed(2)),
+      interestDelta: Number(Number(item.interestDelta || 0).toFixed(2)),
+      updatedAt: Number(item.updatedAt || 0)
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.updatedAt - b.updatedAt));
+}
+
+function getEpfInterestTotal(acc, upToDateStr = null) {
+  const hist = getEpfInterestHistory(acc);
+  let sum = 0;
+  for (const item of hist) {
+    if (upToDateStr && item.date > upToDateStr) continue;
+    sum += item.interestDelta;
+  }
+  return Number(sum.toFixed(2));
+}
+
+function addEpfDividendSnapshot(acc, dateStr, newTotalBalance, costBalanceAtUpdate) {
+  if (!acc || typeof acc !== 'object') return null;
+  const cleanDate = (typeof dateStr === 'string' && dateStr.trim()) ? dateStr.trim() : formatDateISO(new Date());
+  const cleanTotal = Number(Number(newTotalBalance).toFixed(2));
+  const cleanCost = Number(Number(costBalanceAtUpdate).toFixed(2));
+  if (!isFinite(cleanTotal) || cleanTotal < 0) return null;
+
+  const prevInterest = getEpfInterestTotal(acc, null);
+  const expectedBefore = Number((cleanCost + prevInterest).toFixed(2));
+  const interestDelta = Number((cleanTotal - expectedBefore).toFixed(2));
+
+  if (!Array.isArray(acc.epfInterestHistory)) {
+    acc.epfInterestHistory = [];
+  }
+  acc.epfInterestHistory.push({
+    date: cleanDate,
+    totalBalance: cleanTotal,
+    costAtUpdate: cleanCost,
+    interestDelta,
+    updatedAt: Date.now()
+  });
+  acc.epfInterestHistory.sort((a, b) => String(a.date).localeCompare(String(b.date)) || ((Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0)));
+
+  return {
+    interestDelta,
+    totalInterest: Number((prevInterest + interestDelta).toFixed(2))
+  };
+}
+
 function computeAssetsSnapshot(upToDateStr = null) {
   let totalAssets = 0;
   let totalDebt = 0;
@@ -717,14 +772,22 @@ function computeAssetsSnapshot(upToDateStr = null) {
       effectiveBal = getInvestEffectiveValue(acc, rawBal, upToDateStr);
       totalAssets += effectiveBal;
       investAssets += effectiveBal;
+    } else if (accountCategory === 'epf') {
+      const epfInterest = getEpfInterestTotal(acc, upToDateStr);
+      effectiveBal = Number((rawBal + epfInterest).toFixed(2));
+      totalAssets += effectiveBal;
+      epfTotal += effectiveBal;
+      epfCount += 1;
+      if (!isLockedPoolAccount(acc)) {
+        liquidCash += effectiveBal;
+      } else {
+        lockedAssets += effectiveBal;
+      }
     } else {
       totalAssets += rawBal;
       if (accountCategory === 'fd') {
         fdTotal += rawBal;
         fdCount += 1;
-      } else if (accountCategory === 'epf') {
-        epfTotal += rawBal;
-        epfCount += 1;
       } else {
         bankTotal += rawBal;
       }

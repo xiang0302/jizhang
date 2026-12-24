@@ -740,9 +740,14 @@ function renderEpfSection(snap) {
   const share = snap.totalAssets > 0 ? (snap.epfTotal / snap.totalAssets * 100) : 0;
   const monthInflow = list.reduce((sum, a) => sum + getAccountMonthInflow(a.id), 0);
   const displayName = list.length === 1 ? list[0].name : 'EPF 公积金';
+  const epfInterestSum = list.reduce((sum, a) => sum + getEpfInterestTotal(a, null), 0);
   const epfSubParts = [];
   if (list.length > 1) epfSubParts.push(`${list.length} 个账户`);
-  epfSubParts.push(`${homeMonth}月存入 +${formatMoney(monthInflow)}`);
+  if (epfInterestSum !== 0) {
+    epfSubParts.push(`派息 ${epfInterestSum >= 0 ? '+' : '-'}${formatMoney(Math.abs(epfInterestSum))}`);
+  } else {
+    epfSubParts.push(`${homeMonth}月存入 +${formatMoney(monthInflow)}`);
+  }
   epfSubParts.push(`${share.toFixed(1)}%`);
   const clickHandler = list.length === 1
     ? `openEditAccountModal('${list[0].id}')`

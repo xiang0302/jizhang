@@ -31,6 +31,11 @@ function openAddAccountModal(presetCategory = 'bank') {
   document.getElementById('accCalibrateGroup').classList.add('hidden');
   const invRedirAdd = document.getElementById('accInvestRedirectGroup');
   if (invRedirAdd) invRedirAdd.classList.add('hidden');
+  const epfGrpAdd = document.getElementById('epfUpdateGroup');
+  if (epfGrpAdd) epfGrpAdd.classList.add('hidden');
+  const epfUnlockAdd = document.getElementById('epfUnlockInitBtn');
+  if (epfUnlockAdd) epfUnlockAdd.classList.add('hidden');
+  document.getElementById('accInitialInput').readOnly = false;
   const fdGroup = document.getElementById('fdFieldsGroup');
   if (fdGroup) {
     fdGroup.classList.toggle('hidden', cat !== 'fd');
@@ -53,19 +58,51 @@ function openEditAccountModal(accId) {
   const currentBal = calculateAccountBalance(acc.id, null);
 
   const isInvestAcc = getAccountCategory(acc) === 'invest' || Boolean(acc.isInvestment);
-  document.getElementById('accountModalTitle').textContent = isInvestAcc ? '设置投资账户与本金' : '设置账户与起始金额';
+  const isEpfAcc = getAccountCategory(acc) === 'epf';
+  document.getElementById('accountModalTitle').textContent = isInvestAcc
+    ? '设置投资账户与本金'
+    : (isEpfAcc ? 'EPF 账户与派息' : '设置账户与起始金额');
   document.getElementById('editAccountId').value = acc.id;
   document.getElementById('accNameInput').value = acc.name;
   document.getElementById('accTypeInput').value = acc.type;
   document.getElementById('accTypeGroup').classList.add('hidden');
 
-  document.getElementById('accBalanceLabel').textContent = isInvestAcc ? '起始投入本金 (开账初始本金)' : '起始金额 (开账初始余额)';
-  document.getElementById('accInitialInput').value = Number(acc.initialBalance || 0).toFixed(2);
+  document.getElementById('accBalanceLabel').textContent = isInvestAcc
+    ? '起始投入本金 (开账初始本金)'
+    : (isEpfAcc ? '起始本金 (开户时锁定)' : '起始金额 (开账初始余额)');
+  const initInputEl = document.getElementById('accInitialInput');
+  initInputEl.value = Number(acc.initialBalance || 0).toFixed(2);
+  initInputEl.readOnly = isEpfAcc;
+  const epfUnlockBtn = document.getElementById('epfUnlockInitBtn');
+  if (epfUnlockBtn) {
+    epfUnlockBtn.classList.toggle('hidden', !isEpfAcc);
+    epfUnlockBtn.textContent = '解锁修改';
+  }
   document.getElementById('accBalanceHint').classList.add('hidden');
 
   const calGroup = document.getElementById('accCalibrateGroup');
   const invRedir = document.getElementById('accInvestRedirectGroup');
-  if (isInvestAcc) {
+  const epfGroup = document.getElementById('epfUpdateGroup');
+  if (epfGroup) epfGroup.classList.toggle('hidden', !isEpfAcc);
+  if (isEpfAcc) {
+    calGroup.classList.add('hidden');
+    if (invRedir) invRedir.classList.add('hidden');
+    const epfInt = getEpfInterestTotal(acc, null);
+    const epfTotalNow = Number((currentBal + epfInt).toFixed(2));
+    const costSumEl = document.getElementById('epfCostSummary');
+    const intSumEl = document.getElementById('epfInterestSummary');
+    if (costSumEl) costSumEl.textContent = formatMoney(currentBal);
+    if (intSumEl) {
+      intSumEl.textContent = `${epfInt >= 0 ? '+' : '-'}${formatMoney(Math.abs(epfInt))}`;
+      intSumEl.style.color = epfInt >= 0 ? '#34D399' : '#F87171';
+    }
+    const newTotalEl = document.getElementById('epfNewTotalInput');
+    if (newTotalEl) newTotalEl.value = '';
+    const dateEl = document.getElementById('epfDateInput');
+    if (dateEl) dateEl.value = formatDateISO(new Date());
+    renderEpfHistoryInModal(acc);
+    updateEpfLivePreview();
+  } else if (isInvestAcc) {
     // 投资账户隐藏“反算起始金额”输入框，避免误把持仓现值填进这里覆盖初始本金
     calGroup.classList.add('hidden');
     if (invRedir) {
@@ -143,8 +180,9 @@ function bindAccountBalanceSync() {
     if (!editId) return;
     const acc = appState.accounts.find(a => a.id === editId);
     if (!acc) return;
-    // 防呆保护：投资账户不允许通过校准余额反算并覆盖 initialBalance
-    if (getAccountCategory(acc) === 'invest' || acc.isInvestment) return;
+    // 防呆保护：投资账户与 EPF 账户不允许通过校准余额反算并覆盖 initialBalance
+    const cat = getAccountCategory(acc);
+    if (cat === 'invest' || cat === 'epf' || acc.isInvestment) return;
     const oldCurrent = calculateAccountBalance(editId, null);
     const oldInit = Number(acc.initialBalance) || 0;
     const txDelta = oldCurrent - oldInit;
@@ -258,8 +296,36 @@ function saveAccountForm(e) {
     const acc = appState.accounts.find(a => a.id === editId);
     if (acc) {
       acc.name = name;
-      acc.initialBalance = Number(inputInitVal.toFixed(2));
-      if (getAccountCategory(acc) === 'fd') {
+      const editCat = getAccountCategory(acc);
+      if (editCat === 'epf') {
+        const initEl = document.getElementById('accInitialInput');
+        if (initEl && !initEl.readOnly) {
+          acc.initialBalance = Number(inputInitVal.toFixed(2));
+        }
+        const newTotalStr = (document.getElementById('epfNewTotalInput')?.value || '').trim();
+        if (newTotalStr !== '') {
+          const newTotal = parseFloat(newTotalStr);
+          if (isNaN(newTotal) || newTotal < 0) {
+            showToast('请输入有效的 EPF 最新总额');
+            return;
+          }
+          const costNow = calculateAccountBalance(acc.id, null);
+          const dateVal = (document.getElementById('epfDateInput')?.value || '').trim() || formatDateISO(new Date());
+          const res = addEpfDividendSnapshot(acc, dateVal, newTotal, costNow);
+          if (res) {
+            const dSign = res.interestDelta >= 0 ? '+' : '-';
+            const tSign = res.totalInterest >= 0 ? '+' : '-';
+            saveState();
+            closeModal('accountModal');
+            renderAll();
+            showToast(`已更新「${name}」｜本次派息 ${dSign}${formatMoney(Math.abs(res.interestDelta))}｜累计派息 ${tSign}${formatMoney(Math.abs(res.totalInterest))}`);
+            return;
+          }
+        }
+      } else {
+        acc.initialBalance = Number(inputInitVal.toFixed(2));
+      }
+      if (editCat === 'fd') {
         const fdData = readFdFieldsFromForm();
         if (fdData.fdRate > 0) acc.fdRate = fdData.fdRate; else delete acc.fdRate;
         if (fdData.fdTenureMonths > 0) acc.fdTenureMonths = fdData.fdTenureMonths; else delete acc.fdTenureMonths;
@@ -1710,4 +1776,68 @@ function submitFabQuickForm(e, keepOpen = false) {
   } else {
     closeModal('fabQuickModal');
   }
+}
+
+
+function unlockEpfInitialInput() {
+  const el = document.getElementById('accInitialInput');
+  const btn = document.getElementById('epfUnlockInitBtn');
+  if (!el) return;
+  el.readOnly = false;
+  if (btn) btn.classList.add('hidden');
+  showToast('已解锁起始本金，请谨慎修改');
+}
+
+function updateEpfLivePreview() {
+  const previewEl = document.getElementById('epfLivePreview');
+  const editId = document.getElementById('editAccountId')?.value;
+  if (!previewEl || !editId) return;
+  const acc = appState.accounts.find(a => a.id === editId);
+  const raw = (document.getElementById('epfNewTotalInput')?.value || '').trim();
+  if (!acc || getAccountCategory(acc) !== 'epf' || raw === '') {
+    previewEl.classList.add('hidden');
+    previewEl.innerHTML = '';
+    return;
+  }
+  const newTotal = parseFloat(raw);
+  if (isNaN(newTotal) || newTotal < 0) {
+    previewEl.classList.add('hidden');
+    return;
+  }
+  const costNow = calculateAccountBalance(acc.id, null);
+  const prevInt = getEpfInterestTotal(acc, null);
+  const delta = Number((newTotal - (costNow + prevInt)).toFixed(2));
+  const nextInt = Number((prevInt + delta).toFixed(2));
+  const dColor = delta >= 0 ? '#34D399' : '#F87171';
+  const tColor = nextInt >= 0 ? '#34D399' : '#F87171';
+  previewEl.classList.remove('hidden');
+  previewEl.innerHTML = `
+    <span>本次派息 <strong style="color: ${dColor};">${delta >= 0 ? '+' : '-'}${formatMoney(Math.abs(delta))}</strong></span>
+    <span>更新后累计 <strong style="color: ${tColor};">${nextInt >= 0 ? '+' : '-'}${formatMoney(Math.abs(nextInt))}</strong></span>
+  `;
+}
+
+function renderEpfHistoryInModal(acc) {
+  const wrapEl = document.getElementById('epfHistoryWrap');
+  const listEl = document.getElementById('epfHistoryList');
+  if (!wrapEl || !listEl) return;
+  const hist = getEpfInterestHistory(acc);
+  if (hist.length === 0) {
+    wrapEl.classList.add('hidden');
+    listEl.innerHTML = '';
+    return;
+  }
+  wrapEl.classList.remove('hidden');
+  const recent = hist.slice(-5).reverse();
+  listEl.innerHTML = recent.map(item => {
+    const cls = item.interestDelta >= 0 ? 'is-gain' : 'is-loss';
+    const sign = item.interestDelta >= 0 ? '+' : '-';
+    return `
+      <div class="inv-history-row">
+        <span class="inv-history-date">${item.date}</span>
+        <span class="inv-history-val">${formatMoney(item.totalBalance)}</span>
+        <span class="inv-history-delta"><span class="${cls}">${sign}${formatMoney(Math.abs(item.interestDelta))}</span></span>
+      </div>
+    `;
+  }).join('');
 }
