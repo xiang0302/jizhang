@@ -8,6 +8,29 @@ const CATEGORY_SECTIONS = [
   { kind: 'repay', title: '还债', color: 'var(--deposit-indigo)', sign: '-', empty: '', hideIfEmpty: true }
 ];
 
+
+const THEME_MODE_KEY = 'zhijian_theme_mode';
+
+function applyThemeMode(mode) {
+  const valid = mode === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', valid);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', valid === 'dark' ? '#131314' : '#F8F9FA');
+  const sun = document.getElementById('themeIconSun');
+  const moon = document.getElementById('themeIconMoon');
+  if (sun && moon) {
+    // Show moon icon in light mode (click to go dark), sun icon in dark mode (click to go light)
+    sun.classList.toggle('hidden', valid === 'light');
+    moon.classList.toggle('hidden', valid === 'dark');
+  }
+  try { localStorage.setItem(THEME_MODE_KEY, valid); } catch (e) {}
+}
+
+function toggleThemeMode() {
+  const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  applyThemeMode(cur === 'dark' ? 'light' : 'dark');
+}
+
 const BUFFETT_QUOTES = [
   '第一条规则：永远不要亏钱。第二条规则：永远不要忘记第一条规则。',
   '风险来自于你不知道自己在做什么。',
@@ -448,6 +471,11 @@ async function initApp() {
   bindAccountBalanceSync();
   renderAll();
 
+  try {
+    applyThemeMode(localStorage.getItem(THEME_MODE_KEY) || 'light');
+  } catch (e) {
+    applyThemeMode('light');
+  }
   initBuffettQuotes();
 
   if (typeof window.initFirebaseCloudSync === 'function') {
@@ -715,13 +743,13 @@ function renderInvestSection(snap) {
   const totalGain = valSum - costSum;
   const totalGainRate = costSum > 0 ? (totalGain / costSum * 100) : null;
   const totalGainSign = totalGain >= 0 ? '+' : '-';
-  const totalGainColor = totalGain >= 0 ? '#34D399' : '#F87171';
+  const totalGainColor = totalGain >= 0 ? 'var(--asset-green)' : 'var(--debt-red)';
   const share = snap.totalAssets > 0 ? (valSum / snap.totalAssets * 100) : 0;
 
   if (sumEl) {
     sumEl.innerHTML = `
       <div class="invest-mini-summary tabular-nums">
-        <span>现值 <strong style="color: #93C5FD;">${formatMoney(valSum)}</strong></span>
+        <span>现值 <strong style="color: var(--brand-primary);">${formatMoney(valSum)}</strong></span>
         <span>盈亏 <strong style="color: ${totalGainColor};">${totalGainSign}${formatMoney(Math.abs(totalGain))}${totalGainRate !== null ? ` (${totalGainRate >= 0 ? '+' : ''}${totalGainRate.toFixed(1)}%)` : ''}</strong></span>
         <span>占比 <strong>${share.toFixed(1)}%</strong></span>
       </div>
@@ -755,7 +783,7 @@ function renderInvestSection(snap) {
           </button>
         </div>
         <div class="invest-card-body">
-          <div class="account-balance tabular-nums" style="color: #F8FAFC;">${formatMoney(value)}</div>
+          <div class="account-balance tabular-nums" style="color: var(--text-primary);">${formatMoney(value)}</div>
           <div class="invest-mini-pnl tabular-nums ${pnlCls}">${pnlText}</div>
           <div class="invest-mini-cost tabular-nums">本金 ${formatMoney(cost)}</div>
         </div>
@@ -801,7 +829,7 @@ function renderFdSection(snap) {
       </div>
       <div class="single-cat-right">
         <div class="single-cat-amount tabular-nums" >${formatMoney(snap.fdTotal)}</div>
-        <div class="single-cat-hint" style="color: rgba(251, 191, 36, 0.88);">
+        <div class="single-cat-hint" style="color: var(--gold-accent-text);">
           明细
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
@@ -846,7 +874,7 @@ function renderEpfSection(snap) {
       </div>
       <div class="single-cat-right">
         <div class="single-cat-amount tabular-nums" >${formatMoney(snap.epfTotal)}</div>
-        <div class="single-cat-hint" style="color: rgba(196, 181, 253, 0.9);">
+        <div class="single-cat-hint" style="color: var(--epf-purple);">
           ${list.length > 1 ? '明细' : '设置'}
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
@@ -974,7 +1002,7 @@ function renderHomeView() {
   const savingsEl = document.getElementById('homeSavingsRate');
   if (savingsEl) {
     savingsEl.textContent = `${mMetrics.savingsRate.toFixed(1)}%`;
-    savingsEl.style.color = mMetrics.savingsRate >= 30 ? '#6EE7B7' : (mMetrics.savingsRate >= 0 ? '#93C5FD' : '#FCA5A5');
+    savingsEl.style.color = mMetrics.savingsRate >= 30 ? 'var(--asset-green)' : (mMetrics.savingsRate >= 0 ? 'var(--brand-primary)' : 'var(--debt-red)');
   }
 
   // 更新无上限净资产等级进度条
@@ -992,7 +1020,7 @@ function renderHomeView() {
   if (pulseNetEl) {
     const wc = mMetrics.totalWealthCreated;
     pulseNetEl.textContent = `${wc >= 0 ? '+' : '-'}${formatMoney(Math.abs(wc))}`;
-    pulseNetEl.style.color = wc >= 0 ? '#34D399' : '#F87171';
+    pulseNetEl.style.color = wc >= 0 ? 'var(--asset-green)' : 'var(--debt-red)';
   }
   const pulseInEl = document.getElementById('pulseInflow');
   if (pulseInEl) pulseInEl.textContent = `+${formatMoney(mMetrics.totalNewInflow)}`;
@@ -1143,7 +1171,7 @@ function renderHomeCalendarCards() {
               </div>
               <div class="cal-tx-sub">${escapeHtml(subText)}</div>
             </div>
-            <div class="cal-tx-amount tabular-nums" style="color: #93C5FD;">${formatMoney(item.amount)}</div>
+            <div class="cal-tx-amount tabular-nums" style="color: var(--brand-primary);">${formatMoney(item.amount)}</div>
           </div>
         `;
       }

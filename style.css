@@ -2293,3 +2293,266 @@ button:active { transform: scale(0.96); }
   color: rgba(100, 116, 139, 0.8);
   letter-spacing: 0.3px;
 }
+
+/* ==========================================================================
+   Google 彩虹 4 色 + 深浅双主题 (Light / Dark)
+   ========================================================================== */
+:root,
+:root[data-theme="dark"] {
+  --google-blue: #4285F4;
+  --google-red: #EA4335;
+  --google-yellow: #FBBC04;
+  --google-green: #34A853;
+  --google-purple: #A142F4;
+  --google-rainbow: linear-gradient(90deg, #4285F4 0%, #EA4335 33%, #FBBC04 66%, #34A853 100%);
+
+  --bg-app: #131314;
+  --bg-card: #1E1F20;
+  --bg-card-solid: #1E1F20;
+  --bg-subtle: #282A2C;
+  --bg-high: #333537;
+
+  --text-primary: #E8EAED;
+  --text-secondary: #BDC1C6;
+  --text-muted: #9AA0A6;
+
+  --border-color: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --glass-highlight: 0 0 0 transparent;
+
+  --brand-primary: #8AB4F8;
+  --brand-container: rgba(66, 133, 244, 0.22);
+  --brand-on-container: #C2E7FF;
+  --asset-green: #81C995;
+  --asset-green-bright: #A8DAB5;
+  --asset-green-bg: rgba(52, 168, 83, 0.2);
+  --gold-accent: #FDD663;
+  --gold-accent-text: #FDD663;
+  --gold-bright: #FEEFC3;
+  --debt-red: #F28B82;
+  --debt-red-bg: rgba(234, 67, 53, 0.2);
+  --discretionary-amber: #FDD663;
+  --discretionary-amber-bg: rgba(251, 188, 4, 0.2);
+  --deposit-indigo: #8AB4F8;
+  --deposit-indigo-bg: rgba(66, 133, 244, 0.2);
+  --essential-slate: #7FCFFF;
+  --essential-slate-bg: rgba(66, 133, 244, 0.18);
+  --epf-purple: #C58AF9;
+  --epf-purple-bg: rgba(161, 66, 244, 0.2);
+
+  --card-shadow: none;
+  --card-hover-bg: #25272A;
+  --modal-bg: #1E1F20;
+  --snackbar-bg: #282A2C;
+  --snackbar-text: #E8EAED;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --google-blue: #4285F4;
+  --google-red: #EA4335;
+  --google-yellow: #FBBC04;
+  --google-green: #34A853;
+  --google-purple: #A142F4;
+  --google-rainbow: linear-gradient(90deg, #4285F4 0%, #EA4335 33%, #FBBC04 66%, #34A853 100%);
+
+  --bg-app: #F8F9FA;
+  --bg-card: #FFFFFF;
+  --bg-card-solid: #FFFFFF;
+  --bg-subtle: #F1F3F4;
+  --bg-high: #E8EAED;
+
+  --text-primary: #202124;
+  --text-secondary: #5F6368;
+  --text-muted: #80868B;
+
+  --border-color: #E0E3E7;
+  --border-strong: #DADCE0;
+  --glass-highlight: 0 0 0 transparent;
+
+  --brand-primary: #1A73E8;
+  --brand-container: #E8F0FE;
+  --brand-on-container: #1967D2;
+  --asset-green: #137333;
+  --asset-green-bright: #188038;
+  --asset-green-bg: #E6F4EA;
+  --gold-accent: #FBBC04;
+  --gold-accent-text: #B06000;
+  --gold-bright: #B06000;
+  --debt-red: #C5221F;
+  --debt-red-bg: #FCE8E6;
+  --discretionary-amber: #F29900;
+  --discretionary-amber-bg: #FEF7E0;
+  --deposit-indigo: #1A73E8;
+  --deposit-indigo-bg: #E8F0FE;
+  --essential-slate: #12B5CB;
+  --essential-slate-bg: #E4F7FB;
+  --epf-purple: #7627BB;
+  --epf-purple-bg: #F3E8FD;
+
+  --card-shadow: 0 1px 3px rgba(60, 64, 67, 0.1), 0 1px 2px rgba(60, 64, 67, 0.06);
+  --card-hover-bg: #F8F9FA;
+  --modal-bg: #FFFFFF;
+  --snackbar-bg: #202124;
+  --snackbar-text: #FFFFFF;
+  color-scheme: light;
+}
+
+/* Signature Google Rainbow Top Accent on Key Cards */
+.hero-asset-card::before,
+.detail-hero-clean::before,
+.achievement-banner::before {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--google-rainbow);
+  pointer-events: none;
+  z-index: 2;
+}
+.detail-hero-clean,
+.achievement-banner {
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-asset-card,
+.home-pulse-strip,
+.account-mini-card,
+.single-category-card,
+.detail-hero-clean,
+.detail-card,
+.achievement-banner {
+  box-shadow: var(--card-shadow);
+}
+
+.hero-milestone-fill {
+  background: var(--google-rainbow) !important;
+}
+
+/* Vibrant Google 4-color accents on Account Cards & Allocation */
+.account-mini-card:not(.is-debt):not(.is-invest) { border-top: 3px solid #34A853; }
+.account-mini-card.is-invest { border-top: 3px solid #4285F4; }
+.account-mini-card.is-debt { border-top: 3px solid #EA4335; }
+.single-category-card.is-fd { border-top: 3px solid #FBBC04; }
+.single-category-card.is-epf { border-top: 3px solid #A142F4; }
+
+.alloc-seg-liquid { background: #34A853; }
+.alloc-seg-invest { background: #4285F4; }
+.alloc-seg-locked { background: #FBBC04; }
+
+.ach-score-ring {
+  background: linear-gradient(135deg, rgba(66, 133, 244, 0.16), rgba(52, 168, 83, 0.18));
+  border: 2px solid #4285F4;
+}
+:root[data-theme="light"] .ach-score-num { color: #1967D2; }
+:root[data-theme="light"] .ach-score-sub { color: #5F6368; }
+
+.acc-cat-tab.active,
+.detail-main-tab.active,
+.period-tab-btn.active,
+.inline-seg-btn.active {
+  background: var(--brand-container);
+  color: var(--brand-on-container);
+}
+
+/* Theme Toggle Button (Sun / Moon) */
+.btn-theme-toggle {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.btn-theme-toggle:hover {
+  background: var(--bg-subtle);
+  border-color: var(--google-blue);
+  color: var(--google-blue);
+}
+
+/* Smooth Light Mode Adaptations for Secondary Components */
+:root[data-theme="light"] body {
+  background-color: #F8F9FA;
+  color: #202124;
+  color-scheme: light;
+}
+:root[data-theme="light"] .cloud-sync-bar,
+:root[data-theme="light"] .modal-sheet,
+:root[data-theme="light"] .modal-content,
+:root[data-theme="light"] .calendar-day-card,
+:root[data-theme="light"] .category-grid-card,
+:root[data-theme="light"] .ledger-filter-drawer,
+:root[data-theme="light"] .ledger-data-table-wrap,
+:root[data-theme="light"] .floating-dock,
+:root[data-theme="light"] .bottom-nav {
+  background: #FFFFFF;
+  border-color: #E0E3E7;
+  color: #202124;
+  box-shadow: var(--card-shadow);
+}
+:root[data-theme="light"] .btn-google-login,
+:root[data-theme="light"] .btn-secondary,
+:root[data-theme="light"] .month-arrow-btn,
+:root[data-theme="light"] .filter-chip,
+:root[data-theme="light"] .form-control,
+:root[data-theme="light"] select,
+:root[data-theme="light"] input,
+:root[data-theme="light"] textarea {
+  background: #F1F3F4;
+  border-color: #DADCE0;
+  color: #202124;
+}
+:root[data-theme="light"] .btn-primary,
+:root[data-theme="light"] .btn-accent,
+:root[data-theme="light"] .filter-chip.active {
+  background: #1A73E8;
+  border-color: #1A73E8;
+  color: #FFFFFF;
+}
+:root[data-theme="light"] .cloud-user-name,
+:root[data-theme="light"] .current-month-label,
+:root[data-theme="light"] .cat-section-title,
+:root[data-theme="light"] .category-name,
+:root[data-theme="light"] .cal-day-title,
+:root[data-theme="light"] .cal-row-name,
+:root[data-theme="light"] .modal-title,
+:root[data-theme="light"] .ledger-data-table td {
+  color: #202124;
+}
+:root[data-theme="light"] .cal-day-card,
+:root[data-theme="light"] .home-cal-card {
+  background: #FFFFFF;
+  border-color: #E0E3E7;
+  box-shadow: var(--card-shadow);
+}
+:root[data-theme="light"] .cal-tx-row,
+:root[data-theme="light"] .home-cal-row {
+  border-bottom-color: #F1F3F4;
+}
+:root[data-theme="light"] .home-quote-footer {
+  border-top-color: #E0E3E7;
+}
+:root[data-theme="light"] .home-quote-text { color: #5F6368; }
+:root[data-theme="light"] .home-quote-author { color: #80868B; }
+
+.opening-quote-banner {
+  background: var(--snackbar-bg) !important;
+  border: none !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28) !important;
+}
+.opening-quote-text { color: var(--snackbar-text) !important; }
+.opening-quote-author { color: rgba(255, 255, 255, 0.72) !important; }
+:root[data-theme="light"] .toast-msg {
+  background: #202124;
+  color: #FFFFFF;
+}

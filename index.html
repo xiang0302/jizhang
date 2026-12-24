@@ -9,10 +9,23 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=82" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=82" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=82" />
-  <link rel="stylesheet" href="style.css?v=82" />
+  <link rel="manifest" href="manifest.json?v=83" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=83" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=83" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('zhijian_theme_mode');
+        if (t !== 'light' && t !== 'dark') t = 'light';
+        document.documentElement.setAttribute('data-theme', t);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', t === 'dark' ? '#131314' : '#F8F9FA');
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=83" />
 </head>
 <body>
 
@@ -84,6 +97,10 @@
           </div>
         </div>
         <div id="cloudAuthActions" style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+          <button type="button" class="btn-theme-toggle" id="btnThemeToggle" onclick="toggleThemeMode()" title="切换深色 / 浅色" aria-label="切换深色或浅色主题">
+            <svg id="themeIconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <svg id="themeIconMoon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
+          </button>
           <button type="button" class="btn-google-login" id="btnGoogleSignIn" onclick="handleGoogleSignIn()">
             <svg width="15" height="15" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.02v3.14C3.05 21.2 7.24 24 12 24Z"/><path fill="#FBBC05" d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.02C.37 7.47 0 8.91 0 10.45v2.46c0 1.54.37 2.98 1.02 4.27l4.01-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.82l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.8 1.02 6.82l4.01 3.14c.98-2.94 3.73-5.21 6.97-5.21Z"/></svg>
             <span class="btn-google-text">Google 登录同步</span>
@@ -99,7 +116,7 @@
         <div class="hero-glow-orb"></div>
         <div class="hero-top-row">
           <span class="hero-label">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#A8C7FA" stroke-width="2.1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--brand-primary)" stroke-width="2.1"><path fill="#4285F4" stroke="none" d="M12 2l2.6 6.2L21 9l-5 4.4L17.5 20 12 16.5V2z"/><path fill="#34A853" stroke="none" d="M12 2v14.5L6.5 20 8 13.4 3 9l6.4-.8L12 2z"/></svg>
             总资产
           </span>
           <span class="hero-cta-badge">
@@ -127,15 +144,15 @@
         <div class="hero-sub-metrics tabular-nums">
           <div class="hero-sub-item">
             <span>净资产</span>
-            <strong id="homeNetWorth" style="color: #E3E3E3;">0.00</strong>
+            <strong id="homeNetWorth" style="color: var(--text-primary);">0.00</strong>
           </div>
           <div class="hero-sub-item">
             <span>总负债</span>
-            <strong id="homeTotalDebt" style="color: #F28B82;">0.00</strong>
+            <strong id="homeTotalDebt" style="color: var(--debt-red);">0.00</strong>
           </div>
           <div class="hero-sub-item">
             <span>储蓄率</span>
-            <strong id="homeSavingsRate" style="color: #A8C7FA;">0.0%</strong>
+            <strong id="homeSavingsRate" style="color: var(--brand-primary);">0.0%</strong>
           </div>
         </div>
       </div>
@@ -154,7 +171,7 @@
         <div class="pulse-divider"></div>
         <div class="pulse-cell">
           <div class="pulse-label">本月总支出</div>
-          <div class="pulse-val" id="pulseExpense" style="color: #E3E3E3;">0.00</div>
+          <div class="pulse-val" id="pulseExpense" style="color: var(--text-primary);">0.00</div>
         </div>
       </div>
 
@@ -1320,15 +1337,15 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=82"></script>
-  <script src="ui-home.js?v=82"></script>
-  <script src="ui-report.js?v=82"></script>
-  <script src="ui-modals.js?v=82"></script>
-  <script type="module" src="cloud.js?v=82"></script>
+  <script src="finance.js?v=83"></script>
+  <script src="ui-home.js?v=83"></script>
+  <script src="ui-report.js?v=83"></script>
+  <script src="ui-modals.js?v=83"></script>
+  <script type="module" src="cloud.js?v=83"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=82').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=83').catch(function () {});
       });
     }
   </script>
