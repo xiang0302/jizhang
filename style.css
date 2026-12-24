@@ -2995,3 +2995,44 @@ button:active { transform: scale(0.96); }
   white-space: nowrap;
   justify-content: space-between;
 }
+
+/* v102: 仿 Moomoo 聚光灯滑动反馈（非选中项变淡 + 智能左右避让浮卡） */
+.cf-bar-group,
+.net-node-dot,
+.net-node-val,
+.cf-axis-lbl,
+.net-axis-lbl {
+  transition: opacity 0.16s ease, fill 0.16s ease;
+}
+.cf-bar-group.is-dimmed {
+  opacity: 0.24;
+}
+.cf-bar-group.is-focused {
+  opacity: 1;
+}
+.net-node-dot.is-dimmed,
+.net-node-val.is-dimmed {
+  opacity: 0.25;
+}
+.cf-axis-lbl.is-dimmed,
+.net-axis-lbl.is-dimmed {
+  opacity: 0.48;
+}
+.cf-axis-lbl.is-active-lbl {
+  fill: var(--brand-primary) !important;
+  font-weight: 800 !important;
+}
+.net-axis-lbl.is-active-lbl {
+  fill: var(--google-green) !important;
+  font-weight: 800 !important;
+}
+.trend-float-tooltip {
+  top: 6px;
+  min-width: 118px;
+  border-radius: 12px;
+  padding: 7px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.20);
+  transition: opacity 0.14s ease;
+}

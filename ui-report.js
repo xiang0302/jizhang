@@ -1264,12 +1264,22 @@ function formatCompactAxisNum(num) {
 
 let netTrendScope = 'month';
 let cfTrendScope = 'month';
+let netTrendPoints = 6;
+let cfTrendPoints = 6;
+
+function getTrendPointBounds(scope) {
+  return scope === 'year' ? { min: 3, max: 10 } : { min: 3, max: 24 };
+}
 
 function setTrendChartScope(kind, scope) {
   if (kind === 'net') {
     netTrendScope = scope;
+    const b = getTrendPointBounds(scope);
+    netTrendPoints = Math.max(b.min, Math.min(b.max, scope === 'year' ? 6 : 6));
   } else {
     cfTrendScope = scope;
+    const b = getTrendPointBounds(scope);
+    cfTrendPoints = Math.max(b.min, Math.min(b.max, scope === 'year' ? 6 : 6));
   }
   document.querySelectorAll(`.trend-seg-btn[data-kind="${kind}"]`).forEach(btn => {
     btn.classList.toggle('active', btn.dataset.scope === scope);
@@ -1280,33 +1290,34 @@ function setTrendChartScope(kind, scope) {
   }
 }
 
-function resolveTrendSeriesForScope(bounds, scope) {
-  // 完全独立于顶部周期（年/月/周）：各自固定按自身按钮所选粒度计算近6期
+function resolveTrendSeriesForScope(bounds, scope, customCount) {
+  const b = getTrendPointBounds(scope);
+  const count = Math.max(b.min, Math.min(b.max, Math.round(customCount || 6)));
   if (scope === 'year') {
     return {
-      series: computeWealthTrendSeries({ mode: 'year' }, 6),
+      series: computeWealthTrendSeries({ mode: 'year' }, count),
       unitWord: '年',
-      countLabel: '近6年'
+      countLabel: `近${count}年`
     };
   }
   if (scope === 'week') {
     return {
-      series: computeWealthTrendSeries({ mode: 'week' }, 6),
+      series: computeWealthTrendSeries({ mode: 'week' }, count),
       unitWord: '周',
-      countLabel: '近6周'
+      countLabel: `近${count}周`
     };
   }
   return {
-    series: computeWealthTrendSeries({ mode: 'month' }, 6),
+    series: computeWealthTrendSeries({ mode: 'month' }, count),
     unitWord: '月',
-    countLabel: '近6月'
+    countLabel: `近${count}月`
   };
 }
 
 function renderWealthAndCashflowTrends(bounds) {
   window.__latestReportBounds = bounds;
-  const netMeta = resolveTrendSeriesForScope(bounds, netTrendScope);
-  const cfMeta = resolveTrendSeriesForScope(bounds, cfTrendScope);
+  const netMeta = resolveTrendSeriesForScope(bounds, netTrendScope, netTrendPoints);
+  const cfMeta = resolveTrendSeriesForScope(bounds, cfTrendScope, cfTrendPoints);
   const netSeries = netMeta.series;
   const cfSeries = cfMeta.series;
 
@@ -1369,17 +1380,19 @@ function renderWealthAndCashflowTrends(bounds) {
   }).join('');
 
   const netDense = pts.length > 8;
-  const netHitW = Math.max(20, Math.min(48, plotW / pts.length));
+  const netStepVal = pts.length > 16 ? 5 : (pts.length > 10 ? 3 : 2);
+  const netStepLbl = pts.length > 16 ? 4 : (pts.length > 10 ? 2 : 1);
+  const netHitW = Math.max(14, Math.min(48, plotW / pts.length));
   const nodesSvg = pts.map((p, i) => {
     const isCurrent = i === pts.length - 1;
-    const showVal = !netDense || isCurrent || i === 0 || i % 3 === 0;
-    const showLbl = !netDense || isCurrent || i % 2 === 0;
-    const rDot = isCurrent ? 4.5 : (netDense ? 2.6 : 3.2);
+    const showVal = !netDense || isCurrent || i === 0 || (i % netStepVal === 0 && i < pts.length - 1);
+    const showLbl = !netDense || isCurrent || i === 0 || (i % netStepLbl === 0 && i < pts.length - 1);
+    const rDot = isCurrent ? 4.5 : (pts.length > 14 ? 2.1 : (netDense ? 2.6 : 3.2));
     const fillDot = isCurrent ? 'var(--google-yellow)' : 'var(--google-green)';
     return `
-      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rDot}" fill="${fillDot}" stroke="var(--bg-card)" stroke-width="1.5" />
-      ${showVal ? `<text x="${(i === 0 ? p.x + 2 : p.x).toFixed(1)}" y="${(p.y - 8).toFixed(1)}" text-anchor="${i === 0 ? 'start' : (isCurrent ? 'end' : 'middle')}" fill="${isCurrent ? 'var(--gold-accent-text)' : 'var(--text-primary)'}" font-size="${netDense ? '7.5' : '8.5'}" font-weight="${isCurrent ? '800' : '600'}">${formatCompactAxisNum(p.item.netWorth)}</text>` : ''}
-      ${showLbl ? `<text x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? 'var(--asset-green)' : 'var(--text-secondary)'}" font-size="${netDense ? '8' : '9.5'}" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(p.item.label)}</text>` : ''}
+      <circle class="net-node-dot" data-idx="${i}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rDot}" fill="${fillDot}" stroke="var(--bg-card)" stroke-width="1.5" />
+      ${showVal ? `<text class="net-node-val" data-idx="${i}" x="${(i === 0 ? p.x + 2 : p.x).toFixed(1)}" y="${(p.y - 8).toFixed(1)}" text-anchor="${i === 0 ? 'start' : (isCurrent ? 'end' : 'middle')}" fill="${isCurrent ? 'var(--gold-accent-text)' : 'var(--text-primary)'}" font-size="${netDense ? '7.5' : '8.5'}" font-weight="${isCurrent ? '800' : '600'}">${formatCompactAxisNum(p.item.netWorth)}</text>` : ''}
+      ${showLbl ? `<text class="net-axis-lbl" data-idx="${i}" x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? 'var(--asset-green)' : 'var(--text-secondary)'}" font-size="${netDense ? '8' : '9.5'}" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(p.item.label)}</text>` : ''}
     `;
   }).join('');
 
@@ -1407,6 +1420,7 @@ function renderWealthAndCashflowTrends(bounds) {
   const slotW = plotW / cfSeries.length;
   const barW = Math.min(11, Math.max(3.5, slotW * 0.28));
   const cfDense = cfSeries.length > 8;
+  const cfStepLbl = cfSeries.length > 16 ? 4 : (cfSeries.length > 10 ? 2 : 1);
 
   const cfGrid = [0, 0.5, 1].map(ratio => {
     const yPos = padT + ratio * plotH;
@@ -1424,12 +1438,14 @@ function renderWealthAndCashflowTrends(bounds) {
     const inY = padT + plotH - inH;
     const exY = padT + plotH - exH;
     const isCurrent = i === cfSeries.length - 1;
-    const showLbl = !cfDense || isCurrent || i % 2 === 0;
+    const showLbl = !cfDense || isCurrent || i === 0 || (i % cfStepLbl === 0 && i < cfSeries.length - 1);
 
     return `
-      <rect x="${(cx - barW - 0.8).toFixed(1)}" y="${(s.inflow > 0 ? inY : padT + plotH).toFixed(1)}" width="${barW.toFixed(1)}" height="${(s.inflow > 0 ? inH : 0).toFixed(1)}" rx="1.8" fill="#4285F4" opacity="${s.inflow > 0 ? '0.92' : '0.15'}" />
-      <rect x="${(cx + 0.8).toFixed(1)}" y="${(s.expense > 0 ? exY : padT + plotH).toFixed(1)}" width="${barW.toFixed(1)}" height="${(s.expense > 0 ? exH : 0).toFixed(1)}" rx="1.8" fill="#FBBC04" opacity="${s.expense > 0 ? '0.92' : '0.15'}" />
-      ${showLbl ? `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? 'var(--brand-primary)' : 'var(--text-secondary)'}" font-size="${cfDense ? '8' : '9.5'}" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(s.label)}</text>` : ''}
+      <g class="cf-bar-group" data-idx="${i}">
+        <rect x="${(cx - barW - 0.8).toFixed(1)}" y="${(s.inflow > 0 ? inY : padT + plotH).toFixed(1)}" width="${barW.toFixed(1)}" height="${(s.inflow > 0 ? inH : 0).toFixed(1)}" rx="2" fill="#4285F4" opacity="${s.inflow > 0 ? '0.95' : '0.15'}" />
+        <rect x="${(cx + 0.8).toFixed(1)}" y="${(s.expense > 0 ? exY : padT + plotH).toFixed(1)}" width="${barW.toFixed(1)}" height="${(s.expense > 0 ? exH : 0).toFixed(1)}" rx="2" fill="#FBBC04" opacity="${s.expense > 0 ? '0.95' : '0.15'}" />
+      </g>
+      ${showLbl ? `<text class="cf-axis-lbl" data-idx="${i}" x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? 'var(--brand-primary)' : 'var(--text-secondary)'}" font-size="${cfDense ? '8' : '9.5'}" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(s.label)}</text>` : ''}
     `;
   }).join('');
 
@@ -1483,49 +1499,117 @@ function getNearestTrendIdxFromClientX(host, kind, clientX) {
   }
 }
 
+function getTouchPinchDist(t1, t2) {
+  const dx = t1.clientX - t2.clientX;
+  const dy = t1.clientY - t2.clientY;
+  return Math.hypot(dx, dy);
+}
+
+window.__trendPinchState = window.__trendPinchState || {
+  net: { pinching: false, startDist: 0, startPoints: 6 },
+  cf: { pinching: false, startDist: 0, startPoints: 6 }
+};
+
 function attachTrendScrubbing(host, kind) {
   if (!host) return;
+  const ps = window.__trendPinchState[kind];
   let dragging = false;
-  let lastIdx = -1;
 
+  let lastVibeIdx = -1;
   const handleAt = (clientX) => {
+    if (ps.pinching) return;
     const idx = getNearestTrendIdxFromClientX(host, kind, clientX);
-    if (idx !== lastIdx) {
-      lastIdx = idx;
-      selectTrendPoint(kind, idx, true);
-    } else {
-      selectTrendPoint(kind, idx, true);
+    if (idx !== lastVibeIdx) {
+      lastVibeIdx = idx;
+      if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        try { navigator.vibrate(8); } catch (err) {}
+      }
     }
+    selectTrendPoint(kind, idx, true);
   };
 
   host.onpointerdown = (e) => {
+    if (ps.pinching) return;
     dragging = true;
     handleAt(e.clientX);
   };
   host.onpointermove = (e) => {
+    if (ps.pinching) return;
     if (dragging || e.pointerType === 'mouse') {
       handleAt(e.clientX);
     }
   };
-  host.onpointerup = () => {
-    dragging = false;
-  };
-  host.onpointercancel = () => {
-    dragging = false;
-  };
+  host.onpointerup = () => { dragging = false; };
+  host.onpointercancel = () => { dragging = false; };
   host.onpointerleave = (e) => {
     dragging = false;
     if (e.pointerType === 'mouse') {
       const tip = document.getElementById(kind === 'net' ? 'netFloatTooltip' : 'cfFloatTooltip');
       if (tip) tip.classList.add('hidden');
+      selectTrendPoint(kind, (kind === 'net' ? window.__latestNetTrendSeries : window.__latestCfTrendSeries).length - 1, false);
     }
+  };
+
+  // 双指捏合缩放：状态挂载在 window.__trendPinchState，重绘时不中断当前捏合手势
+  host.ontouchstart = (e) => {
+    if (e.touches && e.touches.length === 2) {
+      ps.pinching = true;
+      dragging = false;
+      ps.startDist = getTouchPinchDist(e.touches[0], e.touches[1]);
+      ps.startPoints = kind === 'net' ? netTrendPoints : cfTrendPoints;
+      const tip = document.getElementById(kind === 'net' ? 'netFloatTooltip' : 'cfFloatTooltip');
+      if (tip) tip.classList.add('hidden');
+    }
+  };
+
+  host.ontouchmove = (e) => {
+    if (ps.pinching && e.touches && e.touches.length === 2 && ps.startDist > 10) {
+      e.preventDefault();
+      const curDist = getTouchPinchDist(e.touches[0], e.touches[1]);
+      const ratio = curDist / ps.startDist;
+      const scope = kind === 'net' ? netTrendScope : cfTrendScope;
+      const b = getTrendPointBounds(scope);
+      const nextCount = Math.max(b.min, Math.min(b.max, Math.round(ps.startPoints / Math.max(0.25, ratio))));
+      const curCount = kind === 'net' ? netTrendPoints : cfTrendPoints;
+      if (nextCount !== curCount) {
+        if (kind === 'net') netTrendPoints = nextCount;
+        else cfTrendPoints = nextCount;
+        const bounds = window.__latestReportBounds || (typeof getReportBounds === 'function' ? getReportBounds() : null);
+        if (bounds) {
+          renderWealthAndCashflowTrends(bounds);
+          const zoomBadge = document.getElementById('detailTrendSummaryBadge');
+          if (zoomBadge) {
+            const uWord = scope === 'year' ? '年' : (scope === 'week' ? '周' : '月');
+            zoomBadge.textContent = `已显示近${nextCount}${uWord}`;
+          }
+        }
+      }
+    }
+  };
+
+  host.ontouchend = (e) => {
+    if (!e.touches || e.touches.length < 2) {
+      ps.pinching = false;
+      ps.startDist = 0;
+    }
+  };
+  host.ontouchcancel = () => {
+    ps.pinching = false;
+    ps.startDist = 0;
   };
 }
 
 function positionTrendTooltip(tip, pctX) {
   if (!tip) return;
-  const clamped = Math.max(18, Math.min(82, pctX));
-  tip.style.left = `${clamped.toFixed(1)}%`;
+  // 仿 Moomoo：手指/选中柱在右侧 → 气泡靠左；在左侧 → 气泡靠右，绝不挡住柱子与手指
+  if (pctX >= 50) {
+    tip.style.left = '8px';
+    tip.style.right = 'auto';
+  } else {
+    tip.style.left = 'auto';
+    tip.style.right = '8px';
+  }
+  tip.style.transform = 'none';
   tip.classList.remove('hidden');
 }
 
@@ -1560,6 +1644,20 @@ function selectTrendPoint(kind, idx, showFloat = false) {
         dot.setAttribute('cy', p.y.toFixed(1));
         dot.style.opacity = showFloat ? '1' : '0';
       }
+
+      document.querySelectorAll('#netWorthTrendChart .net-node-dot').forEach(el => {
+        const isAct = Number(el.dataset.idx) === safeIdx;
+        el.classList.toggle('is-dimmed', showFloat && !isAct);
+      });
+      document.querySelectorAll('#netWorthTrendChart .net-node-val').forEach(el => {
+        const isAct = Number(el.dataset.idx) === safeIdx;
+        el.classList.toggle('is-dimmed', showFloat && !isAct);
+      });
+      document.querySelectorAll('#netWorthTrendChart .net-axis-lbl').forEach(el => {
+        const isAct = Number(el.dataset.idx) === safeIdx;
+        el.classList.toggle('is-active-lbl', isAct);
+        el.classList.toggle('is-dimmed', showFloat && !isAct);
+      });
 
       const tip = document.getElementById('netFloatTooltip');
       if (tip) {
@@ -1602,6 +1700,17 @@ function selectTrendPoint(kind, idx, showFloat = false) {
         line.setAttribute('x2', cx.toFixed(1));
         line.style.opacity = showFloat ? '0.65' : '0';
       }
+
+      document.querySelectorAll('#cashflowBarTrendChart .cf-bar-group').forEach(el => {
+        const isAct = Number(el.dataset.idx) === safeIdx;
+        el.classList.toggle('is-dimmed', showFloat && !isAct);
+        el.classList.toggle('is-focused', showFloat && isAct);
+      });
+      document.querySelectorAll('#cashflowBarTrendChart .cf-axis-lbl').forEach(el => {
+        const isAct = Number(el.dataset.idx) === safeIdx;
+        el.classList.toggle('is-active-lbl', isAct);
+        el.classList.toggle('is-dimmed', showFloat && !isAct);
+      });
 
       const tip = document.getElementById('cfFloatTooltip');
       if (tip) {
