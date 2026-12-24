@@ -1468,6 +1468,7 @@ function renderWealthAndCashflowTrends(bounds) {
 
   attachTrendScrubbing(netHost, 'net');
   attachTrendScrubbing(cfHost, 'cf');
+  bindTrendOutsideDismiss();
 
   // 初始高亮最新一期（不自动弹出浮窗，保持画面干净；点击或滑动手指立即弹出并跟随）
   selectTrendPoint('net', netSeries.length - 1, false);
@@ -2410,4 +2411,35 @@ function fallbackCopyText(text, cb) {
     if (cb) cb();
   } catch (e) {}
   document.body.removeChild(ta);
+}
+
+
+// v103: 轻触图表外部空白处时，自动取消准星、恢复全部柱体高亮并收起浮动气泡
+function clearTrendFocus(kind) {
+  const series = kind === 'net'
+    ? (window.__latestNetTrendSeries || [])
+    : (window.__latestCfTrendSeries || []);
+  if (!series.length) return;
+  selectTrendPoint(kind, series.length - 1, false);
+}
+
+function bindTrendOutsideDismiss() {
+  if (window.__trendOutsideDismissBound) return;
+  window.__trendOutsideDismissBound = true;
+  document.addEventListener('pointerdown', (e) => {
+    const netHost = document.getElementById('netWorthTrendChart');
+    const cfHost = document.getElementById('cashflowBarTrendChart');
+    if (netHost && !netHost.contains(e.target)) {
+      const tip = document.getElementById('netFloatTooltip');
+      if (tip && !tip.classList.contains('hidden')) {
+        clearTrendFocus('net');
+      }
+    }
+    if (cfHost && !cfHost.contains(e.target)) {
+      const tip = document.getElementById('cfFloatTooltip');
+      if (tip && !tip.classList.contains('hidden')) {
+        clearTrendFocus('cf');
+      }
+    }
+  }, true);
 }

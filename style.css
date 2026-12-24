@@ -437,30 +437,6 @@ button:active { transform: scale(0.96); }
   align-items: center;
   gap: 7px;
 }
-.account-mini-card:not(.is-debt):not(.is-invest) .account-name::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--asset-green);
-  flex-shrink: 0;
-}
-.account-mini-card.is-debt .account-name::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--debt-red);
-  flex-shrink: 0;
-}
-.account-mini-card.is-invest .account-name::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--brand-primary);
-  flex-shrink: 0;
-}
 .account-mini-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .account-transfer-shortcut {
   color: var(--text-secondary);
@@ -1260,23 +1236,6 @@ button:active { transform: scale(0.96); }
   align-items: center;
   gap: 8px;
 }
-.single-category-card.is-fd .single-cat-name::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--gold-accent);
-  flex-shrink: 0;
-}
-.single-category-card.is-epf .single-cat-name::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #C58AF9;
-  flex-shrink: 0;
-}
-
 .single-cat-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 .single-cat-right { text-align: right; flex-shrink: 0; }
 .single-cat-amount { font-size: 20px; font-weight: 500; letter-spacing: -0.3px; color: var(--text-primary); }
@@ -3035,4 +2994,162 @@ button:active { transform: scale(0.96); }
   border: 1px solid var(--border-strong);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.20);
   transition: opacity 0.14s ease;
+}
+
+/* v104: 首页小账户 / 投资 / 定存 / EPF 卡片精致外观优化 */
+.account-mini-card {
+  position: relative;
+  border-radius: 18px;
+  padding: 13px 14px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  transition: transform 0.14s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  overflow: hidden;
+}
+.account-mini-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #34A853 0%, rgba(52, 168, 83, 0.25) 100%);
+  opacity: 0.9;
+}
+.account-mini-card.is-debt::before {
+  background: linear-gradient(90deg, #EA4335 0%, rgba(234, 67, 53, 0.25) 100%);
+}
+.account-mini-card.is-invest::before {
+  background: linear-gradient(90deg, #4285F4 0%, rgba(66, 133, 244, 0.25) 100%);
+}
+.account-mini-card:active {
+  transform: scale(0.98);
+}
+.account-mini-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.account-mini-card .account-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.account-mini-card .account-balance {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.account-transfer-shortcut {
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+.account-type-tag {
+  margin-top: 6px;
+  font-size: 10.8px;
+  color: var(--text-muted);
+}
+.invest-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.invest-mini-pnl {
+  display: inline-flex;
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  line-height: 1.35;
+}
+.invest-mini-pnl.is-gain {
+  background: rgba(52, 168, 83, 0.14);
+  color: var(--google-green);
+}
+.invest-mini-pnl.is-loss {
+  background: rgba(234, 67, 53, 0.14);
+  color: var(--google-red);
+}
+.invest-mini-pnl.is-flat {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+.invest-mini-cost {
+  font-size: 10.8px;
+  color: var(--text-muted);
+}
+.single-category-card {
+  position: relative;
+  border-radius: 18px;
+  padding: 15px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  transition: transform 0.14s ease, box-shadow 0.18s ease;
+}
+.single-category-card:active {
+  transform: scale(0.985);
+}
+.single-category-card.is-fd::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: #FBBC04;
+}
+.single-category-card.is-epf::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: #A142F4;
+}
+.single-cat-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.single-cat-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.single-cat-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.single-cat-amount {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+.single-cat-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.72;
 }

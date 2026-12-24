@@ -829,9 +829,8 @@ function renderFdSection(snap) {
       </div>
       <div class="single-cat-right">
         <div class="single-cat-amount tabular-nums" >${formatMoney(snap.fdTotal)}</div>
-        <div class="single-cat-hint" style="color: var(--gold-accent-text);">
-          明细
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+        <div class="single-cat-hint" style="color: var(--gold-accent-text);" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
       </div>
     </div>
@@ -874,9 +873,8 @@ function renderEpfSection(snap) {
       </div>
       <div class="single-cat-right">
         <div class="single-cat-amount tabular-nums" >${formatMoney(snap.epfTotal)}</div>
-        <div class="single-cat-hint" style="color: var(--epf-purple);">
-          ${list.length > 1 ? '明细' : '设置'}
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+        <div class="single-cat-hint" style="color: var(--epf-purple);" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
       </div>
     </div>
