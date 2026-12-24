@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=83" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=83" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=83" />
+  <link rel="manifest" href="manifest.json?v=86" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=86" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=86" />
   <script>
     (function () {
       try {
@@ -25,7 +25,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=83" />
+  <link rel="stylesheet" href="style.css?v=86" />
 </head>
 <body>
 
@@ -421,7 +421,7 @@
               <div class="cf-rhythm-divider"></div>
               <div class="cf-rhythm-cell">
                 <div class="cf-rhythm-label" id="cfRhythmLabel2">日均花销</div>
-                <div class="cf-rhythm-val" style="color: #FBBF24;" id="cfDailyExpense">0.00</div>
+                <div class="cf-rhythm-val" style="color: var(--gold-accent-text);" id="cfDailyExpense">0.00</div>
                 <div class="cf-rhythm-sub" id="cfAvgExpenseHint"></div>
               </div>
               <div class="cf-rhythm-divider"></div>
@@ -471,7 +471,7 @@
             <div class="health-grid health-grid-6 tabular-nums">
               <div class="health-item health-item-accent">
                 <div class="health-item-label">应急生存月数 (Runway)</div>
-                <div class="health-item-val" id="detailRunwayMonths" style="color: #34D399;">--</div>
+                <div class="health-item-val" id="detailRunwayMonths" style="color: var(--asset-green);">--</div>
                 <div class="health-item-sub" id="detailRunwayNote">按近3个月均维持支出测算</div>
               </div>
               <div class="health-item">
@@ -486,12 +486,12 @@
               </div>
               <div class="health-item">
                 <div class="health-item-label">刚性消费比 (维持支出/流入)</div>
-                <div class="health-item-val" id="detailEssentialRatio" style="color: #38BDF8;">0.0%</div>
+                <div class="health-item-val" id="detailEssentialRatio" style="color: var(--brand-primary);">0.0%</div>
                 <div class="health-item-sub" id="detailEssentialNote">衡量基本生活成本压力</div>
               </div>
               <div class="health-item">
                 <div class="health-item-label">债务覆盖倍数 (现金/负债)</div>
-                <div class="health-item-val" id="detailDebtCover" style="color: #34D399;">无负债</div>
+                <div class="health-item-val" id="detailDebtCover" style="color: var(--asset-green);">无负债</div>
                 <div class="health-item-sub" id="detailDebtCoverNote">零负债状态 · 财务完全无债</div>
               </div>
               <div class="health-item">
@@ -548,7 +548,7 @@
         <div class="detail-hero-subdiv"></div>
         <div class="detail-hero-subcell">
           <span class="detail-hero-sublabel">本期花销</span>
-          <strong class="detail-hero-subval" style="color: #FBBF24;" id="ledgerPageExpenseVal">0.00</strong>
+          <strong class="detail-hero-subval" style="color: var(--gold-accent-text);" id="ledgerPageExpenseVal">0.00</strong>
         </div>
         <div class="detail-hero-subdiv"></div>
         <div class="detail-hero-subcell">
@@ -655,7 +655,7 @@
         <div class="form-group hidden" id="accCalibrateGroup">
           <label class="form-label">当前最新实际余额 (可选：输入后自动反算起始金额)</label>
           <input type="number" step="0.01" id="accCalibrateCurrentInput" class="form-control tabular-nums" placeholder="输入账户当前实际余额" />
-          <div style="font-size: 11px; color: #60A5FA; margin-top: 4px;">
+          <div style="font-size: 11px; color: var(--brand-primary); margin-top: 4px;">
             提示：可直接修改上方的“起始金额”，或修改此处实际余额自动反算起始金额。
           </div>
         </div>
@@ -680,7 +680,7 @@
             </div>
             <div style="font-size: 12px; color: var(--text-secondary); text-align: right;">
               <div>累计派息收益</div>
-              <strong id="epfInterestSummary" class="tabular-nums" style="color: #34D399; font-size: 14px;">+0.00</strong>
+              <strong id="epfInterestSummary" class="tabular-nums" style="color: var(--asset-green); font-size: 14px;">+0.00</strong>
             </div>
           </div>
           <label class="form-label">更新最新总额（仅差额计入派息）</label>
@@ -1127,8 +1127,8 @@
       </div>
 
       <!-- 单笔编辑内联面板 -->
-      <div id="editSingleTxBox" class="hidden" style="background: var(--bg-subtle); border: 1.5px solid #60A5FA; border-radius: var(--radius-sm); padding: 14px; margin-bottom: 14px;">
-        <div style="font-size: 13px; font-weight: 700; color: #60A5FA; margin-bottom: 10px;">修改单笔流水记录</div>
+      <div id="editSingleTxBox" class="hidden" style="background: var(--bg-subtle); border: 1.5px solid var(--google-blue); border-radius: var(--radius-sm); padding: 14px; margin-bottom: 14px;">
+        <div style="font-size: 13px; font-weight: 700; color: var(--brand-primary); margin-bottom: 10px;">修改单笔流水记录</div>
         <input type="hidden" id="editTxId" />
         <div id="editTxCategoryGroup" style="margin-bottom: 8px;">
           <label class="form-label" style="font-size: 11px;">所属项目</label>
@@ -1231,7 +1231,7 @@
       </div>
 
       <div style="background: var(--bg-subtle); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 12px; font-size: 12px; color: var(--text-secondary); line-height: 1.6;">
-        <div><strong>生成报表范围：</strong><span id="pdfRangePreviewText" style="color: #60A5FA; font-weight: 700;"></span></div>
+        <div><strong>生成报表范围：</strong><span id="pdfRangePreviewText" style="color: var(--brand-primary); font-weight: 700;"></span></div>
         <div style="color: var(--text-muted); margin-top: 2px;">包含：表一资产负债表、表二全部资金来源汇总、表三收支与结余明细表、表四资金明细流水总账。</div>
       </div>
 
@@ -1337,15 +1337,15 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=83"></script>
-  <script src="ui-home.js?v=83"></script>
-  <script src="ui-report.js?v=83"></script>
-  <script src="ui-modals.js?v=83"></script>
-  <script type="module" src="cloud.js?v=83"></script>
+  <script src="finance.js?v=86"></script>
+  <script src="ui-home.js?v=86"></script>
+  <script src="ui-report.js?v=86"></script>
+  <script src="ui-modals.js?v=86"></script>
+  <script type="module" src="cloud.js?v=86"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=83').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=86').catch(function () {});
       });
     }
   </script>

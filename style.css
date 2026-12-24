@@ -192,7 +192,7 @@ button:active { transform: scale(0.96); }
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
+  background: var(--google-blue);
   color: #FFFFFF;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 18px -4px rgba(37, 99, 235, 0.45);
 }
@@ -218,7 +218,7 @@ button:active { transform: scale(0.96); }
 .btn-secondary:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--border-strong); }
 .btn-danger { background: var(--debt-red-bg); color: var(--debt-red); border: 1px solid rgba(248, 113, 113, 0.28); }
 .btn-danger:hover { background: rgba(248, 113, 113, 0.22); }
-.btn-danger-solid { background: linear-gradient(180deg, #EF4444 0%, #DC2626 100%); color: #FFFFFF; }
+.btn-danger-solid { background: var(--google-red); color: #FFFFFF; }
 .btn-sm { padding: 5px 12px; font-size: 12px; min-height: 32px; border-radius: 999px; }
 
 /* ==========================================================================
@@ -272,7 +272,7 @@ button:active { transform: scale(0.96); }
 .hero-asset-card::before { display: none; }
 
 .hero-asset-card:hover {
-  background: #232427;
+  background: var(--card-hover-bg);
   border-color: var(--border-strong);
 }
 
@@ -494,7 +494,7 @@ button:active { transform: scale(0.96); }
 .category-grid-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(165deg, rgba(22, 31, 50, 0.88) 0%, rgba(13, 18, 30, 0.95) 100%);
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
   box-shadow: var(--glass-highlight), var(--shadow-sm);
   border-radius: 16px;
@@ -1027,16 +1027,16 @@ button:active { transform: scale(0.96); }
 .ledger-count-pill { font-size: 11px; font-weight: 600; color: var(--brand-primary); background: rgba(96, 165, 250, 0.13); padding: 3px 9px; border-radius: 999px; }
 .ledger-active-tag { font-size: 11px; color: var(--text-secondary); background: rgba(255, 255, 255, 0.06); padding: 3px 9px; border-radius: 999px; }
 .ledger-toggle-btn { min-height: 30px; padding: 4px 11px; font-size: 12px; }
-.ledger-filter-drawer { background: rgba(10, 14, 23, 0.65); border: 1px solid var(--border-color); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+.ledger-filter-drawer { background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
 .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .filter-chip { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(255, 255, 255, 0.05); color: var(--text-secondary); border: 1px solid var(--border-color); }
-.filter-chip.active { background: #2563EB; color: #FFFFFF; border-color: #2563EB; }
+.filter-chip.active { background: var(--google-blue); color: #FFFFFF; border-color: var(--google-blue); }
 .ledger-subfilter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ledger-mini-select { flex: 1 1 140px; padding: 7px 10px; font-size: 12.5px; min-height: 34px; }
 .ledger-mini-search { flex: 1.4 1 160px; padding: 7px 11px; font-size: 12.5px; min-height: 34px; }
 .ledger-hint-line { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
 
-.ledger-data-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border-color); border-radius: 14px; background: rgba(7, 10, 16, 0.45); }
+.ledger-data-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border-color); border-radius: 14px; background: var(--bg-card); }
 .ledger-data-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
 .ledger-data-table th { background: rgba(255, 255, 255, 0.04); color: var(--text-secondary); font-weight: 600; font-size: 11.5px; padding: 10px; border-bottom: 1px solid var(--border-color); white-space: nowrap; }
 .ledger-data-table td { padding: 10px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
@@ -1091,7 +1091,7 @@ button:active { transform: scale(0.96); }
 .modal-backdrop.open { display: flex; animation: fadeIn 0.16s ease; }
 
 .modal-panel {
-  background: linear-gradient(170deg, #161E2E 0%, #101521 100%);
+  background: var(--modal-bg);
   border: 1px solid var(--border-strong);
   box-shadow: var(--glass-highlight), var(--shadow-lg);
   width: 100%;
@@ -1118,7 +1118,7 @@ button:active { transform: scale(0.96); }
 .empty-state { text-align: center; padding: 28px 16px; color: var(--text-muted); font-size: 13px; }
 
 .toast-container { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 2000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-.toast-msg { background: rgba(22, 29, 44, 0.88); backdrop-filter: blur(18px); color: var(--text-primary); border: 1px solid rgba(253, 230, 138, 0.3); padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow-md); animation: fadeInDown 0.18s ease; }
+.toast-msg { background: var(--snackbar-bg); color: var(--snackbar-text); border: none; padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 500; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28); animation: fadeInDown 0.18s ease; }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes slideUp { from { transform: translateY(20px); opacity: 0.7; } to { transform: translateY(0); opacity: 1; } }
@@ -1134,10 +1134,7 @@ button:active { transform: scale(0.96); }
   display: flex;
   align-items: center;
   justify-content: center;
-  background:
-    radial-gradient(circle at 68% 30%, rgba(252, 211, 77, 0.08) 0%, transparent 45%),
-    radial-gradient(circle at 38% 65%, rgba(16, 185, 129, 0.07) 0%, transparent 48%),
-    #080C14;
+  background: var(--bg-app);
   opacity: 1;
   transition: opacity 0.38s ease, transform 0.38s ease;
   will-change: opacity, transform;
@@ -1402,69 +1399,6 @@ button:active { transform: scale(0.96); }
 }
 
 /* ==========================================================================
-   v67 四分类卡片·星夜微光质感（呼应总资产主卡气质，克制不抢主位）
-   ========================================================================== */
-.account-mini-card {
-  background:
-    radial-gradient(circle at 92% 8%, rgba(52, 211, 153, 0.08) 0%, transparent 52%),
-    radial-gradient(circle at 8% 95%, rgba(56, 189, 248, 0.05) 0%, transparent 50%),
-    linear-gradient(150deg, rgba(20, 29, 46, 0.92) 0%, rgba(12, 18, 30, 0.96) 100%);
-  border: 1px solid rgba(52, 211, 153, 0.16);
-  box-shadow: var(--glass-highlight), 0 8px 22px -10px rgba(0, 0, 0, 0.52);
-}
-
-.account-mini-card:hover {
-  border-color: rgba(52, 211, 153, 0.3);
-  box-shadow: var(--glass-highlight), 0 12px 26px -10px rgba(52, 211, 153, 0.12);
-}
-
-.account-mini-card.is-debt {
-  background:
-    radial-gradient(circle at 92% 8%, rgba(248, 113, 113, 0.09) 0%, transparent 52%),
-    linear-gradient(150deg, rgba(24, 24, 40, 0.92) 0%, rgba(13, 17, 28, 0.96) 100%);
-  border-color: rgba(248, 113, 113, 0.18);
-}
-
-.account-mini-card.is-invest {
-  background:
-    radial-gradient(circle at 92% 8%, rgba(96, 165, 250, 0.10) 0%, transparent 52%),
-    radial-gradient(circle at 8% 95%, rgba(56, 189, 248, 0.05) 0%, transparent 50%),
-    linear-gradient(150deg, rgba(19, 28, 48, 0.92) 0%, rgba(12, 17, 29, 0.96) 100%);
-  border-color: rgba(96, 165, 250, 0.20);
-}
-
-.account-mini-card.is-invest:hover {
-  border-color: rgba(96, 165, 250, 0.34);
-  box-shadow: var(--glass-highlight), 0 12px 26px -10px rgba(96, 165, 250, 0.14);
-}
-
-.single-category-card.is-fd {
-  background:
-    radial-gradient(circle at 94% 10%, rgba(251, 191, 36, 0.09) 0%, transparent 48%),
-    radial-gradient(circle at 8% 92%, rgba(245, 158, 11, 0.04) 0%, transparent 50%),
-    linear-gradient(148deg, rgba(22, 30, 48, 0.92) 0%, rgba(12, 17, 29, 0.97) 100%);
-  border: 1px solid rgba(251, 191, 36, 0.18);
-  box-shadow: var(--glass-highlight), 0 10px 24px -10px rgba(0, 0, 0, 0.52);
-}
-
-.single-category-card.is-fd:hover {
-  border-color: rgba(251, 191, 36, 0.32);
-}
-
-.single-category-card.is-epf {
-  background:
-    radial-gradient(circle at 94% 10%, rgba(167, 139, 250, 0.10) 0%, transparent 48%),
-    radial-gradient(circle at 8% 92%, rgba(129, 140, 248, 0.05) 0%, transparent 50%),
-    linear-gradient(148deg, rgba(21, 29, 49, 0.92) 0%, rgba(12, 17, 29, 0.97) 100%);
-  border: 1px solid rgba(167, 139, 250, 0.20);
-  box-shadow: var(--glass-highlight), 0 10px 24px -10px rgba(0, 0, 0, 0.52);
-}
-
-.single-category-card.is-epf:hover {
-  border-color: rgba(167, 139, 250, 0.34);
-}
-
-/* ==========================================================================
    悬浮球极速记账 (Dock 伴生悬浮球 + 极速面板 + Toast 撤销按钮)
    ========================================================================== */
 
@@ -1481,8 +1415,8 @@ button:active { transform: scale(0.96); }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #080C14;
-  background: linear-gradient(145deg, #FDE68A 0%, #F59E0B 100%);
+  color: #FFFFFF;
+  background: var(--google-blue);
   border: 1px solid rgba(255, 255, 255, 0.45);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 10px 26px -4px rgba(245, 158, 11, 0.55);
   flex-shrink: 0;
@@ -1597,7 +1531,7 @@ button:active { transform: scale(0.96); }
 
 .fab-cat-pill.active {
   background: rgba(253, 230, 138, 0.16);
-  color: #FEF3C7;
+  color: var(--gold-accent-text);
   border-color: rgba(253, 230, 138, 0.55);
   box-shadow: 0 0 0 2px rgba(253, 230, 138, 0.14);
 }
@@ -1638,8 +1572,8 @@ button:active { transform: scale(0.96); }
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
-  color: #080C14;
-  background: #FDE68A;
+  color: #FFFFFF;
+  background: var(--google-blue);
   flex-shrink: 0;
 }
 
@@ -1727,7 +1661,7 @@ button:active { transform: scale(0.96); }
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  color: #FDE68A;
+  color: var(--gold-accent-text);
   background: rgba(253, 230, 138, 0.14);
   border: 1px solid rgba(253, 230, 138, 0.3);
 }
@@ -1742,7 +1676,7 @@ button:active { transform: scale(0.96); }
 .home-categories-entry-btn {
   gap: 5px;
   padding: 0 11px;
-  color: #FEF3C7;
+  color: var(--gold-accent-text);
   background: rgba(253, 230, 138, 0.1);
   border: 1px solid rgba(253, 230, 138, 0.24);
 }
@@ -1768,20 +1702,18 @@ button:active { transform: scale(0.96); }
 .calendar-day-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(162deg, rgba(21, 30, 48, 0.9) 0%, rgba(12, 17, 29, 0.96) 100%);
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
-  box-shadow: var(--glass-highlight), var(--shadow-sm);
+  box-shadow: var(--card-shadow);
   border-radius: 18px;
   padding: 13px 14px 10px;
-  transition: border-color 0.18s ease, transform 0.18s ease;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
 }
 
 .calendar-day-card.is-today {
-  background:
-    radial-gradient(circle at 96% 0%, rgba(253, 230, 138, 0.11) 0%, transparent 48%),
-    linear-gradient(162deg, rgba(22, 32, 52, 0.94) 0%, rgba(12, 18, 30, 0.98) 100%);
-  border-color: rgba(253, 230, 138, 0.28);
-  box-shadow: var(--glass-highlight), 0 12px 28px -12px rgba(253, 230, 138, 0.14);
+  background: var(--bg-card);
+  border-color: var(--google-blue);
+  box-shadow: var(--card-shadow);
 }
 
 .calendar-day-card.is-today::before {
@@ -1836,7 +1768,7 @@ button:active { transform: scale(0.96); }
 }
 
 .cal-date-badge.is-today .cal-date-day {
-  color: #FEF3C7;
+  color: var(--gold-accent-text);
 }
 
 .cal-date-meta {
@@ -1867,8 +1799,8 @@ button:active { transform: scale(0.96); }
 }
 
 .cal-rel-tag.is-today {
-  color: #080C14;
-  background: linear-gradient(135deg, #FDE68A 0%, #F59E0B 100%);
+  color: #FFFFFF;
+  background: var(--google-blue);
 }
 
 .cal-date-count {
@@ -1899,7 +1831,7 @@ button:active { transform: scale(0.96); }
 }
 
 .cal-sum-pill.is-expense {
-  color: #FCD34D;
+  color: var(--gold-accent-text);
   background: var(--discretionary-amber-bg);
 }
 
@@ -1980,7 +1912,7 @@ button:active { transform: scale(0.96); }
 }
 
 .cal-empty-card {
-  background: linear-gradient(162deg, rgba(20, 29, 46, 0.72) 0%, rgba(12, 17, 29, 0.85) 100%);
+  background: var(--bg-card);
   border: 1px dashed var(--border-strong);
   border-radius: 18px;
   padding: 28px 18px;
@@ -1997,7 +1929,7 @@ button:active { transform: scale(0.96); }
   border-radius: 14px;
   background: rgba(253, 230, 138, 0.1);
   border: 1px solid rgba(253, 230, 138, 0.22);
-  color: #FDE68A;
+  color: var(--gold-accent-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2097,7 +2029,7 @@ button:active { transform: scale(0.96); }
 .fd-fields-title {
   font-size: 11.5px;
   font-weight: 700;
-  color: #FDE68A;
+  color: var(--gold-accent-text);
   margin-bottom: 10px;
 }
 
@@ -2488,7 +2420,7 @@ button:active { transform: scale(0.96); }
 }
 :root[data-theme="light"] .cloud-sync-bar,
 :root[data-theme="light"] .modal-sheet,
-:root[data-theme="light"] .modal-content,
+:root[data-theme="light"] .modal-panel,
 :root[data-theme="light"] .calendar-day-card,
 :root[data-theme="light"] .category-grid-card,
 :root[data-theme="light"] .ledger-filter-drawer,

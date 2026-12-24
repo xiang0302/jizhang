@@ -161,12 +161,12 @@ function renderDetailView() {
   if (heroSurplusEl) {
     const wc = metrics.totalWealthCreated;
     heroSurplusEl.textContent = `${wc >= 0 ? '+' : '-'}${formatMoney(Math.abs(wc))}`;
-    heroSurplusEl.style.color = wc >= 0 ? '#6EE7B7' : '#F87171';
+    heroSurplusEl.style.color = wc >= 0 ? 'var(--asset-green)' : 'var(--debt-red)';
   }
   const heroRateEl = document.getElementById('detailHeroSavingsRate');
   if (heroRateEl) {
     heroRateEl.textContent = `${metrics.savingsRate.toFixed(1)}%`;
-    heroRateEl.style.color = metrics.savingsRate >= 30 ? '#6EE7B7' : (metrics.savingsRate >= 0 ? '#93C5FD' : '#FCA5A5');
+    heroRateEl.style.color = metrics.savingsRate >= 30 ? 'var(--asset-green)' : (metrics.savingsRate >= 0 ? 'var(--brand-primary)' : 'var(--debt-red)');
   }
 
   // 渲染资产配置比例条
@@ -190,15 +190,15 @@ function renderDetailView() {
         </div>
         <div class="alloc-legend-clean tabular-nums">
           <div class="alloc-legend-col">
-            <div class="alloc-legend-top"><i class="alloc-dot" style="background: #34D399;"></i>流动 <span>${liqRound}%</span></div>
+            <div class="alloc-legend-top"><i class="alloc-dot" style="background: #34A853;"></i>流动 <span>${liqRound}%</span></div>
             <div class="alloc-legend-amt">${formatMoney(snap.liquidCash)}</div>
           </div>
           <div class="alloc-legend-col">
-            <div class="alloc-legend-top"><i class="alloc-dot" style="background: #60A5FA;"></i>投资 <span>${invRound}%</span></div>
+            <div class="alloc-legend-top"><i class="alloc-dot" style="background: #4285F4;"></i>投资 <span>${invRound}%</span></div>
             <div class="alloc-legend-amt">${formatMoney(snap.investAssets)}</div>
           </div>
           <div class="alloc-legend-col">
-            <div class="alloc-legend-top"><i class="alloc-dot" style="background: #A78BFA;"></i>锁仓 <span>${lockRound}%</span></div>
+            <div class="alloc-legend-top"><i class="alloc-dot" style="background: #FBBC04;"></i>锁仓 <span>${lockRound}%</span></div>
             <div class="alloc-legend-amt">${formatMoney(snap.lockedAssets)}</div>
           </div>
         </div>
@@ -304,7 +304,7 @@ function renderDetailView() {
   const essNoteEl = document.getElementById('detailEssentialNote');
   if (essRatioEl && essNoteEl) {
     essRatioEl.textContent = `${health.essentialRatio.toFixed(1)}%`;
-    essRatioEl.style.color = health.essentialRatio <= 50 ? '#38BDF8' : (health.essentialRatio <= 70 ? '#FBBF24' : '#F87171');
+    essRatioEl.style.color = health.essentialRatio <= 50 ? 'var(--brand-primary)' : (health.essentialRatio <= 70 ? 'var(--gold-accent-text)' : 'var(--debt-red)');
     essNoteEl.textContent = health.essentialNote;
   }
 
@@ -329,7 +329,7 @@ function renderDetailView() {
     const rate = ((snap.netWorth - prevSnap.netWorth) / Math.abs(prevSnap.netWorth)) * 100;
     const sign = rate >= 0 ? '+' : '';
     growthEl.textContent = `${sign}${rate.toFixed(2)}%`;
-    growthEl.style.color = rate >= 0 ? '#34D399' : '#F87171';
+    growthEl.style.color = rate >= 0 ? 'var(--asset-green)' : 'var(--debt-red)';
   }
 
   document.getElementById('detailTotalInflowBadge').textContent = `周期总流入: +${formatMoney(metrics.totalNewInflow)}`;
@@ -385,13 +385,13 @@ function deleteTransferFromDetail(trId) {
 let ledgerDrawerOpen = false;
 
 const SOURCE_DONUT_PALETTE = [
-  '#34D399',
-  '#60A5FA',
-  '#A78BFA',
-  '#FBBF24',
-  '#38BDF8',
-  '#F472B6',
-  '#2DD4BF'
+  '#34A853',
+  '#4285F4',
+  '#FBBC04',
+  '#EA4335',
+  '#A142F4',
+  '#24C1E0',
+  '#F538A0'
 ];
 
 function toggleLedgerFilterDrawer() {
@@ -477,7 +477,7 @@ function renderFundSourcesDonut(metrics, snap) {
       accountsDisplay: '多账户',
       count: restCount,
       amount: Number(restAmt.toFixed(2)),
-      color: '#94A3B8'
+      color: 'var(--text-secondary)'
     });
   }
 
@@ -699,7 +699,7 @@ function renderFundDetailsSection(metrics, snap) {
           </td>
           <td class="hide-mobile-col"><span class="tag-pill badge-deposit">内部互转</span></td>
           <td class="hide-mobile-col" style="color: var(--text-secondary);">${escapeHtml(accText)}</td>
-          <td class="num-col"><span style="color: #93C5FD; font-weight: 800;">${formatMoney(item.amount)}</span></td>
+          <td class="num-col"><span style="color: var(--brand-primary); font-weight: 800;">${formatMoney(item.amount)}</span></td>
         </tr>
       `;
     }
@@ -727,7 +727,7 @@ function renderFundDetailsSection(metrics, snap) {
       shortBadge = `<span class="tag-pill badge-deposit">${isExt ? '外部存入' : '内部转存'}</span>`;
       amountHtml = isExt
         ? `<span style="color: var(--deposit-indigo); font-weight: 800;">+${formatMoney(tx.amount)}</span>`
-        : `<span style="color: #A5B4FC; font-weight: 800;">${formatMoney(tx.amount)}</span>`;
+        : `<span style="color: var(--epf-purple); font-weight: 800;">${formatMoney(tx.amount)}</span>`;
     } else if (tx.kind === 'repay') {
       typeBadge = `<span class="tag-pill badge-deposit">还债</span>`;
       shortBadge = `<span class="tag-pill badge-deposit">还债</span>`;
@@ -778,7 +778,7 @@ function renderLedgerPageView() {
   if (pageNetEl) {
     const wc = metrics.totalWealthCreated;
     pageNetEl.textContent = `${wc >= 0 ? '+' : '-'}${formatMoney(Math.abs(wc))}`;
-    pageNetEl.style.color = wc >= 0 ? '#6EE7B7' : '#F87171';
+    pageNetEl.style.color = wc >= 0 ? 'var(--asset-green)' : 'var(--debt-red)';
   }
 
   renderFundDetailsSection(metrics, snap);
@@ -1071,13 +1071,13 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
              <div class="insight-mini-kicker">本期最大支出项</div>
              <div class="insight-mini-main">
                <span>${escapeHtml(topItem.name)}</span>
-               <span style="color: #FBBF24;">${formatMoney(topItem.amount)}</span>
+               <span style="color: var(--gold-accent-text);">${formatMoney(topItem.amount)}</span>
              </div>
              <div class="insight-mini-sub">占总支出 ${total > 0 ? ((topItem.amount / total) * 100).toFixed(1) : '0.0'}% · ${topItem.subType === 'discretionary' ? '非必要消费' : '维持性开支'}</div>
            </div>`
         : `<div class="insight-mini-card">
              <div class="insight-mini-kicker">本期最大支出项</div>
-             <div class="insight-mini-main"><span>本周期零支出</span><span style="color: #34D399;">0.00</span></div>
+             <div class="insight-mini-main"><span>本周期零支出</span><span style="color: var(--asset-green);">0.00</span></div>
              <div class="insight-mini-sub">消费自律满分</div>
            </div>`;
 
@@ -1098,7 +1098,7 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
              <div class="insight-mini-kicker">较上期节省最多</div>
              <div class="insight-mini-main">
                <span>${escapeHtml(bestSaved.name)}</span>
-               <span style="color: #34D399;">省 ${formatMoney(bestSaved.saved)} ↓</span>
+               <span style="color: var(--asset-green);">省 ${formatMoney(bestSaved.saved)} ↓</span>
              </div>
              <div class="insight-mini-sub">上期 ${formatMoney(bestSaved.prevAmt)} → 本期 ${formatMoney(bestSaved.currAmt)}</div>
            </div>`
@@ -1106,7 +1106,7 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
              <div class="insight-mini-kicker">较上期总支出对比</div>
              <div class="insight-mini-main">
                <span>${prevMetrics ? (total <= prevMetrics.totalExpense ? '总支出有所控制' : '总支出较上期增加') : '暂无上期对比'}</span>
-               <span style="color: ${prevMetrics && total <= prevMetrics.totalExpense ? '#34D399' : '#94A3B8'};">${prevMetrics ? `${total - prevMetrics.totalExpense >= 0 ? '+' : '-'}${formatMoney(Math.abs(total - prevMetrics.totalExpense))}` : '--'}</span>
+               <span style="color: ${prevMetrics && total <= prevMetrics.totalExpense ? 'var(--asset-green)' : 'var(--text-secondary)'};">${prevMetrics ? `${total - prevMetrics.totalExpense >= 0 ? '+' : '-'}${formatMoney(Math.abs(total - prevMetrics.totalExpense))}` : '--'}</span>
              </div>
              <div class="insight-mini-sub">上期总支出: ${prevMetrics ? formatMoney(prevMetrics.totalExpense) : '0.00'}</div>
            </div>`;
@@ -1119,7 +1119,7 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
   const circumference = 2 * Math.PI * r;
 
   if (total <= 0) {
-    svg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1E293B" stroke-width="20" />`;
+    svg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bg-high)" stroke-width="20" />`;
     breakdownEl.innerHTML = `
       <div style="font-size: 13px; color: var(--text-muted); padding: 12px 0;">
         本月暂无支出记录。记入支出后，此处将自动展示“维持性支出”与“非必要支出”的金额与占比。
@@ -1134,11 +1134,11 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
   const disDash = (disPct / 100) * circumference;
 
   svg.innerHTML = `
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1E293B" stroke-width="20" />
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#38BDF8" stroke-width="20"
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bg-high)" stroke-width="20" />
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#4285F4" stroke-width="20"
       stroke-dasharray="${essDash} ${circumference}"
       transform="rotate(-90 ${cx} ${cy})" />
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#FBBF24" stroke-width="20"
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#FBBC04" stroke-width="20"
       stroke-dasharray="${disDash} ${circumference}"
       stroke-dashoffset="-${essDash}"
       transform="rotate(-90 ${cx} ${cy})" />
@@ -1147,20 +1147,20 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
   let html = `
     <div class="progress-row">
       <div class="progress-header">
-        <span style="color: #38BDF8;">● 维持性支出</span>
+        <span style="color: var(--brand-primary);">● 维持性支出</span>
         <span class="tabular-nums">${formatMoney(metrics.essentialExpense)} (${essPct.toFixed(1)}%)</span>
       </div>
       <div class="progress-track">
-        <div class="progress-fill" style="width: ${essPct}%; background: #38BDF8;"></div>
+        <div class="progress-fill" style="width: ${essPct}%; background: #4285F4;"></div>
       </div>
     </div>
     <div class="progress-row">
       <div class="progress-header">
-        <span style="color: #FBBF24;">● 非必要支出</span>
+        <span style="color: var(--gold-accent-text);">● 非必要支出</span>
         <span class="tabular-nums">${formatMoney(metrics.discretionaryExpense)} (${disPct.toFixed(1)}%)</span>
       </div>
       <div class="progress-track">
-        <div class="progress-fill" style="width: ${disPct}%; background: #FBBF24;"></div>
+        <div class="progress-fill" style="width: ${disPct}%; background: #FBBC04;"></div>
       </div>
     </div>
   `;
@@ -1169,7 +1169,7 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
     html += `<div style="margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border-strong); font-size: 12px; font-weight: 700; color: var(--text-secondary);">各具体支出项目占比明细</div>`;
     html += metrics.expenseByCategory.map(item => {
       const pct = (item.amount / total) * 100;
-      const barColor = item.subType === 'discretionary' ? '#FBBF24' : '#38BDF8';
+      const barColor = item.subType === 'discretionary' ? '#FBBC04' : '#4285F4';
       return `
         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-top: 6px;">
           <span>${escapeHtml(item.name)} <span style="color: var(--text-muted);">(${item.subType === 'discretionary' ? '非必要' : '维持'})</span></span>
@@ -1246,18 +1246,18 @@ function renderWealthAndCashflowTrends(bounds) {
     const axisVal = maxVal - ratio * rangeVal;
     return `
       <line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${W - padR}" y2="${yPos.toFixed(1)}" stroke="rgba(148,163,184,0.14)" stroke-dasharray="3 3" />
-      <text x="${padL - 5}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" fill="#64748B" font-size="9">${formatCompactAxisNum(axisVal)}</text>
+      <text x="${padL - 5}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" fill="var(--text-muted)" font-size="9">${formatCompactAxisNum(axisVal)}</text>
     `;
   }).join('');
 
   const nodesSvg = pts.map((p, i) => {
     const isCurrent = i === pts.length - 1;
     const rDot = isCurrent ? 4.5 : 3.2;
-    const fillDot = isCurrent ? '#FCD34D' : '#34D399';
+    const fillDot = isCurrent ? 'var(--google-yellow)' : 'var(--google-green)';
     return `
-      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rDot}" fill="${fillDot}" stroke="#070B14" stroke-width="1.5" />
-      <text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" text-anchor="middle" fill="${isCurrent ? '#FCD34D' : '#CBD5E1'}" font-size="8.5" font-weight="${isCurrent ? '800' : '600'}">${formatCompactAxisNum(p.item.netWorth)}</text>
-      <text x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? '#6EE7B7' : '#94A3B8'}" font-size="9.5" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(p.item.label)}</text>
+      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rDot}" fill="${fillDot}" stroke="var(--bg-card)" stroke-width="1.5" />
+      <text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" text-anchor="middle" fill="${isCurrent ? 'var(--gold-accent-text)' : 'var(--text-primary)'}" font-size="8.5" font-weight="${isCurrent ? '800' : '600'}">${formatCompactAxisNum(p.item.netWorth)}</text>
+      <text x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? 'var(--asset-green)' : 'var(--text-secondary)'}" font-size="9.5" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(p.item.label)}</text>
     `;
   }).join('');
 
@@ -1265,13 +1265,13 @@ function renderWealthAndCashflowTrends(bounds) {
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="净资产走势图">
       <defs>
         <linearGradient id="netWorthAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#34D399" stop-opacity="0.34" />
-          <stop offset="100%" stop-color="#34D399" stop-opacity="0.02" />
+          <stop offset="0%" stop-color="#34A853" stop-opacity="0.34" />
+          <stop offset="100%" stop-color="#34A853" stop-opacity="0.02" />
         </linearGradient>
       </defs>
       ${gridLines}
       <path d="${areaPath}" fill="url(#netWorthAreaGrad)" />
-      <path d="${linePath}" fill="none" stroke="#34D399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${linePath}" fill="none" stroke="#34A853" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
       ${nodesSvg}
     </svg>
   `;
@@ -1288,7 +1288,7 @@ function renderWealthAndCashflowTrends(bounds) {
     const axisVal = maxCf * (1 - ratio);
     return `
       <line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${W - padR}" y2="${yPos.toFixed(1)}" stroke="rgba(148,163,184,0.14)" stroke-dasharray="3 3" />
-      <text x="${padL - 5}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" fill="#64748B" font-size="9">${formatCompactAxisNum(axisVal)}</text>
+      <text x="${padL - 5}" y="${(yPos + 3.5).toFixed(1)}" text-anchor="end" fill="var(--text-muted)" font-size="9">${formatCompactAxisNum(axisVal)}</text>
     `;
   }).join('');
 
@@ -1303,7 +1303,7 @@ function renderWealthAndCashflowTrends(bounds) {
     return `
       <rect x="${(cx - barW - 1).toFixed(1)}" y="${(s.inflow > 0 ? inY : padT + plotH).toFixed(1)}" width="${barW}" height="${(s.inflow > 0 ? inH : 0).toFixed(1)}" rx="2" fill="#60A5FA" opacity="${s.inflow > 0 ? '0.92' : '0.15'}" />
       <rect x="${(cx + 1).toFixed(1)}" y="${(s.expense > 0 ? exY : padT + plotH).toFixed(1)}" width="${barW}" height="${(s.expense > 0 ? exH : 0).toFixed(1)}" rx="2" fill="#FBBF24" opacity="${s.expense > 0 ? '0.92' : '0.15'}" />
-      <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? '#93C5FD' : '#94A3B8'}" font-size="9.5" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(s.label)}</text>
+      <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? 'var(--brand-primary)' : 'var(--text-secondary)'}" font-size="9.5" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(s.label)}</text>
     `;
   }).join('');
 
@@ -1378,15 +1378,15 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
     if (lbl3) lbl3.textContent = '月均留存';
     if (dailyInEl) {
       dailyInEl.textContent = `+${formatMoney(mIn)}/月`;
-      dailyInEl.style.color = '#34D399';
+      dailyInEl.style.color = 'var(--asset-green)';
     }
     if (dailyExEl) {
       dailyExEl.textContent = `${formatMoney(mEx)}/月`;
-      dailyExEl.style.color = '#FBBF24';
+      dailyExEl.style.color = 'var(--gold-accent-text)';
     }
     if (dailyNetEl) {
       dailyNetEl.textContent = `${mNet >= 0 ? '+' : '-'}${formatMoney(Math.abs(mNet))}/月`;
-      dailyNetEl.style.color = mNet >= 0 ? '#34D399' : '#F87171';
+      dailyNetEl.style.color = mNet >= 0 ? 'var(--asset-green)' : 'var(--debt-red)';
     }
     if (avgInEl) avgInEl.textContent = `全年 ${formatMoney(metrics.totalNewInflow)}`;
     if (avgExEl) avgExEl.textContent = `全年 ${formatMoney(metrics.totalExpense)}`;
@@ -1397,15 +1397,15 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
     if (lbl3) lbl3.textContent = '本周进账';
     if (dailyInEl) {
       dailyInEl.textContent = formatMoney(metrics.totalExpense);
-      dailyInEl.style.color = '#FBBF24';
+      dailyInEl.style.color = 'var(--gold-accent-text)';
     }
     if (dailyExEl) {
       dailyExEl.textContent = `${formatMoney(metrics.dailyExpense)}/天`;
-      dailyExEl.style.color = '#E2E8F0';
+      dailyExEl.style.color = 'var(--text-primary)';
     }
     if (dailyNetEl) {
       dailyNetEl.textContent = `+${formatMoney(metrics.totalNewInflow)}`;
-      dailyNetEl.style.color = metrics.totalNewInflow > 0 ? '#34D399' : 'var(--text-muted)';
+      dailyNetEl.style.color = metrics.totalNewInflow > 0 ? 'var(--asset-green)' : 'var(--text-muted)';
     }
     if (avgInEl) avgInEl.textContent = `近3周均 ${formatMoney(avg3.avgExpense)}`;
     if (avgExEl) avgExEl.textContent = `按 7 天折算`;
@@ -1416,15 +1416,15 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
     if (lbl3) lbl3.textContent = '日均留存';
     if (dailyInEl) {
       dailyInEl.textContent = `+${formatMoney(metrics.dailyInflow)}/天`;
-      dailyInEl.style.color = '#34D399';
+      dailyInEl.style.color = 'var(--asset-green)';
     }
     if (dailyExEl) {
       dailyExEl.textContent = `${formatMoney(metrics.dailyExpense)}/天`;
-      dailyExEl.style.color = '#FBBF24';
+      dailyExEl.style.color = 'var(--gold-accent-text)';
     }
     if (dailyNetEl) {
       dailyNetEl.textContent = `${metrics.dailyNet >= 0 ? '+' : '-'}${formatMoney(Math.abs(metrics.dailyNet))}/天`;
-      dailyNetEl.style.color = metrics.dailyNet >= 0 ? '#34D399' : '#F87171';
+      dailyNetEl.style.color = metrics.dailyNet >= 0 ? 'var(--asset-green)' : 'var(--debt-red)';
     }
     if (avgInEl) avgInEl.textContent = `近3月均 ${formatMoney(avg3.avgInflow)}`;
     if (avgExEl) avgExEl.textContent = `近3月均 ${formatMoney(avg3.avgExpense)}`;
@@ -1442,7 +1442,7 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
       title: '本期总进账',
       note: `所有新增资金（近3期均值 ${formatMoney(avg3.avgInflow)}）`,
       valText: `+${formatMoney(metrics.totalNewInflow)}`,
-      valColor: '#34D399',
+      valColor: 'var(--asset-green)',
       deltaHtml: formatMomDeltaHtml(metrics.totalNewInflow, prevMetrics.totalNewInflow, true),
       items: metrics.categoryBreakdowns.allInflow,
       baseTotal: metrics.totalNewInflow
@@ -1452,7 +1452,7 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
       title: '日常收入',
       note: '工资、副业、分红等常规入账',
       valText: `+${formatMoney(metrics.totalIncome)}`,
-      valColor: '#6EE7B7',
+      valColor: 'var(--asset-green)',
       deltaHtml: formatMomDeltaHtml(metrics.totalIncome, prevMetrics.totalIncome, true),
       items: metrics.categoryBreakdowns.income,
       baseTotal: metrics.totalIncome
@@ -1465,7 +1465,7 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
       title: '外部存入',
       note: '不经日常钱包直接入账的资金（如公司代缴EPF）',
       valText: `+${formatMoney(metrics.externalDeposit)}`,
-      valColor: '#818CF8',
+      valColor: 'var(--epf-purple)',
       deltaHtml: formatMomDeltaHtml(metrics.externalDeposit, prevMetrics.externalDeposit, true),
       items: metrics.categoryBreakdowns.externalDeposit,
       baseTotal: metrics.externalDeposit
@@ -1501,7 +1501,7 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
       title: '还债支出',
       note: '归还信用卡或贷款本金',
       valText: `-${formatMoney(metrics.totalRepay)}`,
-      valColor: '#A5B4FC',
+      valColor: 'var(--epf-purple)',
       deltaHtml: formatMomDeltaHtml(metrics.totalRepay, prevMetrics.totalRepay, true),
       items: metrics.categoryBreakdowns.repay,
       baseTotal: metrics.totalRepay
@@ -1519,7 +1519,7 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
           title: '扣除必要开支后余额',
           note: '日常收入 - 必要开支（真正能自由支配的空间）',
           valText: `${metrics.freeCashAfterEssential >= 0 ? '+' : ''}${formatMoney(metrics.freeCashAfterEssential)}`,
-          valColor: metrics.freeCashAfterEssential >= 0 ? '#60A5FA' : '#F87171',
+          valColor: metrics.freeCashAfterEssential >= 0 ? 'var(--brand-primary)' : 'var(--debt-red)',
           deltaHtml: formatMomDeltaHtml(metrics.freeCashAfterEssential, prevMetrics.freeCashAfterEssential, true)
         },
         {
@@ -1527,7 +1527,7 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
           title: '本期实际结余',
           note: `总进账 - 总花销${metrics.totalRepay > 0 ? ' - 还债' : ''}（近3期均值 ${formatMoney(avg3.avgNetDelta)}）`,
           valText: `${metrics.freeCashFlow >= 0 ? '+' : ''}${formatMoney(metrics.freeCashFlow)}`,
-          valColor: metrics.freeCashFlow >= 0 ? '#34D399' : '#F87171',
+          valColor: metrics.freeCashFlow >= 0 ? 'var(--asset-green)' : 'var(--debt-red)',
           deltaHtml: formatMomDeltaHtml(metrics.freeCashFlow, prevMetrics.freeCashFlow, true),
           highlightRow: true
         },
@@ -1536,7 +1536,7 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
           title: '本期储蓄率',
           note: `本期已存入累计 ${formatMoney(metrics.totalDeposit)}（含外部与内部转存）`,
           valText: `${metrics.savingsRate.toFixed(1)}%`,
-          valColor: metrics.savingsRate >= 30 ? '#6EE7B7' : (metrics.savingsRate >= 0 ? '#93C5FD' : '#FCA5A5'),
+          valColor: metrics.savingsRate >= 30 ? 'var(--asset-green)' : (metrics.savingsRate >= 0 ? 'var(--brand-primary)' : 'var(--debt-red)'),
           deltaHtml: formatMomDeltaHtml(metrics.savingsRate, prevMetrics.savingsRate, true, true),
           items: metrics.categoryBreakdowns.deposit,
           baseTotal: metrics.totalDeposit

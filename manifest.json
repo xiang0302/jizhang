@@ -2,7 +2,7 @@
   "id": "/jizhang/",
   "name": "智简账本",
   "short_name": "智简账本",
-  "description": "深色极简个人资产、投资与现金流管理工具",
+  "description": "支持深浅主题的 Google 彩虹风格个人资产与现金流管理工具",
   "start_url": "/jizhang/",
   "scope": "/jizhang/",
   "display": "standalone",
@@ -11,23 +11,23 @@
     "minimal-ui"
   ],
   "orientation": "portrait",
-  "background_color": "#131314",
-  "theme_color": "#131314",
+  "background_color": "#F8F9FA",
+  "theme_color": "#F8F9FA",
   "icons": [
     {
-      "src": "/jizhang/icon-192.png?v=83",
+      "src": "/jizhang/icon-192.png?v=86",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/jizhang/icon-512.png?v=83",
+      "src": "/jizhang/icon-512.png?v=86",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/jizhang/icon-512.png?v=83",
+      "src": "/jizhang/icon-512.png?v=86",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
