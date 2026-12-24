@@ -139,7 +139,7 @@ function renderDetailView() {
     rateBigEl.textContent = `${metrics.savingsRate.toFixed(0)}%`;
 
     const medals = [];
-    medals.push(`<span class="ach-medal-pill gold">${milestone.badge} · ${milestone.title}</span>`);
+    medals.push(`<span class="ach-medal-pill gold">LV.${milestone.level}</span>`);
     if (metrics.savingsRate >= 50) {
       medals.push(`<span class="ach-medal-pill emerald">超高储蓄率 · 守财大师</span>`);
     } else if (metrics.savingsRate >= 25) {

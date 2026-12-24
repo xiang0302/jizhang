@@ -8,19 +8,102 @@ const CATEGORY_SECTIONS = [
   { kind: 'repay', title: '还债', color: 'var(--deposit-indigo)', sign: '-', empty: '', hideIfEmpty: true }
 ];
 
-const SCHOLAR_QUOTES = [
-  '积跬步以至千里，聚微流而成江海',
-  '星光不负赶路人，江河眷顾奋楫者',
-  '一笔一划皆耕耘，一朝一夕终丰盈',
-  '日拱一卒，功不唐捐；细水长流，自有回响',
-  '清风伴读，岁月向荣，静待复利开花'
+const BUFFETT_QUOTES = [
+  '第一条规则：永远不要亏钱。第二条规则：永远不要忘记第一条规则。',
+  '风险来自于你不知道自己在做什么。',
+  '价格是你付出的，价值是你得到的。',
+  '只有退潮的时候，你才知道谁在裸泳。',
+  '以合理的价格买入一家好公司，远比以便宜的价格买入一家平庸的公司好得多。',
+  '投资必须是理性的。如果你不能理解它，就不要做。',
+  '能力圈的大小并不重要，重要的是你要清楚自己的边界在哪里。',
+  '不要把所有鸡蛋放在一个篮子里——但也不必多到照顾不过来；分散投资是对无知的保护。',
+  '永远不要借钱去买你不理解的资产，也不要用你输不起的钱去冒险。',
+  '我们宁愿大致正确，也不愿精确地错误。',
+  '如果你不愿意持有一只股票十年，那就连十分钟也不要持有。',
+  '复利就像滚雪球，最重要的是找到很湿的雪和很长的坡。',
+  '时间是好公司的朋友，却是平庸公司的敌人。',
+  '股票市场是一个把钱从没有耐心的人手里，转移到有耐心的人手里的工具。',
+  '我最喜欢的持有期限是永远。',
+  '投资不需要极高的智商，需要的是在别人冲动时保持克制的能力。',
+  '伟大的投资机会很少出现；当天下掉金子时，要用桶去接，而不是用顶针。',
+  '你不需要靠非常聪明的事情去赚大钱，只需一直做常识性的正确决定。',
+  '在别人贪婪时恐惧，在别人恐惧时贪婪。',
+  '坏消息是投资人最好的朋友，因为它让你有机会以折扣价买到未来的好资产。',
+  '不要每天盯着股市的波动；市场是用来服务你的，不是用来指导你的。',
+  '你不会因为别人同意你的看法就对了，也不会因为别人反对你就错了；唯有事实和逻辑能证明你是对的。',
+  '预测雨没用，造好方舟才有用。',
+  '习惯的枷锁轻到难以察觉，重到无法挣脱。',
+  '最好的投资，就是投资你自己；这是唯一不会贬值、也永远不会被夺走的资产。',
+  '建立声誉需要二十年，毁掉它只需要五分钟。如果想到这一点，你做事的方式会完全不同。',
+  '如果你在睡觉时找不到赚钱的方法，那你就要一直工作到死。',
+  '与比你更优秀的人为伍，你会不自觉地向他们看齐。',
+  '真正的成功，是你希望爱你的人，真的爱你。',
+  '人生中最重要的选择，往往不是你买了哪只股票，而是你和谁在一起、选择了什么样的生活节奏。'
 ];
 
-function getDailyScholarQuote() {
-  const now = new Date();
-  const idx = (now.getFullYear() + now.getMonth() + now.getDate()) % SCHOLAR_QUOTES.length;
-  return SCHOLAR_QUOTES[idx];
+let currentBuffettQuoteIdx = -1;
+
+function pickRandomBuffettQuoteIdx(excludeIdx = -1) {
+  if (BUFFETT_QUOTES.length <= 1) return 0;
+  let idx = Math.floor(Math.random() * BUFFETT_QUOTES.length);
+  if (idx === excludeIdx) idx = (idx + 1) % BUFFETT_QUOTES.length;
+  return idx;
 }
+
+function renderHomeQuote(idx) {
+  const textEl = document.getElementById('homeQuoteText');
+  if (!textEl) return;
+  textEl.textContent = BUFFETT_QUOTES[idx] || '';
+}
+
+function cycleHomeQuote() {
+  const footer = document.getElementById('homeQuoteFooter');
+  if (!footer) return;
+  footer.classList.add('is-switching');
+  setTimeout(() => {
+    currentBuffettQuoteIdx = pickRandomBuffettQuoteIdx(currentBuffettQuoteIdx);
+    renderHomeQuote(currentBuffettQuoteIdx);
+    footer.classList.remove('is-switching');
+  }, 140);
+}
+
+function showOpeningQuoteBanner(quote) {
+  if (!quote) return;
+  const old = document.getElementById('openingQuoteBanner');
+  if (old) old.remove();
+
+  const banner = document.createElement('div');
+  banner.id = 'openingQuoteBanner';
+  banner.className = 'opening-quote-banner no-print';
+  banner.setAttribute('role', 'status');
+  banner.setAttribute('title', '点击关闭');
+  banner.innerHTML = `
+    <div class="opening-quote-text">${escapeHtml(quote)}</div>
+    <div class="opening-quote-author">— 沃伦·巴菲特</div>
+  `;
+
+  let closed = false;
+  const dismiss = () => {
+    if (closed) return;
+    closed = true;
+    banner.classList.remove('is-visible');
+    setTimeout(() => banner.remove(), 260);
+  };
+  banner.addEventListener('click', dismiss);
+
+  document.body.appendChild(banner);
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => banner.classList.add('is-visible'));
+  });
+  setTimeout(dismiss, 3200);
+}
+
+function initBuffettQuotes() {
+  currentBuffettQuoteIdx = pickRandomBuffettQuoteIdx(-1);
+  renderHomeQuote(currentBuffettQuoteIdx);
+  showOpeningQuoteBanner(BUFFETT_QUOTES[currentBuffettQuoteIdx]);
+}
+
 
 const HOME_LAYOUT_MODES = [
   { key: 'bento', label: '排法·焦点舱' },
@@ -365,6 +448,8 @@ async function initApp() {
   bindAccountBalanceSync();
   renderAll();
 
+  initBuffettQuotes();
+
   if (typeof window.initFirebaseCloudSync === 'function') {
     window.initFirebaseCloudSync();
   }
@@ -670,7 +755,7 @@ function renderInvestSection(snap) {
           </button>
         </div>
         <div class="invest-card-body">
-          <div class="account-balance tabular-nums" style="color: #93C5FD;">${formatMoney(value)}</div>
+          <div class="account-balance tabular-nums" style="color: #F8FAFC;">${formatMoney(value)}</div>
           <div class="invest-mini-pnl tabular-nums ${pnlCls}">${pnlText}</div>
           <div class="invest-mini-cost tabular-nums">本金 ${formatMoney(cost)}</div>
         </div>
@@ -715,8 +800,8 @@ function renderFdSection(snap) {
         <div class="single-cat-sub tabular-nums">${subParts.join(' · ')}</div>
       </div>
       <div class="single-cat-right">
-        <div class="single-cat-amount tabular-nums" style="color: #FDE68A;">${formatMoney(snap.fdTotal)}</div>
-        <div class="single-cat-hint" style="color: #FBBF24;">
+        <div class="single-cat-amount tabular-nums" >${formatMoney(snap.fdTotal)}</div>
+        <div class="single-cat-hint" style="color: rgba(251, 191, 36, 0.88);">
           明细
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
@@ -760,8 +845,8 @@ function renderEpfSection(snap) {
         <div class="single-cat-sub tabular-nums">${epfSubParts.join(' · ')}</div>
       </div>
       <div class="single-cat-right">
-        <div class="single-cat-amount tabular-nums" style="color: #DDD6FE;">${formatMoney(snap.epfTotal)}</div>
-        <div class="single-cat-hint" style="color: #C4B5FD;">
+        <div class="single-cat-amount tabular-nums" >${formatMoney(snap.epfTotal)}</div>
+        <div class="single-cat-hint" style="color: rgba(196, 181, 253, 0.9);">
           ${list.length > 1 ? '明细' : '设置'}
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
@@ -863,10 +948,10 @@ function checkTierLevelUp(milestone) {
   try {
     const prevRaw = localStorage.getItem(LAST_TIER_STORAGE_KEY);
     const prevTier = prevRaw ? parseInt(prevRaw, 10) : 0;
-    if (prevTier > 0 && milestone.tierIdx > prevTier) {
-      showToast(`✨ 恭喜晋级「${milestone.badge} · ${milestone.title}」：${milestone.desc}`);
+    if (prevTier > 0 && milestone.level > prevTier) {
+      showToast(`净资产已升至 LV.${milestone.level}，下一目标 ${formatMoney(milestone.target)}`);
     }
-    localStorage.setItem(LAST_TIER_STORAGE_KEY, String(milestone.tierIdx));
+    localStorage.setItem(LAST_TIER_STORAGE_KEY, String(milestone.level));
   } catch (e) {}
 }
 
@@ -883,7 +968,7 @@ function renderHomeView() {
 
   const deltaBadge = document.getElementById('homeMonthDeltaBadge');
   if (deltaBadge) {
-    deltaBadge.textContent = `${milestone.subStage} · ${milestone.progressPct}%`;
+    deltaBadge.textContent = `${milestone.progressPct}%`;
     deltaBadge.classList.remove('is-negative');
   }
   const savingsEl = document.getElementById('homeSavingsRate');
@@ -892,31 +977,14 @@ function renderHomeView() {
     savingsEl.style.color = mMetrics.savingsRate >= 30 ? '#6EE7B7' : (mMetrics.savingsRate >= 0 ? '#93C5FD' : '#FCA5A5');
   }
 
-  // 更新净资产里程碑段位进度条 + 书生雅句与阶段寄语
+  // 更新无上限净资产等级进度条
   const badgeEl = document.getElementById('homeMilestoneBadge');
   const targetEl = document.getElementById('homeMilestoneTarget');
   const barEl = document.getElementById('homeMilestoneBar');
   if (badgeEl && targetEl && barEl) {
-    badgeEl.textContent = `${milestone.badge} · ${milestone.title}`;
-    targetEl.textContent = milestone.remaining > 0
-      ? `距 ${formatMoney(milestone.target)}`
-      : `已达成 ${formatMoney(milestone.target)}`;
+    badgeEl.textContent = `LV.${milestone.level}`;
+    targetEl.textContent = `距 LV.${milestone.nextLevel} 还差 ${formatMoney(milestone.remaining)}`;
     barEl.style.width = `${milestone.progressPct}%`;
-
-    const milestoneBox = barEl.closest('.hero-milestone-box');
-    if (milestoneBox) {
-      let mottoEl = document.getElementById('homeScholarMotto');
-      if (!mottoEl) {
-        mottoEl = document.createElement('div');
-        mottoEl.id = 'homeScholarMotto';
-        mottoEl.className = 'hero-scholar-motto';
-        milestoneBox.appendChild(mottoEl);
-      }
-      mottoEl.innerHTML = `
-        <span>${escapeHtml(milestone.desc)}</span>
-        <span class="hero-scholar-quote">${escapeHtml(getDailyScholarQuote())}</span>
-      `;
-    }
   }
 
   // 更新本月战报速览条

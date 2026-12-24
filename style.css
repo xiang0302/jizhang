@@ -1,5 +1,5 @@
 /* ==========================================================================
-   style.css — 智简账本 · 浪漫书生 × 星夜极光 × Apple/Google 精致秩序版
+   style.css — 智简账本 · 极简深色 × 现代金融质感版
    特点：月夜墨蓝底色、温润玉石高光、克制月桂金点缀、细腻进度光带与呼吸感
    ========================================================================== */
 
@@ -51,9 +51,9 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Google Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   background-color: var(--bg-app);
   background-image:
-    radial-gradient(ellipse 75% 45% at 15% -5%, rgba(56, 189, 248, 0.11) 0%, transparent 65%),
-    radial-gradient(ellipse 65% 40% at 88% 4%, rgba(253, 230, 138, 0.08) 0%, transparent 65%),
-    radial-gradient(ellipse 60% 45% at 50% 95%, rgba(52, 211, 153, 0.06) 0%, transparent 70%);
+    radial-gradient(ellipse 80% 42% at 50% -10%, rgba(96, 165, 250, 0.13) 0%, transparent 62%),
+    radial-gradient(ellipse 55% 36% at 88% 12%, rgba(56, 189, 248, 0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 58% 42% at 15% 88%, rgba(52, 211, 153, 0.045) 0%, transparent 68%);
   color: var(--text-primary);
   line-height: 1.5;
   min-height: 100vh;
@@ -251,165 +251,227 @@ button:active { transform: scale(0.96); }
 .radio-pill.active-indigo { border-color: rgba(129, 140, 248, 0.5); background: var(--deposit-indigo-bg); color: #A5B4FC; }
 
 /* ==========================================================================
-   旗舰总资产主卡 (月夜书卷 × 温润月桂金 × 极光呼吸)
+   旗舰总资产主卡 (Apple Card × 私人银行级克制深邃质感)
    ========================================================================== */
 .hero-asset-card {
   background:
-    radial-gradient(circle at 92% 8%, rgba(253, 230, 138, 0.15) 0%, transparent 45%),
-    radial-gradient(circle at 8% 95%, rgba(52, 211, 153, 0.14) 0%, transparent 48%),
-    linear-gradient(145deg, #121B2E 0%, #0D1422 55%, #0D1F21 100%);
+    radial-gradient(120% 90% at 96% -8%, rgba(96, 165, 250, 0.16) 0%, transparent 52%),
+    radial-gradient(90% 80% at 0% 100%, rgba(52, 211, 153, 0.09) 0%, transparent 50%),
+    linear-gradient(155deg, #161F33 0%, #0F172A 54%, #0B1220 100%);
   color: #FFFFFF;
-  border: 1px solid rgba(253, 230, 138, 0.24);
-  border-radius: var(--radius-lg);
-  padding: 20px 20px 18px;
-  box-shadow: var(--glass-highlight), 0 0 32px -12px rgba(253, 230, 138, 0.14), var(--shadow-md);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 24px;
+  padding: 22px 20px 18px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.03),
+    0 20px 48px -18px rgba(0, 0, 0, 0.65);
   cursor: pointer;
   position: relative;
   overflow: hidden;
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+.hero-asset-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.06) 0%, transparent 32%, transparent 72%, rgba(255, 255, 255, 0.025) 100%);
+  pointer-events: none;
+}
+
 .hero-asset-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(253, 230, 138, 0.4);
-  box-shadow: var(--glass-highlight), 0 22px 46px -12px rgba(0, 0, 0, 0.68);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 24px 54px -18px rgba(0, 0, 0, 0.72);
 }
 
 .hero-glow-orb {
   position: absolute;
-  right: -35px;
-  top: -45px;
-  width: 210px;
-  height: 210px;
+  right: -60px;
+  top: -70px;
+  width: 220px;
+  height: 220px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(253, 230, 138, 0.2) 0%, rgba(52, 211, 153, 0.08) 45%, transparent 72%);
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.16) 0%, rgba(56, 189, 248, 0.04) 48%, transparent 72%);
   pointer-events: none;
 }
 
-.hero-top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; position: relative; z-index: 1; }
-.hero-label { font-size: 13px; color: #CBD5E1; font-weight: 600; display: flex; align-items: center; gap: 6px; }
-.hero-cta-badge { font-size: 11.5px; color: #FEF3C7; background: rgba(253, 230, 138, 0.1); backdrop-filter: blur(10px); border: 1px solid rgba(253, 230, 138, 0.24); padding: 4px 10px; border-radius: 999px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; flex-shrink: 0; }
+.hero-top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; position: relative; z-index: 1; }
+.hero-label { font-size: 12.5px; color: rgba(226, 232, 240, 0.8); font-weight: 600; letter-spacing: 0.2px; display: flex; align-items: center; gap: 6px; }
+.hero-cta-badge { font-size: 11px; color: rgba(241, 245, 249, 0.88); background: rgba(255, 255, 255, 0.07); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.11); padding: 4px 10px 4px 11px; border-radius: 999px; font-weight: 600; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; flex-shrink: 0; transition: background 0.16s ease, border-color 0.16s ease; }
+.hero-asset-card:hover .hero-cta-badge { background: rgba(255, 255, 255, 0.11); border-color: rgba(255, 255, 255, 0.18); }
 
-.hero-amount-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; position: relative; z-index: 1; }
+.hero-amount-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 16px; position: relative; z-index: 1; }
 .hero-amount {
   font-size: 38px;
-  font-weight: 800;
-  letter-spacing: -1.1px;
-  line-height: 1.08;
-  background: linear-gradient(180deg, #FFFFFF 28%, #FEF3C7 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  font-weight: 700;
+  letter-spacing: -1.4px;
+  line-height: 1.06;
+  color: #F8FAFC;
+  text-shadow: 0 2px 18px rgba(15, 23, 42, 0.4);
 }
 @media (min-width: 640px) { .hero-amount { font-size: 44px; } }
 
-.hero-growth-pill { font-size: 11.5px; font-weight: 700; padding: 3.5px 10px; border-radius: 999px; background: rgba(16, 185, 129, 0.18); border: 1px solid rgba(52, 211, 153, 0.34); color: #6EE7B7; }
-.hero-growth-pill.is-negative { background: rgba(239, 68, 68, 0.18); border-color: rgba(248, 113, 113, 0.34); color: #FCA5A5; }
+.hero-growth-pill { font-size: 11px; font-weight: 600; padding: 3.5px 10px; border-radius: 999px; background: rgba(52, 211, 153, 0.13); border: 1px solid rgba(52, 211, 153, 0.24); color: #6EE7B7; letter-spacing: 0.1px; }
+.hero-growth-pill.is-negative { background: rgba(251, 113, 133, 0.13); border-color: rgba(251, 113, 133, 0.26); color: #FDA4AF; }
 
 .hero-milestone-box {
   background: transparent;
   border: none;
-  padding: 2px 0 0;
+  padding: 0;
   margin-bottom: 14px;
   position: relative;
   z-index: 1;
 }
 
-.hero-milestone-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 7px; }
-.milestone-tier-tag { font-size: 11.5px; font-weight: 700; color: var(--gold-bright); }
-.milestone-target-text { font-size: 11px; color: var(--text-secondary); font-weight: 500; }
-.hero-milestone-track { width: 100%; height: 5px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; overflow: hidden; }
-.hero-milestone-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #34D399 0%, #FDE68A 100%); box-shadow: 0 0 10px rgba(253, 230, 138, 0.45); transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.hero-milestone-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; }
+.milestone-tier-tag { font-size: 11px; font-weight: 600; color: #93C5FD; letter-spacing: 0.2px; }
+.milestone-target-text { font-size: 11px; color: rgba(148, 163, 184, 0.85); font-weight: 500; }
+.hero-milestone-track { width: 100%; height: 4px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; }
+.hero-milestone-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #38BDF8 0%, #34D399 100%); transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
 
-/* 书生雅句 & 阶段激励寄语 */
-.hero-scholar-motto {
-  margin-top: 8px;
-  font-size: 11.5px;
-  color: rgba(241, 245, 249, 0.72);
-  letter-spacing: 0.3px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  line-height: 1.45;
+.hero-sub-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 12px 12px 11px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  position: relative;
+  z-index: 1;
 }
-
-.hero-scholar-quote {
-  color: rgba(253, 230, 138, 0.85);
-  font-weight: 500;
-}
-
-.hero-sub-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); position: relative; z-index: 1; }
-.hero-sub-item { display: flex; flex-direction: column; gap: 2px; }
-.hero-sub-item span:first-child { font-size: 11px; color: var(--text-muted); }
-.hero-sub-item strong { font-size: 14.5px; font-weight: 700; }
+.hero-sub-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.hero-sub-item + .hero-sub-item { padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.07); }
+.hero-sub-item span:first-child { font-size: 10.5px; color: rgba(148, 163, 184, 0.85); font-weight: 500; }
+.hero-sub-item strong { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ==========================================================================
-   本月速览条
+   本月速览条 (轻薄独立玻璃条)
    ========================================================================== */
 .home-pulse-strip {
-  margin-top: 6px;
-  padding: 12px 4px 14px;
-  border-bottom: 1px solid var(--border-color);
+  margin-top: 10px;
+  padding: 12px 10px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.pulse-cell { flex: 1; text-align: center; min-width: 0; }
-.pulse-label { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
-.pulse-val { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pulse-divider { width: 1px; height: 20px; background: var(--border-color); flex-shrink: 0; }
+.pulse-cell { flex: 1; text-align: center; min-width: 0; padding: 0 4px; }
+.pulse-label { font-size: 10.5px; color: var(--text-muted); font-weight: 500; margin-bottom: 3px; }
+.pulse-val { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pulse-divider { width: 1px; height: 22px; background: rgba(255, 255, 255, 0.07); flex-shrink: 0; }
 
 /* ==========================================================================
-   账户区 & 投资面板
+   账户区 & 投资面板 (统一细腻卡片语言，告别发光色条)
    ========================================================================== */
-.accounts-section { margin-top: 14px; padding: 12px 0 4px; }
+.accounts-section { margin-top: 14px; padding: 6px 0 4px; }
 .section-title { font-size: 13.5px; font-weight: 700; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
 .account-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
-.accounts-grid { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.accounts-grid { display: flex; gap: 10px; overflow-x: auto; padding: 2px 1px 6px; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .accounts-grid::-webkit-scrollbar { display: none; }
 
 .account-mini-card {
-  flex: 0 0 152px;
+  flex: 0 0 158px;
   scroll-snap-align: start;
-  background: linear-gradient(160deg, rgba(22, 31, 50, 0.9) 0%, rgba(13, 18, 30, 0.96) 100%);
-  border: 1px solid var(--border-color);
-  box-shadow: var(--glass-highlight), var(--shadow-sm);
-  border-radius: 16px;
-  padding: 12px 13px;
+  background: linear-gradient(160deg, rgba(23, 32, 51, 0.86) 0%, rgba(13, 20, 34, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 20px -12px rgba(0, 0, 0, 0.5);
+  border-radius: 18px;
+  padding: 13px 14px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 10px;
   position: relative;
   cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, background 0.18s ease;
 }
 
 .account-mini-card::before {
-  content: "";
-  position: absolute;
-  left: 14px;
-  top: 0;
-  width: 26px;
-  height: 2.5px;
-  border-radius: 0 0 4px 4px;
-  background: var(--asset-green);
-  box-shadow: 0 2px 8px rgba(52, 211, 153, 0.45);
+  display: none;
 }
 
-.account-mini-card.is-debt::before { background: var(--debt-red); box-shadow: 0 2px 8px rgba(248, 113, 113, 0.45); }
-.account-mini-card.is-invest::before { background: var(--brand-primary); box-shadow: 0 2px 8px rgba(96, 165, 250, 0.45); }
-.account-mini-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+.account-mini-card:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: linear-gradient(160deg, rgba(28, 39, 62, 0.9) 0%, rgba(15, 23, 40, 0.96) 100%);
+  transform: translateY(-2px);
+}
 
-.account-mini-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; margin-bottom: 10px; }
-.account-name { font-size: 13px; font-weight: 600; color: var(--text-primary); word-break: break-word; }
+.account-mini-card.is-debt {
+  background: linear-gradient(160deg, rgba(44, 24, 34, 0.72) 0%, rgba(18, 18, 30, 0.94) 100%);
+  border-color: rgba(251, 113, 133, 0.16);
+}
+
+.account-mini-card.is-invest {
+  background: linear-gradient(160deg, rgba(20, 33, 56, 0.88) 0%, rgba(13, 20, 36, 0.96) 100%);
+  border-color: rgba(96, 165, 250, 0.14);
+}
+
+.account-mini-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 0; }
+.account-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(241, 245, 249, 0.92);
+  word-break: break-word;
+  line-height: 1.3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-mini-card:not(.is-debt):not(.is-invest) .account-name::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34D399;
+  flex-shrink: 0;
+}
+.account-mini-card.is-debt .account-name::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #FB7185;
+  flex-shrink: 0;
+}
+.account-mini-card.is-invest .account-name::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #60A5FA;
+  flex-shrink: 0;
+}
 .account-mini-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.account-transfer-shortcut { color: var(--text-secondary); background: rgba(255, 255, 255, 0.07); padding: 2px 6px; border-radius: 6px; font-size: 10.5px; display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
-.account-transfer-shortcut:hover { color: var(--brand-primary); background: rgba(96, 165, 250, 0.18); }
-.account-balance { font-size: 16.5px; font-weight: 700; }
-.text-asset { color: var(--asset-green); }
-.text-debt { color: var(--debt-red); }
-.account-type-tag { font-size: 10.5px; color: var(--text-muted); margin-top: 3px; }
+.account-transfer-shortcut {
+  color: rgba(203, 213, 225, 0.8);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 2.5px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.account-transfer-shortcut:hover { color: #F8FAFC; background: rgba(96, 165, 250, 0.2); border-color: rgba(96, 165, 250, 0.35); }
+.account-balance { font-size: 17px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.2; }
+.text-asset { color: #6EE7B7; }
+.text-debt { color: #FDA4AF; }
+.account-type-tag { font-size: 10.5px; color: var(--text-muted); margin-top: 4px; }
 
 /* ==========================================================================
    月份切换条 & 记账项目卡片网格
@@ -980,48 +1042,46 @@ button:active { transform: scale(0.96); }
 .single-category-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(155deg, rgba(22, 31, 50, 0.92) 0%, rgba(13, 18, 30, 0.97) 100%);
-  border: 1px solid var(--border-color);
-  box-shadow: var(--glass-highlight), var(--shadow-sm);
+  background: linear-gradient(155deg, rgba(23, 32, 51, 0.88) 0%, rgba(13, 20, 34, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 24px -14px rgba(0, 0, 0, 0.55);
   border-radius: 18px;
-  padding: 15px 16px;
+  padding: 16px 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease;
 }
 
 .single-category-card:hover {
   transform: translateY(-2px);
-  border-color: var(--border-strong);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .single-category-card::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 3.5px;
-  border-radius: 0 4px 4px 0;
+  display: none;
 }
 
-.single-category-card.is-fd::before {
-  background: #FBBF24;
-  box-shadow: 0 0 10px rgba(251, 191, 36, 0.45);
+.single-category-card.is-fd {
+  background:
+    radial-gradient(circle at 95% 10%, rgba(251, 191, 36, 0.11) 0%, transparent 55%),
+    linear-gradient(155deg, rgba(27, 30, 44, 0.92) 0%, rgba(13, 19, 32, 0.96) 100%);
+  border-color: rgba(251, 191, 36, 0.16);
 }
 
-.single-category-card.is-epf::before {
-  background: #A78BFA;
-  box-shadow: 0 0 10px rgba(167, 139, 250, 0.45);
+.single-category-card.is-epf {
+  background:
+    radial-gradient(circle at 95% 10%, rgba(167, 139, 250, 0.12) 0%, transparent 55%),
+    linear-gradient(155deg, rgba(24, 28, 49, 0.92) 0%, rgba(13, 19, 32, 0.96) 100%);
+  border-color: rgba(167, 139, 250, 0.18);
 }
 
 .single-cat-left {
   min-width: 0;
   flex: 1;
-  padding-left: 6px;
+  padding-left: 0;
 }
 
 .single-cat-title-row {
@@ -1034,13 +1094,34 @@ button:active { transform: scale(0.96); }
 .single-cat-name {
   font-size: 14.5px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: #F1F5F9;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.single-category-card.is-fd .single-cat-name::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #FBBF24;
+  flex-shrink: 0;
+}
+
+.single-category-card.is-epf .single-cat-name::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #A78BFA;
+  flex-shrink: 0;
 }
 
 .single-cat-sub {
   font-size: 11.5px;
-  color: var(--text-muted);
-  margin-top: 4px;
+  color: var(--text-secondary);
+  margin-top: 5px;
 }
 
 .single-cat-right {
@@ -1050,18 +1131,19 @@ button:active { transform: scale(0.96); }
 
 .single-cat-amount {
   font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.4px;
-  color: var(--text-primary);
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: #F8FAFC;
 }
 
 .single-cat-hint {
   font-size: 11px;
-  color: var(--brand-primary);
-  margin-top: 3px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-top: 4px;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .fd-modal-summary {
@@ -1093,13 +1175,7 @@ button:active { transform: scale(0.96); }
   padding: 6px 0 2px;
 }
 
-.account-mini-card {
-  padding: 10px 12px;
-}
-
-.account-mini-top {
-  margin-bottom: 7px;
-}
+/* refined spacing defined in main .account-mini-card rule */
 
 /* ==========================================================================
    v62 四分类胶囊切换条 (方案2：银行 | 投资 | 定存 | EPF 单区切换)
@@ -1118,18 +1194,20 @@ button:active { transform: scale(0.96); }
   align-items: center;
   gap: 2px;
   padding: 3px;
-  border-radius: 999px;
-  background: rgba(17, 24, 39, 0.85);
-  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .acc-cat-tab {
-  padding: 5px 12px;
-  border-radius: 999px;
+  padding: 5.5px 12px;
+  border-radius: 9px;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
   white-space: nowrap;
+  border: 1px solid transparent;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .acc-cat-tab:hover {
@@ -1137,10 +1215,10 @@ button:active { transform: scale(0.96); }
 }
 
 .acc-cat-tab.active {
-  background: rgba(253, 230, 138, 0.14);
-  color: #FEF3C7;
-  border: 1px solid rgba(253, 230, 138, 0.28);
-  box-shadow: var(--glass-highlight);
+  background: rgba(255, 255, 255, 0.11);
+  color: #F8FAFC;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
 .invest-mini-summary {
@@ -1926,9 +2004,9 @@ button:active { transform: scale(0.96); }
 
 /* v74: 简化与美化投资卡片 / 定存卡片 */
 .account-mini-card.is-invest {
-  flex: 0 0 172px;
-  padding: 13px 13px 12px;
-  gap: 8px;
+  flex: 0 0 176px;
+  padding: 13px 14px;
+  gap: 9px;
 }
 
 .account-name-wrap {
@@ -2016,3 +2094,75 @@ button:active { transform: scale(0.96); }
   text-overflow: ellipsis;
 }
 
+/* ==========================================================================
+   巴菲特名言（打开时轻量浮层 + 首页底部静语栏）
+   ========================================================================== */
+.opening-quote-banner {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translate(-50%, -14px);
+  width: min(calc(100vw - 32px), 440px);
+  padding: 13px 16px 12px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 42px -12px rgba(0, 0, 0, 0.72);
+  z-index: 1200;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.opening-quote-banner.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.opening-quote-text {
+  font-size: 13px;
+  line-height: 1.55;
+  color: rgba(248, 250, 252, 0.94);
+  font-weight: 500;
+}
+
+.opening-quote-author {
+  margin-top: 5px;
+  font-size: 11px;
+  color: rgba(148, 163, 184, 0.85);
+  text-align: right;
+  letter-spacing: 0.2px;
+}
+
+.home-quote-footer {
+  margin: 22px 6px 8px;
+  padding: 14px 12px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: center;
+  cursor: pointer;
+  transition: opacity 0.18s ease;
+}
+
+.home-quote-footer:hover {
+  opacity: 0.92;
+}
+
+.home-quote-footer.is-switching {
+  opacity: 0;
+}
+
+.home-quote-text {
+  font-size: 12px;
+  line-height: 1.6;
+  color: rgba(148, 163, 184, 0.78);
+  font-weight: 400;
+}
+
+.home-quote-author {
+  margin-top: 5px;
+  font-size: 10.5px;
+  color: rgba(100, 116, 139, 0.8);
+  letter-spacing: 0.3px;
+}

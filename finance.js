@@ -84,50 +84,48 @@ window.markLocalSynced = markLocalSynced;
 window.replaceAppState = replaceAppState;
 
 /* ==========================================================================
-   财富里程碑段位阶梯（动态激励与阶段成就目标）
+   无上限净资产等级系统（LV.1, LV.2, LV.3 ... 金额越大整档跨度自然递增）
    ========================================================================== */
-const WEALTH_TIERS = [
-  { min: -Infinity, target: 1000, title: '初砚启明', badge: '一阶·启明', desc: '建立清晰账本，迈出第一笔正结余' },
-  { min: 1000, target: 3000, title: '积微成溪', badge: '二阶·积微', desc: '涓滴成流，应急备用金初见雏形' },
-  { min: 3000, target: 6000, title: '清流蓄水', badge: '三阶·蓄水', desc: '日常现金流稳健可控，心中不慌' },
-  { min: 6000, target: 10000, title: '破万立基', badge: '四阶·立基', desc: '抗风险护城河成形，稳步迈向五位数' },
-  { min: 10000, target: 20000, title: '青云蓄势', badge: '五阶·蓄势', desc: '从存钱走向复利配置的关键跃迁' },
-  { min: 20000, target: 35000, title: '行健致远', badge: '六阶·行健', desc: '自律与积累开始产生从容底气' },
-  { min: 35000, target: 50000, title: '磐石守心', badge: '七阶·磐石', desc: '拥有坚实的财务底气与生活选择权' },
-  { min: 50000, target: 100000, title: '星河十万', badge: '八阶·星河', desc: '向六位数净资产里程碑稳步进发' },
-  { min: 100000, target: 200000, title: '复利乘风', badge: '九阶·乘风', desc: '资产规模效应显现，复利开始发力' },
-  { min: 200000, target: 500000, title: '沧溟聚势', badge: '十阶·沧溟', desc: '构建长期被动收入的坚固底座' },
-  { min: 500000, target: 1000000, title: '凌云揽月', badge: '十一阶·揽月', desc: '向百万净资产巅峰从容冲刺' },
-  { min: 1000000, target: 3000000, title: '扶摇自在', badge: '至境·自在', desc: '时间与资本的双重掌控者' }
-];
+function getWealthLevelStep(level) {
+  if (level <= 1) return 1000;
+  if (level <= 2) return 2000;
+  if (level <= 3) return 3000;
+  if (level <= 4) return 4000;
+  if (level <= 10) return 5000;
+  if (level <= 16) return 10000;
+  if (level <= 24) return 25000;
+  if (level <= 38) return 50000;
+  const block = Math.floor((level - 39) / 10);
+  const cycle = [100000, 200000, 500000];
+  const pow = Math.pow(10, Math.floor(block / 3));
+  return cycle[block % 3] * pow;
+}
 
 function computeWealthMilestone(netWorth) {
   const nw = Number(netWorth) || 0;
-  let tierIdx = 0;
-  for (let i = 0; i < WEALTH_TIERS.length; i++) {
-    if (nw >= WEALTH_TIERS[i].min) {
-      tierIdx = i;
-    }
-  }
-  const tier = WEALTH_TIERS[tierIdx];
-  const baseFloor = tier.min === -Infinity ? 0 : tier.min;
-  const span = Math.max(1, tier.target - baseFloor);
-  const rawPct = nw <= baseFloor ? 0 : ((nw - baseFloor) / span) * 100;
-  const progressPct = Math.min(100, Math.max(0, rawPct));
-  const remaining = Math.max(0, tier.target - nw);
+  let level = 1;
+  let baseFloor = 0;
+  let step = getWealthLevelStep(level);
+  let target = baseFloor + step;
 
-  // 境位细分（初境 / 进境 / 圆满），让长区间也有清晰的阶段突破感
-  let subStage = '初境';
-  if (progressPct >= 66.7) subStage = '圆满冲刺';
-  else if (progressPct >= 33.4) subStage = '进境';
+  while (nw >= target) {
+    level += 1;
+    baseFloor = target;
+    step = getWealthLevelStep(level);
+    target = baseFloor + step;
+  }
+
+  const rawPct = nw <= baseFloor ? 0 : ((nw - baseFloor) / Math.max(1, step)) * 100;
+  const progressPct = Math.min(100, Math.max(0, rawPct));
+  const remaining = Math.max(0, target - nw);
 
   return {
-    tierIdx: tierIdx + 1,
-    badge: tier.badge,
-    subStage,
-    title: tier.title,
-    desc: tier.desc,
-    target: tier.target,
+    level,
+    nextLevel: level + 1,
+    tierIdx: level,
+    badge: `LV.${level}`,
+    floor: baseFloor,
+    target,
     progressPct: Number(progressPct.toFixed(1)),
     remaining: Number(remaining.toFixed(2))
   };
