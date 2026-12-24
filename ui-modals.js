@@ -29,6 +29,8 @@ function openAddAccountModal(presetCategory = 'bank') {
   document.getElementById('accBalanceLabel').textContent = '起始金额 (默认为 0)';
   document.getElementById('accBalanceHint').classList.toggle('hidden', cat !== 'bank');
   document.getElementById('accCalibrateGroup').classList.add('hidden');
+  const invRedirAdd = document.getElementById('accInvestRedirectGroup');
+  if (invRedirAdd) invRedirAdd.classList.add('hidden');
   const fdGroup = document.getElementById('fdFieldsGroup');
   if (fdGroup) {
     fdGroup.classList.toggle('hidden', cat !== 'fd');
@@ -61,12 +63,37 @@ function openEditAccountModal(accId) {
   document.getElementById('accInitialInput').value = Number(acc.initialBalance || 0).toFixed(2);
   document.getElementById('accBalanceHint').classList.add('hidden');
 
-  document.getElementById('accCalibrateGroup').classList.remove('hidden');
-  const calLabel = document.querySelector('#accCalibrateGroup .form-label');
-  if (calLabel) {
-    calLabel.textContent = isInvestAcc
-      ? '当前累计净投入本金 (非持仓现值，修改将反算起始本金)'
-      : '当前最新实际余额 (可选：输入后自动反算起始金额)';
+  const calGroup = document.getElementById('accCalibrateGroup');
+  const invRedir = document.getElementById('accInvestRedirectGroup');
+  if (isInvestAcc) {
+    // 投资账户隐藏“反算起始金额”输入框，避免误把持仓现值填进这里覆盖初始本金
+    calGroup.classList.add('hidden');
+    if (invRedir) {
+      invRedir.classList.remove('hidden');
+      const netCostEl = document.getElementById('accInvestNetCostText');
+      if (netCostEl) netCostEl.textContent = `当前累计净投入本金：${formatMoney(currentBal)}`;
+      const trBtn = document.getElementById('accGoInvestTransferBtn');
+      if (trBtn) {
+        trBtn.onclick = function () {
+          closeModal('accountModal');
+          openTransferModal(acc.id);
+        };
+      }
+      const goBtn = document.getElementById('accGoInvestValBtn');
+      if (goBtn) {
+        goBtn.onclick = function () {
+          closeModal('accountModal');
+          openInvestModal(acc.id);
+        };
+      }
+    }
+  } else {
+    calGroup.classList.remove('hidden');
+    if (invRedir) invRedir.classList.add('hidden');
+    const calLabel = document.querySelector('#accCalibrateGroup .form-label');
+    if (calLabel) {
+      calLabel.textContent = '当前最新实际余额 (可选：输入后自动反算起始金额)';
+    }
   }
   document.getElementById('accCalibrateCurrentInput').value = currentBal.toFixed(2);
   const fdGroup = document.getElementById('fdFieldsGroup');
@@ -102,7 +129,12 @@ function bindAccountBalanceSync() {
     const oldInit = Number(acc.initialBalance) || 0;
     const txDelta = oldCurrent - oldInit;
     const newInit = parseFloat(initInput.value) || 0;
-    currInput.value = (newInit + txDelta).toFixed(2);
+    const nextBal = newInit + txDelta;
+    currInput.value = nextBal.toFixed(2);
+    if (getAccountCategory(acc) === 'invest' || acc.isInvestment) {
+      const netCostEl = document.getElementById('accInvestNetCostText');
+      if (netCostEl) netCostEl.textContent = `当前累计净投入本金：${formatMoney(nextBal)}`;
+    }
     updateFdInterestPreview();
   });
 
@@ -111,6 +143,8 @@ function bindAccountBalanceSync() {
     if (!editId) return;
     const acc = appState.accounts.find(a => a.id === editId);
     if (!acc) return;
+    // 防呆保护：投资账户不允许通过校准余额反算并覆盖 initialBalance
+    if (getAccountCategory(acc) === 'invest' || acc.isInvestment) return;
     const oldCurrent = calculateAccountBalance(editId, null);
     const oldInit = Number(acc.initialBalance) || 0;
     const txDelta = oldCurrent - oldInit;

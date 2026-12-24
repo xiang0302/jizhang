@@ -638,8 +638,8 @@ function renderInvestSection(snap) {
   if (sumEl) {
     sumEl.innerHTML = `
       <div class="invest-mini-summary tabular-nums">
-        <span>持仓现值 <strong style="color: #93C5FD;">${formatMoney(valSum)}</strong></span>
-        <span>累计盈亏 <strong style="color: ${totalGainColor};">${totalGainSign}${formatMoney(Math.abs(totalGain))}${totalGainRate !== null ? ` (${totalGainRate >= 0 ? '+' : ''}${totalGainRate.toFixed(1)}%)` : ''}</strong></span>
+        <span>现值 <strong style="color: #93C5FD;">${formatMoney(valSum)}</strong></span>
+        <span>盈亏 <strong style="color: ${totalGainColor};">${totalGainSign}${formatMoney(Math.abs(totalGain))}${totalGainRate !== null ? ` (${totalGainRate >= 0 ? '+' : ''}${totalGainRate.toFixed(1)}%)` : ''}</strong></span>
         <span>占比 <strong>${share.toFixed(1)}%</strong></span>
       </div>
     `;
@@ -651,44 +651,30 @@ function renderInvestSection(snap) {
     const value = valued ? a.currentBalance : cost;
     const gain = valued ? value - cost : 0;
     const rate = valued && cost > 0 ? (gain / cost * 100) : null;
-    const hist = getInvestValuationHistory(a);
-    let lastDeltaText = '';
-    if (hist.length >= 2) {
-      const prev = hist[hist.length - 2].value;
-      const latest = hist[hist.length - 1].value;
-      const diff = Number((latest - prev).toFixed(2));
-      lastDeltaText = `较上次 ${diff >= 0 ? '+' : '-'}${formatMoney(Math.abs(diff))}`;
-    }
-
+    const isStale = valued && hasInvestValueStale(a);
     let pnlCls = 'is-flat';
-    let pnlText = '待录入现值';
+    let pnlText = '点击录入现值';
     if (valued) {
-      const isStale = hasInvestValueStale(a);
       const gainSign = gain >= 0 ? '+' : '-';
       pnlCls = gain >= 0 ? 'is-gain' : 'is-loss';
-      pnlText = `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(1)}%)` : ''}${isStale ? ' · 待更新现值' : ''}`;
+      pnlText = `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(1)}%)` : ''}`;
     }
+    const staleDot = isStale ? `<span class="invest-stale-dot" title="本金变动后待更新现值"></span>` : '';
 
     return `
-      <div class="account-mini-card is-invest" onclick="openEditAccountModal('${a.id}')" title="点击设置账户或修改起始投入本金">
+      <div class="account-mini-card is-invest" onclick="openInvestModal('${a.id}')" title="点击更新当前持仓现值">
         <div class="account-mini-top">
-          <span class="account-name">${escapeHtml(a.name)}</span>
-          <div class="account-mini-actions" onclick="event.stopPropagation()">
-            <button class="account-transfer-shortcut" title="从此账户转出或互转" onclick="openTransferModal('${a.id}')">
-              互转
-            </button>
-            <button class="account-transfer-shortcut" title="更新当前持仓现值" onclick="openInvestModal('${a.id}')">
-              现值
-            </button>
-          </div>
+          <span class="account-name-wrap">
+            <span class="account-name">${escapeHtml(a.name)}</span>${staleDot}
+          </span>
+          <button type="button" class="card-icon-btn" title="设置或互转" onclick="event.stopPropagation(); openEditAccountModal('${a.id}')" aria-label="设置账户">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          </button>
         </div>
-        <div>
+        <div class="invest-card-body">
           <div class="account-balance tabular-nums" style="color: #93C5FD;">${formatMoney(value)}</div>
           <div class="invest-mini-pnl tabular-nums ${pnlCls}">${pnlText}</div>
-          <div class="account-type-tag" style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
-            <span class="tabular-nums">${escapeHtml(lastDeltaText)}</span>
-            <span class="tabular-nums">本金: ${formatMoney(cost)}</span>
-          </div>
+          <div class="invest-mini-cost tabular-nums">本金 ${formatMoney(cost)}</div>
         </div>
       </div>
     `;
@@ -707,27 +693,24 @@ function renderFdSection(snap) {
 
   const share = snap.totalAssets > 0 ? (snap.fdTotal / snap.totalAssets * 100) : 0;
   const fdSum = computeFdPortfolioSummary(list);
-  const subParts = [`占总资产 ${share.toFixed(1)}%`];
-  if (fdSum.weightedRate > 0) subParts.push(`均利 ${fdSum.weightedRate.toFixed(2)}%`);
-  if (fdSum.totalExpectedInterest > 0) subParts.push(`预计息 +${formatMoney(fdSum.totalExpectedInterest)}`);
-  if (fdSum.nearestFd) {
-    const shortMat = fdSum.nearestFd.maturityDate.slice(5);
-    if (fdSum.nearestFd.daysRemaining <= 0) {
-      subParts.push(`最近已到期 ${shortMat}`);
-    } else {
-      subParts.push(`${fdSum.nearestFd.daysRemaining}天后到期 (${shortMat})`);
-    }
+  const subParts = [`${list.length} 笔`];
+  if (fdSum.weightedRate > 0) {
+    subParts.push(`均利 ${fdSum.weightedRate.toFixed(2)}%`);
+  } else {
+    subParts.push(`占总资产 ${share.toFixed(1)}%`);
+  }
+  if (fdSum.totalExpectedInterest > 0) {
+    subParts.push(`预计 +${formatMoney(fdSum.totalExpectedInterest)}`);
   }
   const alertPill = fdSum.maturedCount > 0
-    ? `<span class="single-cat-pill is-fd-alert tabular-nums">${fdSum.maturedCount} 笔已到期</span>`
-    : (fdSum.soonCount > 0 ? `<span class="single-cat-pill is-fd-soon tabular-nums">${fdSum.soonCount} 笔即将到期</span>` : '');
+    ? `<span class="single-cat-pill is-fd-alert tabular-nums">${fdSum.maturedCount}笔已到期</span>`
+    : (fdSum.soonCount > 0 ? `<span class="single-cat-pill is-fd-soon tabular-nums">${fdSum.soonCount}笔将到期</span>` : '');
 
   wrapEl.innerHTML = `
     <div class="single-category-card is-fd" onclick="openFdListModal()">
       <div class="single-cat-left">
         <div class="single-cat-title-row">
-          <span class="single-cat-name">定期存款总额</span>
-          <span class="single-cat-pill is-fd tabular-nums">持有 ${list.length} 笔</span>
+          <span class="single-cat-name">定期存款</span>
           ${alertPill}
         </div>
         <div class="single-cat-sub tabular-nums">${subParts.join(' · ')}</div>
@@ -735,7 +718,7 @@ function renderFdSection(snap) {
       <div class="single-cat-right">
         <div class="single-cat-amount tabular-nums" style="color: #FDE68A;">${formatMoney(snap.fdTotal)}</div>
         <div class="single-cat-hint" style="color: #FBBF24;">
-          查看明细
+          明细
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
       </div>

@@ -9,10 +9,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=72" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=72" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=72" />
-  <link rel="stylesheet" href="style.css?v=72" />
+  <link rel="manifest" href="manifest.json?v=74" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=74" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=74" />
+  <link rel="stylesheet" href="style.css?v=74" />
 </head>
 <body>
 
@@ -631,6 +631,18 @@
           <input type="number" step="0.01" id="accCalibrateCurrentInput" class="form-control tabular-nums" placeholder="输入账户当前实际余额" />
           <div style="font-size: 11px; color: #60A5FA; margin-top: 4px;">
             提示：可直接修改上方的“起始金额”，或修改此处实际余额自动反算起始金额。
+          </div>
+        </div>
+        <div class="form-group hidden" id="accInvestRedirectGroup">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(96, 165, 250, 0.25);">
+            <div style="min-width: 0; font-size: 12px; color: var(--text-secondary); line-height: 1.5;">
+              <div id="accInvestNetCostText" class="tabular-nums">当前累计净投入本金：0.00</div>
+              <div style="font-size: 11px; color: var(--text-muted);">这里只用于修改开账起始本金，不会计算持仓收益。</div>
+            </div>
+            <div style="display: flex; gap: 6px; flex-shrink: 0;">
+              <button type="button" class="btn btn-secondary" id="accGoInvestTransferBtn" style="padding: 6px 10px; font-size: 12px; white-space: nowrap;">互转</button>
+              <button type="button" class="btn btn-secondary" id="accGoInvestValBtn" style="padding: 6px 10px; font-size: 12px; white-space: nowrap;">更新现值</button>
+            </div>
           </div>
         </div>
         <!-- 定期存款专属字段（仅添加/编辑定存账户时显示） -->
@@ -1274,15 +1286,15 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=72"></script>
-  <script src="ui-home.js?v=72"></script>
-  <script src="ui-report.js?v=72"></script>
-  <script src="ui-modals.js?v=72"></script>
-  <script type="module" src="cloud.js?v=72"></script>
+  <script src="finance.js?v=74"></script>
+  <script src="ui-home.js?v=74"></script>
+  <script src="ui-report.js?v=74"></script>
+  <script src="ui-modals.js?v=74"></script>
+  <script type="module" src="cloud.js?v=74"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=72').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=74').catch(function () {});
       });
     }
   </script>
