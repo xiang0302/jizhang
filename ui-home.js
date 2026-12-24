@@ -624,7 +624,7 @@ function renderInvestSection(snap) {
   let valSum = 0;
   list.forEach(a => {
     const cost = a.costBalance;
-    const valued = a.marketValue != null && a.marketValue !== '' && isFinite(Number(a.marketValue));
+    const valued = hasInvestValuation(a);
     const val = valued ? a.currentBalance : cost;
     costSum += cost;
     valSum += val;
@@ -646,7 +646,7 @@ function renderInvestSection(snap) {
 
   gridEl.innerHTML = list.map(a => {
     const cost = a.costBalance;
-    const valued = a.marketValue != null && a.marketValue !== '' && isFinite(Number(a.marketValue));
+    const valued = hasInvestValuation(a);
     const value = valued ? a.currentBalance : cost;
     const gain = valued ? value - cost : 0;
     const rate = valued && cost > 0 ? (gain / cost * 100) : null;
@@ -654,21 +654,20 @@ function renderInvestSection(snap) {
     let pnlCls = 'is-flat';
     let pnlText = '待录入现值';
     if (valued) {
-      const valDate = a.valueDate || '';
-      const hasNewInflowAfter = Boolean(valDate) && (
-        appState.transactions.some(t => t.accountId === a.id && (t.kind === 'deposit' || t.kind === 'income') && t.date && t.date > valDate) ||
-        appState.transfers.some(tr => tr.toAccountId === a.id && tr.date && tr.date > valDate)
-      );
+      const isStale = hasInvestValueStale(a);
       const gainSign = gain >= 0 ? '+' : '-';
       pnlCls = gain >= 0 ? 'is-gain' : 'is-loss';
-      pnlText = `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(1)}%)` : ''}${hasNewInflowAfter ? ' · 待更新现值' : ''}`;
+      pnlText = `${gainSign}${formatMoney(Math.abs(gain))}${rate !== null ? ` (${rate >= 0 ? '+' : ''}${rate.toFixed(1)}%)` : ''}${isStale ? ' · 待更新现值' : ''}`;
     }
 
     return `
-      <div class="account-mini-card is-invest" onclick="openEditAccountModal('${a.id}')" title="点击设置账户或修改起始本金">
+      <div class="account-mini-card is-invest" onclick="openEditAccountModal('${a.id}')" title="点击设置账户或修改起始投入本金">
         <div class="account-mini-top">
           <span class="account-name">${escapeHtml(a.name)}</span>
           <div class="account-mini-actions" onclick="event.stopPropagation()">
+            <button class="account-transfer-shortcut" title="从此账户转出或互转" onclick="openTransferModal('${a.id}')">
+              互转
+            </button>
             <button class="account-transfer-shortcut" title="更新当前持仓现值" onclick="openInvestModal('${a.id}')">
               现值
             </button>

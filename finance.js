@@ -245,6 +245,136 @@ function isNonLiquidAccountName(name) {
   return isLockedPoolAccount(name);
 }
 
+function hasInvestValuation(acc) {
+  if (!acc || typeof acc !== 'object') return false;
+  if (Array.isArray(acc.valuationHistory) && acc.valuationHistory.some(h => h && h.date && isFinite(Number(h.value)))) {
+    return true;
+  }
+  const mv = Number(acc.marketValue);
+  return acc.marketValue != null && acc.marketValue !== '' && isFinite(mv);
+}
+
+function getInvestValuationHistory(acc) {
+  const list = [];
+  if (!acc || typeof acc !== 'object') return list;
+  if (Array.isArray(acc.valuationHistory)) {
+    for (const item of acc.valuationHistory) {
+      const val = Number(item?.value);
+      const dt = typeof item?.date === 'string' ? item.date.trim() : '';
+      if (dt && isFinite(val) && val >= 0) {
+        list.push({
+          date: dt,
+          value: Number(val.toFixed(2)),
+          updatedAt: Number(item?.updatedAt) || 0
+        });
+      }
+    }
+  }
+  // 兼容旧数据：若仅有 marketValue + valueDate，补入内存视图
+  const mv = Number(acc.marketValue);
+  const vd = typeof acc.valueDate === 'string' ? acc.valueDate.trim() : '';
+  if (vd && acc.marketValue != null && acc.marketValue !== '' && isFinite(mv) && mv >= 0) {
+    if (!list.some(h => h.date === vd)) {
+      list.push({
+        date: vd,
+        value: Number(mv.toFixed(2)),
+        updatedAt: Number(acc.valueUpdatedAt) || 0
+      });
+    }
+  }
+  list.sort((a, b) => a.date.localeCompare(b.date));
+  return list;
+}
+
+function upsertInvestValuation(acc, dateStr, valueNum, updatedAt = Date.now()) {
+  if (!acc || typeof acc !== 'object') return;
+  const cleanDate = typeof dateStr === 'string' ? dateStr.trim() : '';
+  const cleanVal = Number(Number(valueNum).toFixed(2));
+  if (!cleanDate || !isFinite(cleanVal) || cleanVal < 0) return;
+
+  const history = getInvestValuationHistory(acc);
+  const idx = history.findIndex(h => h.date === cleanDate);
+  if (idx !== -1) {
+    history[idx] = { date: cleanDate, value: cleanVal, updatedAt };
+  } else {
+    history.push({ date: cleanDate, value: cleanVal, updatedAt });
+  }
+  history.sort((a, b) => a.date.localeCompare(b.date));
+  acc.valuationHistory = history;
+
+  // 始终以日期最新的一条快照作为当前 marketValue / valueDate，防止补录历史市值覆盖最新现值
+  const latest = history[history.length - 1];
+  acc.marketValue = latest.value;
+  acc.valueDate = latest.date;
+  acc.valueUpdatedAt = Math.max(Number(latest.updatedAt) || 0, Number(updatedAt) || 0);
+}
+
+function getInvestEffectiveValue(acc, costBalance, upToDateStr = null) {
+  const fallback = Number((Number(costBalance) || 0).toFixed(2));
+  if (!acc || typeof acc !== 'object') return fallback;
+
+  const history = getInvestValuationHistory(acc);
+  if (history.length > 0) {
+    if (!upToDateStr) {
+      return history[history.length - 1].value;
+    }
+    for (let i = history.length - 1; i >= 0; i--) {
+      if (history[i].date <= upToDateStr) {
+        return history[i].value;
+      }
+    }
+    return fallback;
+  }
+
+  // 旧数据无 valueDate 时，仅在当前实时视图(!upToDateStr)使用 marketValue，防止穿越到历史月份
+  const mv = Number(acc.marketValue);
+  if (acc.marketValue != null && acc.marketValue !== '' && isFinite(mv)) {
+    const vd = typeof acc.valueDate === 'string' ? acc.valueDate.trim() : '';
+    if (!upToDateStr || (vd && upToDateStr >= vd)) {
+      return Number(mv.toFixed(2));
+    }
+  }
+  return fallback;
+}
+
+function hasInvestValueStale(acc) {
+  if (!acc || typeof acc !== 'object') return false;
+  if (!hasInvestValuation(acc)) return false;
+
+  const history = getInvestValuationHistory(acc);
+  const latest = history.length > 0 ? history[history.length - 1] : null;
+  const valDate = latest ? latest.date : (typeof acc.valueDate === 'string' ? acc.valueDate.trim() : '');
+  const valUpdatedAt = Number(latest?.updatedAt) || Number(acc.valueUpdatedAt) || 0;
+  if (!valDate) return false;
+
+  const isAfterSnapshot = (rec) => {
+    if (!rec || !rec.date) return false;
+    if (rec.date > valDate) return true;
+    if (rec.date === valDate) {
+      const recTs = Number(rec.createdAt) || 0;
+      if (valUpdatedAt > 0 && recTs > 0 && recTs > valUpdatedAt) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  for (const t of appState.transactions) {
+    if (!t) continue;
+    if ((t.accountId === acc.id || t.fromAccountId === acc.id) && isAfterSnapshot(t)) {
+      return true;
+    }
+  }
+  for (const tr of appState.transfers) {
+    if (!tr) continue;
+    if ((tr.toAccountId === acc.id || tr.fromAccountId === acc.id) && isAfterSnapshot(tr)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+
 function getMonthKey(year, month) {
   return `${year}-${String(month).padStart(2, '0')}`;
 }
@@ -471,15 +601,7 @@ function computeAssetsSnapshot(upToDateStr = null) {
       totalDebt += rawBal;
       bankDebt += rawBal;
     } else if (accountCategory === 'invest' || acc.isInvestment) {
-      const mv = Number(acc.marketValue);
-      if (
-        acc.marketValue != null &&
-        acc.marketValue !== '' &&
-        isFinite(mv) &&
-        (!upToDateStr || upToDateStr >= (acc.valueDate || ''))
-      ) {
-        effectiveBal = Number(mv.toFixed(2));
-      }
+      effectiveBal = getInvestEffectiveValue(acc, rawBal, upToDateStr);
       totalAssets += effectiveBal;
       investAssets += effectiveBal;
     } else {

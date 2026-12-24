@@ -39,17 +39,24 @@ function openEditAccountModal(accId) {
   if (!acc) return;
   const currentBal = calculateAccountBalance(acc.id, null);
 
-  document.getElementById('accountModalTitle').textContent = '设置账户与起始金额';
+  const isInvestAcc = getAccountCategory(acc) === 'invest' || Boolean(acc.isInvestment);
+  document.getElementById('accountModalTitle').textContent = isInvestAcc ? '设置投资账户与本金' : '设置账户与起始金额';
   document.getElementById('editAccountId').value = acc.id;
   document.getElementById('accNameInput').value = acc.name;
   document.getElementById('accTypeInput').value = acc.type;
   document.getElementById('accTypeGroup').classList.add('hidden');
 
-  document.getElementById('accBalanceLabel').textContent = '起始金额 (开账初始余额)';
+  document.getElementById('accBalanceLabel').textContent = isInvestAcc ? '起始投入本金 (开账初始本金)' : '起始金额 (开账初始余额)';
   document.getElementById('accInitialInput').value = Number(acc.initialBalance || 0).toFixed(2);
   document.getElementById('accBalanceHint').classList.add('hidden');
 
   document.getElementById('accCalibrateGroup').classList.remove('hidden');
+  const calLabel = document.querySelector('#accCalibrateGroup .form-label');
+  if (calLabel) {
+    calLabel.textContent = isInvestAcc
+      ? '当前累计净投入本金 (非持仓现值，修改将反算起始本金)'
+      : '当前最新实际余额 (可选：输入后自动反算起始金额)';
+  }
   document.getElementById('accCalibrateCurrentInput').value = currentBal.toFixed(2);
   toggleModalDeleteBtn('accountForm', true, '删除此账户', function () {
     closeModal('accountModal');
@@ -177,10 +184,25 @@ function fillInvestFields() {
   const id = document.getElementById('invAccSelect').value;
   const acc = appState.accounts.find(a => a.id === id);
   if (!acc) return;
+
+  const isInv = getAccountCategory(acc) === 'invest' || Boolean(acc.isInvestment);
+  document.getElementById('investModalTitle').textContent = isInv ? '更新现值' : '设为投资账户';
+
   const cost = calculateAccountBalance(id, null);
-  document.getElementById('invCostHint').textContent = `投入本金（累计净投入）：${formatMoney(cost)}`;
-  const hasValue = acc.marketValue != null && acc.marketValue !== '';
-  document.getElementById('invValueInput').value = hasValue ? Number(acc.marketValue).toFixed(2) : cost.toFixed(2);
+  const history = getInvestValuationHistory(acc);
+  const latest = history.length > 0 ? history[history.length - 1] : null;
+  const dateHint = latest ? ` · 上次现值日期 ${latest.date}` : '';
+  document.getElementById('invCostHint').textContent = `投入本金（累计净投入）：${formatMoney(cost)}${dateHint}`;
+
+  const hasValue = hasInvestValuation(acc);
+  const latestVal = latest ? latest.value : Number(acc.marketValue);
+  document.getElementById('invValueInput').value = hasValue && isFinite(latestVal) ? latestVal.toFixed(2) : cost.toFixed(2);
+
+  toggleModalDeleteBtn('investForm', isInv, '取消投资账户标记', function () {
+    const selectedId = document.getElementById('invAccSelect').value;
+    closeModal('investModal');
+    removeInvestFlag(selectedId);
+  });
 }
 
 function openInvestModal(accId = null) {
@@ -190,26 +212,29 @@ function openInvestModal(accId = null) {
     document.getElementById('invNewValue').value = '';
     document.getElementById('invNewDate').value = formatDateISO(new Date());
     openModal('investNewModal');
-    setTimeout(() => document.getElementById('invNewName').focus(), 120);
     return;
   }
 
-  const assets = appState.accounts.filter(a => a.type !== 'liability');
+  // 仅允许选择投资账户或银行资产账户（防止误把定存/EPF改为投资账户）
+  const assets = appState.accounts.filter(a => {
+    if (a.type === 'liability') return false;
+    if (a.id === accId) return true;
+    const cat = getAccountCategory(a);
+    return cat === 'invest' || cat === 'bank';
+  });
   if (assets.length === 0) {
     showToast('请先添加一个资产类账户');
     return;
   }
   const sel = document.getElementById('invAccSelect');
-  sel.innerHTML = assets.map(a => `<option value="${a.id}">${escapeHtml(a.name)}${a.isInvestment ? '（投资账户）' : ''}</option>`).join('');
+  sel.innerHTML = assets.map(a => {
+    const cat = getAccountCategory(a);
+    const suffix = (cat === 'invest' || a.isInvestment) ? '（投资账户）' : '';
+    return `<option value="${a.id}">${escapeHtml(a.name)}${suffix}</option>`;
+  }).join('');
   sel.value = accId;
-  const picked = assets.find(a => a.id === accId);
-  document.getElementById('investModalTitle').textContent = picked && picked.isInvestment ? '更新现值' : '设为投资账户';
   document.getElementById('invDateInput').value = formatDateISO(new Date());
   fillInvestFields();
-  toggleModalDeleteBtn('investForm', Boolean(picked && picked.isInvestment), '取消投资账户标记', function () {
-    closeModal('investModal');
-    removeInvestFlag(accId);
-  });
   openModal('investModal');
 }
 
@@ -239,8 +264,7 @@ function saveNewInvest(e) {
       showToast('请输入有效的现值');
       return;
     }
-    acc.marketValue = Number(value.toFixed(2));
-    acc.valueDate = date;
+    upsertInvestValuation(acc, date, value, Date.now());
   }
 
   appState.accounts.push(acc);
@@ -259,27 +283,37 @@ function saveInvestForm(e) {
     showToast('请输入有效的现值');
     return;
   }
+  const currentCat = getAccountCategory(acc);
+  if (currentCat !== 'invest' && !acc.isInvestment) {
+    acc.prevAccountCategory = currentCat;
+  }
   acc.accountCategory = 'invest';
   acc.isInvestment = true;
-  acc.marketValue = Number(value.toFixed(2));
-  acc.valueDate = date;
+  upsertInvestValuation(acc, date, value, Date.now());
   saveState();
   closeModal('investModal');
   renderAll();
   showToast(`已更新「${acc.name}」现值`);
 }
 
-function removeInvestFlag(accId) {
-  const acc = appState.accounts.find(a => a.id === accId);
+function removeInvestFlag(accId = null) {
+  const targetId = accId || document.getElementById('invAccSelect').value;
+  const acc = appState.accounts.find(a => a.id === targetId);
   if (!acc) return;
   showConfirmModal(
     '取消投资账户标记',
-    `只取消「${acc.name}」的投资标记并清除现值记录，账户和余额都不会被删除。`,
+    `只取消「${acc.name}」的投资标记并清除现值记录，账户和本金余额都不会被删除。`,
     function () {
-      acc.accountCategory = 'bank';
+      const restoreCat = (acc.prevAccountCategory && VALID_ACCOUNT_CATEGORIES.includes(acc.prevAccountCategory) && acc.prevAccountCategory !== 'invest')
+        ? acc.prevAccountCategory
+        : 'bank';
+      acc.accountCategory = restoreCat;
       acc.isInvestment = false;
+      delete acc.prevAccountCategory;
       delete acc.marketValue;
       delete acc.valueDate;
+      delete acc.valueUpdatedAt;
+      delete acc.valuationHistory;
       saveState();
       renderAll();
       showToast('已取消投资账户标记');
