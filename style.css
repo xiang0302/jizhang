@@ -2898,3 +2898,8 @@ button:active { transform: scale(0.96); }
   color: var(--text-secondary);
   line-height: 1.5;
 }
+
+/* v98: 收支/体检页内置同步周期切换条 */
+.in-pane-period-bar {
+  margin: 0 0 12px 0;
+}

@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=96" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=96" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=96" />
+  <link rel="manifest" href="manifest.json?v=99" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=99" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=99" />
   <script>
     (function () {
       try {
@@ -25,7 +25,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=96" />
+  <link rel="stylesheet" href="style.css?v=99" />
 </head>
 <body>
 
@@ -293,20 +293,6 @@
           </div>
         </div>
 
-        <!-- 详情页顶部极简周期切换条 -->
-        <div class="detail-period-bar">
-          <div class="period-tabs no-print">
-            <button type="button" class="period-tab-btn" id="tabPeriodYear" onclick="setReportPeriodMode('year')">年</button>
-            <button type="button" class="period-tab-btn active" id="tabPeriodMonth" onclick="setReportPeriodMode('month')">月</button>
-            <button type="button" class="period-tab-btn" id="tabPeriodWeek" onclick="setReportPeriodMode('week')">周</button>
-          </div>
-          <div class="month-nav-group">
-            <button class="month-arrow-btn no-print" onclick="changeReportPeriod(-1)" aria-label="上一期">&lt;</button>
-            <span class="current-month-label tabular-nums" id="detailMonthLabel">2026年11月</span>
-            <button class="month-arrow-btn no-print" onclick="changeReportPeriod(1)" aria-label="下一期">&gt;</button>
-          </div>
-        </div>
-
         <!-- 无框核心数字区（直接浮在深色背景上，拉开视觉层级） -->
         <div class="detail-hero-clean tabular-nums">
           <div class="detail-hero-eyebrow">
@@ -360,8 +346,8 @@
                 <div class="trend-panel-head">
                   <span class="trend-panel-title">净资产走势</span>
                   <div class="trend-mini-seg" role="group" aria-label="净资产走势周期">
-                    <button type="button" class="trend-seg-btn active" data-kind="net" data-scope="6" onclick="setTrendChartScope('net','6')">6期</button>
-                    <button type="button" class="trend-seg-btn" data-kind="net" data-scope="12" onclick="setTrendChartScope('net','12')">12期</button>
+                    <button type="button" class="trend-seg-btn" data-kind="net" data-scope="week" onclick="setTrendChartScope('net','week')">周</button>
+                    <button type="button" class="trend-seg-btn active" data-kind="net" data-scope="month" onclick="setTrendChartScope('net','month')">月</button>
                     <button type="button" class="trend-seg-btn" data-kind="net" data-scope="year" onclick="setTrendChartScope('net','year')">年</button>
                   </div>
                 </div>
@@ -372,8 +358,8 @@
                 <div class="trend-panel-head">
                   <span class="trend-panel-title">进账 vs 花销</span>
                   <div class="trend-mini-seg" role="group" aria-label="收支对比周期">
-                    <button type="button" class="trend-seg-btn active" data-kind="cf" data-scope="6" onclick="setTrendChartScope('cf','6')">6期</button>
-                    <button type="button" class="trend-seg-btn" data-kind="cf" data-scope="12" onclick="setTrendChartScope('cf','12')">12期</button>
+                    <button type="button" class="trend-seg-btn" data-kind="cf" data-scope="week" onclick="setTrendChartScope('cf','week')">周</button>
+                    <button type="button" class="trend-seg-btn active" data-kind="cf" data-scope="month" onclick="setTrendChartScope('cf','month')">月</button>
                     <button type="button" class="trend-seg-btn" data-kind="cf" data-scope="year" onclick="setTrendChartScope('cf','year')">年</button>
                   </div>
                 </div>
@@ -386,6 +372,19 @@
 
         <!-- ==================== Tab 2：收支 ==================== -->
         <div id="detailPaneCashflow" class="detail-tab-pane hidden">
+          <!-- 收支页内置周期切换条（与体检页同步联动） -->
+          <div class="detail-period-bar in-pane-period-bar">
+            <div class="period-tabs no-print">
+              <button type="button" class="period-tab-btn" id="tabPeriodYear" data-period-mode="year" onclick="setReportPeriodMode('year')">年</button>
+              <button type="button" class="period-tab-btn active" id="tabPeriodMonth" data-period-mode="month" onclick="setReportPeriodMode('month')">月</button>
+              <button type="button" class="period-tab-btn" id="tabPeriodWeek" data-period-mode="week" onclick="setReportPeriodMode('week')">周</button>
+            </div>
+            <div class="month-nav-group">
+              <button class="month-arrow-btn no-print" onclick="changeReportPeriod(-1)" aria-label="上一期">&lt;</button>
+              <span class="current-month-label tabular-nums detail-period-sync-label" id="detailMonthLabel">2026年11月</span>
+              <button class="month-arrow-btn no-print" onclick="changeReportPeriod(1)" aria-label="下一期">&gt;</button>
+            </div>
+          </div>
           <!-- 合并环图：花销占比 / 进账来源 一键切换 -->
           <div class="detail-card" id="mergedDonutCard">
             <div class="detail-card-title" style="margin-bottom: 12px;">
@@ -481,6 +480,19 @@
 
         <!-- ==================== Tab 3：体检 ==================== -->
         <div id="detailPaneHealth" class="detail-tab-pane hidden">
+          <!-- 体检页内置周期切换条（与收支页同步联动） -->
+          <div class="detail-period-bar in-pane-period-bar">
+            <div class="period-tabs no-print">
+              <button type="button" class="period-tab-btn" data-period-mode="year" onclick="setReportPeriodMode('year')">年</button>
+              <button type="button" class="period-tab-btn active" data-period-mode="month" onclick="setReportPeriodMode('month')">月</button>
+              <button type="button" class="period-tab-btn" data-period-mode="week" onclick="setReportPeriodMode('week')">周</button>
+            </div>
+            <div class="month-nav-group">
+              <button class="month-arrow-btn no-print" onclick="changeReportPeriod(-1)" aria-label="上一期">&lt;</button>
+              <span class="current-month-label tabular-nums detail-period-sync-label">2026年11月</span>
+              <button class="month-arrow-btn no-print" onclick="changeReportPeriod(1)" aria-label="下一期">&gt;</button>
+            </div>
+          </div>
           <!-- 一句式规则体检结论（点开看改善建议） -->
           <details class="health-verdict-box" id="healthVerdictBox">
             <summary class="health-verdict-summary">
@@ -1387,15 +1399,15 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=96"></script>
-  <script src="ui-home.js?v=96"></script>
-  <script src="ui-report.js?v=96"></script>
-  <script src="ui-modals.js?v=96"></script>
-  <script type="module" src="cloud.js?v=96"></script>
+  <script src="finance.js?v=99"></script>
+  <script src="ui-home.js?v=99"></script>
+  <script src="ui-report.js?v=99"></script>
+  <script src="ui-modals.js?v=99"></script>
+  <script type="module" src="cloud.js?v=99"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=96').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=99').catch(function () {});
       });
     }
   </script>

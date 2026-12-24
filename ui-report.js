@@ -116,6 +116,10 @@ function confirmExportReportToPDF() {
 function renderDetailView() {
   const bounds = getReportPeriodBounds();
   document.getElementById('detailMonthLabel').textContent = bounds.label;
+  document.querySelectorAll('.detail-period-sync-label').forEach(el => { el.textContent = bounds.label; });
+  document.querySelectorAll('.in-pane-period-bar .period-tab-btn[data-period-mode]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.periodMode === bounds.mode);
+  });
   const ovTitleEl = document.getElementById('detailOverviewTitle');
   if (ovTitleEl) ovTitleEl.textContent = '资产配置与账户';
   const endpointHintEl = document.getElementById('detailEndpointHint');
@@ -264,7 +268,6 @@ function renderDetailView() {
             <div class="acc-clean-left">
               <div class="acc-clean-name-line">
                 <span class="acc-clean-name">${escapeHtml(acc.name)}</span>
-                <button type="button" class="acc-clean-action no-print" onclick="openInvestModal('${acc.id}')">更新现值</button>
               </div>
               <div class="acc-clean-sub tabular-nums">本金 ${formatMoney(cost)}${sharePctStr ? ` · 占 ${sharePctStr}` : ''}</div>
             </div>
@@ -1259,8 +1262,8 @@ function formatCompactAxisNum(num) {
   return `${sign}${abs.toFixed(0)}`;
 }
 
-let netTrendScope = '6';
-let cfTrendScope = '6';
+let netTrendScope = 'month';
+let cfTrendScope = 'month';
 
 function setTrendChartScope(kind, scope) {
   if (kind === 'net') {
@@ -1278,19 +1281,25 @@ function setTrendChartScope(kind, scope) {
 }
 
 function resolveTrendSeriesForScope(bounds, scope) {
+  // 完全独立于顶部周期（年/月/周）：各自固定按自身按钮所选粒度计算近6期
   if (scope === 'year') {
     return {
-      series: computeWealthTrendSeries({ ...bounds, mode: 'year' }, 6),
+      series: computeWealthTrendSeries({ mode: 'year' }, 6),
       unitWord: '年',
       countLabel: '近6年'
     };
   }
-  const count = scope === '12' ? 12 : 6;
-  const unitWord = bounds.mode === 'year' ? '年' : (bounds.mode === 'week' ? '周' : '月');
+  if (scope === 'week') {
+    return {
+      series: computeWealthTrendSeries({ mode: 'week' }, 6),
+      unitWord: '周',
+      countLabel: '近6周'
+    };
+  }
   return {
-    series: computeWealthTrendSeries(bounds, count),
-    unitWord,
-    countLabel: `近${count}${unitWord}`
+    series: computeWealthTrendSeries({ mode: 'month' }, 6),
+    unitWord: '月',
+    countLabel: '近6月'
   };
 }
 
@@ -1308,6 +1317,12 @@ function renderWealthAndCashflowTrends(bounds) {
 
   if (!netHost || !cfHost || netSeries.length === 0 || cfSeries.length === 0) return;
 
+  document.querySelectorAll('.trend-seg-btn[data-kind="net"]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.scope === netTrendScope);
+  });
+  document.querySelectorAll('.trend-seg-btn[data-kind="cf"]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.scope === cfTrendScope);
+  });
   if (titleEl) {
     titleEl.textContent = `净资产走势与收支对比`;
   }
@@ -1320,7 +1335,7 @@ function renderWealthAndCashflowTrends(bounds) {
   }
 
   const W = 340, H = 165;
-  const padL = 42, padR = 12, padT = 22, padB = 26;
+  const padL = 50, padR = 14, padT = 24, padB = 26;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
@@ -1363,7 +1378,7 @@ function renderWealthAndCashflowTrends(bounds) {
     const fillDot = isCurrent ? 'var(--google-yellow)' : 'var(--google-green)';
     return `
       <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rDot}" fill="${fillDot}" stroke="var(--bg-card)" stroke-width="1.5" />
-      ${showVal ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" text-anchor="middle" fill="${isCurrent ? 'var(--gold-accent-text)' : 'var(--text-primary)'}" font-size="${netDense ? '7.5' : '8.5'}" font-weight="${isCurrent ? '800' : '600'}">${formatCompactAxisNum(p.item.netWorth)}</text>` : ''}
+      ${showVal ? `<text x="${(i === 0 ? p.x + 2 : p.x).toFixed(1)}" y="${(p.y - 8).toFixed(1)}" text-anchor="${i === 0 ? 'start' : (isCurrent ? 'end' : 'middle')}" fill="${isCurrent ? 'var(--gold-accent-text)' : 'var(--text-primary)'}" font-size="${netDense ? '7.5' : '8.5'}" font-weight="${isCurrent ? '800' : '600'}">${formatCompactAxisNum(p.item.netWorth)}</text>` : ''}
       ${showLbl ? `<text x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${isCurrent ? 'var(--asset-green)' : 'var(--text-secondary)'}" font-size="${netDense ? '8' : '9.5'}" font-weight="${isCurrent ? '700' : '500'}">${escapeHtml(p.item.label)}</text>` : ''}
     `;
   }).join('');
