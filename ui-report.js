@@ -393,7 +393,6 @@ function renderDetailView() {
   if (snap.totalDebt === 0) setHealthPill('healthPillDebt', '无债', 'is-good');
   else if (snap.debtRatio <= 35) setHealthPill('healthPillDebt', '可控', 'is-warn');
   else setHealthPill('healthPillDebt', '偏高', 'is-risk');
-  renderHealthVerdict(metrics, prevMetrics, snap, prevSnap, health, bounds);
 
   document.getElementById('detailTotalInflowBadge').textContent = `周期总流入: +${formatMoney(metrics.totalNewInflow)}`;
   renderFundSourcesDonut(metrics, snap);
@@ -401,8 +400,11 @@ function renderDetailView() {
   const prevBounds = getPreviousPeriodBounds(bounds);
   const prevMetrics = computePeriodMetrics(prevBounds.startStr, prevBounds.endStr);
 
+  renderHealthVerdict(metrics, prevMetrics, snap, prevSnap, health, bounds);
+
   document.getElementById('detailTotalExpenseBadge').textContent = `总支出: ${formatMoney(metrics.totalExpense)}`;
   document.getElementById('donutCenterTotal').textContent = formatMoney(metrics.totalExpense);
+  if (typeof closeReportCatDrilldown === 'function') { closeReportCatDrilldown('expense'); closeReportCatDrilldown('inflow'); }
   renderExpenseDonutChart(metrics, prevMetrics);
   renderMomTopChanges(metrics, prevMetrics);
   renderEssDisSplitCard(metrics, bounds);

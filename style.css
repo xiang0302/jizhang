@@ -2603,7 +2603,7 @@ button:active { transform: scale(0.96); }
   padding: 2px;
   border-radius: 999px;
   background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-color);
 }
 .trend-seg-btn {
   border: none;
@@ -2654,7 +2654,7 @@ button:active { transform: scale(0.96); }
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-color);
 }
 .cat-drilldown-head {
   display: flex;
@@ -2723,7 +2723,7 @@ button:active { transform: scale(0.96); }
 }
 .mom-top-col {
   background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 10px;
 }
@@ -2813,7 +2813,7 @@ button:active { transform: scale(0.96); }
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-color);
 }
 .ess-sim-main {
   font-size: 12.5px;
@@ -2839,7 +2839,7 @@ button:active { transform: scale(0.96); }
   margin-bottom: 12px;
   border-radius: 14px;
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-color);
   overflow: hidden;
 }
 .health-verdict-summary {
@@ -2887,7 +2887,7 @@ button:active { transform: scale(0.96); }
 }
 .health-verdict-tips {
   padding: 0 13px 12px 13px;
-  border-top: 1px dashed var(--border-subtle);
+  border-top: 1px dashed var(--border-color);
   display: flex;
   flex-direction: column;
   gap: 5px;
