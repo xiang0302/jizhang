@@ -1065,7 +1065,7 @@ function computeFinancialHealthMetrics(snap, metrics, bounds) {
     ? Number((snap.liquidCash / avgMonthlyEssential).toFixed(1))
     : null;
 
-  let runwayStatus = '待积累基础开支数据';
+  let runwayStatus = '待积累基础支出数据';
   let runwayColor = 'var(--text-secondary)';
   if (runwayMonths !== null) {
     if (runwayMonths >= 6) {

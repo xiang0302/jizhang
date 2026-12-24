@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=106" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=106" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=106" />
+  <link rel="manifest" href="manifest.json?v=108" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=108" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=108" />
   <script>
     (function () {
       try {
@@ -25,7 +25,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=106" />
+  <link rel="stylesheet" href="style.css?v=108" />
 </head>
 <body>
 
@@ -356,7 +356,7 @@
               </div>
               <div class="trend-panel-box">
                 <div class="trend-panel-head">
-                  <span class="trend-panel-title">进账 vs 花销</span>
+                  <span class="trend-panel-title">进账 vs 支出</span>
                   <div class="trend-mini-seg" role="group" aria-label="收支对比周期">
                     <button type="button" class="trend-seg-btn" data-kind="cf" data-scope="week" onclick="setTrendChartScope('cf','week')">周</button>
                     <button type="button" class="trend-seg-btn active" data-kind="cf" data-scope="month" onclick="setTrendChartScope('cf','month')">月</button>
@@ -385,25 +385,25 @@
               <button class="month-arrow-btn no-print" onclick="changeReportPeriod(1)" aria-label="下一期">&gt;</button>
             </div>
           </div>
-          <!-- 合并环图：花销占比 / 进账来源 一键切换 -->
+          <!-- 合并环图：支出占比 / 进账来源 一键切换 -->
           <div class="detail-card" id="mergedDonutCard">
             <div class="detail-card-title" style="margin-bottom: 12px;">
               <div class="inline-seg-toggle">
-                <button type="button" class="inline-seg-btn active" id="chartToggleExpense" onclick="setCashflowDonutTab('expense')">花销占比</button>
+                <button type="button" class="inline-seg-btn active" id="chartToggleExpense" onclick="setCashflowDonutTab('expense')">支出占比</button>
                 <button type="button" class="inline-seg-btn" id="chartToggleInflow" onclick="setCashflowDonutTab('inflow')">进账来源</button>
               </div>
               <span class="tabular-nums" style="font-size: 12.5px; color: var(--text-secondary);" id="detailTotalExpenseBadge">总支出: 0.00</span>
               <span class="tabular-nums inflow-pill-badge hidden" id="detailTotalInflowBadge">周期总流入: +0.00</span>
             </div>
 
-            <!-- 环图子面板 A：花销占比 -->
+            <!-- 环图子面板 A：支出占比 -->
             <div id="donutPaneExpense">
               <div id="expenseInsightsStrip" class="expense-insights-grid tabular-nums"></div>
               <div class="chart-layout">
                 <div class="donut-wrapper">
                   <svg id="expenseDonutSvg" width="170" height="170" viewBox="0 0 170 170"></svg>
                   <div class="donut-center-text tabular-nums">
-                    <span style="font-size: 11px; color: var(--text-muted);" id="donutCenterLabel">周期总花销</span>
+                    <span style="font-size: 11px; color: var(--text-muted);" id="donutCenterLabel">周期总支出</span>
                     <strong style="font-size: 16px; color: var(--text-primary);" id="donutCenterTotal">0.00</strong>
                   </div>
                 </div>
@@ -453,7 +453,7 @@
               </div>
               <div class="cf-rhythm-divider"></div>
               <div class="cf-rhythm-cell">
-                <div class="cf-rhythm-label" id="cfRhythmLabel2">日均花销</div>
+                <div class="cf-rhythm-label" id="cfRhythmLabel2">日均支出</div>
                 <div class="cf-rhythm-val" style="color: var(--gold-accent-text);" id="cfDailyExpense">0.00</div>
                 <div class="cf-rhythm-sub" id="cfAvgExpenseHint"></div>
               </div>
@@ -609,7 +609,7 @@
         </div>
         <div class="detail-hero-subdiv"></div>
         <div class="detail-hero-subcell">
-          <span class="detail-hero-sublabel">本期花销</span>
+          <span class="detail-hero-sublabel">本期支出</span>
           <strong class="detail-hero-subval" style="color: var(--gold-accent-text);" id="ledgerPageExpenseVal">0.00</strong>
         </div>
         <div class="detail-hero-subdiv"></div>
@@ -1399,15 +1399,15 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=106"></script>
-  <script src="ui-home.js?v=106"></script>
-  <script src="ui-report.js?v=106"></script>
-  <script src="ui-modals.js?v=106"></script>
-  <script type="module" src="cloud.js?v=106"></script>
+  <script src="finance.js?v=108"></script>
+  <script src="ui-home.js?v=108"></script>
+  <script src="ui-report.js?v=108"></script>
+  <script src="ui-modals.js?v=108"></script>
+  <script type="module" src="cloud.js?v=108"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=106').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=108').catch(function () {});
       });
     }
   </script>

@@ -1070,11 +1070,11 @@ function buildPrintFinancialStatement(targetBounds = null) {
           </tr>
           <tr>
             <td><strong>三、${bounds.reportTitlePrefix}收支净结余</strong></td>
-            <td>总收入 - 总支出（内部存入与还债不计入日常花销）</td>
+            <td>总收入 - 总支出（内部存入与还债不计入日常支出）</td>
             <td class="num">${metrics.netProfit >= 0 ? '+' : ''}${formatMoney(metrics.netProfit)}</td>
           </tr>
           <tr>
-            <td><strong>四、扣除维持性开支后可用现金</strong></td>
+            <td><strong>四、扣除维持性支出后可用现金</strong></td>
             <td>总收入 - 维持性支出（衡量真实自由支配能力）</td>
             <td class="num">${metrics.freeCashAfterEssential >= 0 ? '+' : ''}${formatMoney(metrics.freeCashAfterEssential)}</td>
           </tr>
@@ -1143,7 +1143,7 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
                <span>${escapeHtml(topItem.name)}</span>
                <span style="color: var(--gold-accent-text);">${formatMoney(topItem.amount)}</span>
              </div>
-             <div class="insight-mini-sub">占总支出 ${total > 0 ? ((topItem.amount / total) * 100).toFixed(1) : '0.0'}% · ${topItem.subType === 'discretionary' ? '非必要消费' : '维持性开支'}</div>
+             <div class="insight-mini-sub">占总支出 ${total > 0 ? ((topItem.amount / total) * 100).toFixed(1) : '0.0'}% · ${topItem.subType === 'discretionary' ? '非必要消费' : '维持性支出'}</div>
            </div>`
         : `<div class="insight-mini-card">
              <div class="insight-mini-kicker">本期最大支出项</div>
@@ -1415,7 +1415,7 @@ function renderWealthAndCashflowTrends(bounds) {
     <div id="netFloatTooltip" class="trend-float-tooltip hidden tabular-nums"></div>
   `;
 
-  // --- 进账 vs 花销柱状图 ---
+  // --- 进账 vs 支出柱状图 ---
   const maxCf = Math.max(...cfSeries.map(s => Math.max(s.inflow, s.expense)), 100);
   const slotW = plotW / cfSeries.length;
   const barW = Math.min(11, Math.max(3.5, slotW * 0.28));
@@ -1795,7 +1795,7 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
     const mNet = metrics.totalWealthCreated / monthsDivisor;
 
     if (lbl1) lbl1.textContent = '月均进账';
-    if (lbl2) lbl2.textContent = '月均花销';
+    if (lbl2) lbl2.textContent = '月均支出';
     if (lbl3) lbl3.textContent = '月均留存';
     if (dailyInEl) {
       dailyInEl.textContent = `+${formatMoney(mIn)}/月`;
@@ -1813,8 +1813,8 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
     if (avgExEl) avgExEl.textContent = `全年 ${formatMoney(metrics.totalExpense)}`;
     if (daysEl) daysEl.textContent = `按 ${monthsDivisor} 个月折算`;
   } else if (bounds.mode === 'week') {
-    if (lbl1) lbl1.textContent = '本周花销';
-    if (lbl2) lbl2.textContent = '日均花销';
+    if (lbl1) lbl1.textContent = '本周支出';
+    if (lbl2) lbl2.textContent = '日均支出';
     if (lbl3) lbl3.textContent = '本周进账';
     if (dailyInEl) {
       dailyInEl.textContent = formatMoney(metrics.totalExpense);
@@ -1833,7 +1833,7 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
     if (daysEl) daysEl.textContent = metrics.totalNewInflow > 0 ? '本周有入账' : '本周无入账';
   } else {
     if (lbl1) lbl1.textContent = '日均进账';
-    if (lbl2) lbl2.textContent = '日均花销';
+    if (lbl2) lbl2.textContent = '日均支出';
     if (lbl3) lbl3.textContent = '日均留存';
     if (dailyInEl) {
       dailyInEl.textContent = `+${formatMoney(metrics.dailyInflow)}/天`;
@@ -1896,8 +1896,8 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
   const expenseRows = [
     {
       key: 'essential',
-      title: '必要开支 (刚需)',
-      note: `占总进账 ${essInflowPct}% · 维持日常生活的基本花销`,
+      title: '必要支出 (刚需)',
+      note: `占总进账 ${essInflowPct}% · 维持日常生活的基本支出`,
       valText: `-${formatMoney(metrics.essentialExpense)}`,
       valColor: 'var(--essential-slate)',
       deltaHtml: formatMomDeltaHtml(metrics.essentialExpense, prevMetrics.essentialExpense, false),
@@ -1907,7 +1907,7 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
     {
       key: 'discretionary',
       title: '非必要消费 (弹性)',
-      note: `占总花销 ${metrics.discretionaryExpenseRatio}% · 娱乐、购物等可省开支`,
+      note: `占总支出 ${metrics.discretionaryExpenseRatio}% · 娱乐、购物等可省支出`,
       valText: `-${formatMoney(metrics.discretionaryExpense)}`,
       valColor: 'var(--discretionary-amber)',
       deltaHtml: formatMomDeltaHtml(metrics.discretionaryExpense, prevMetrics.discretionaryExpense, false),
@@ -1937,8 +1937,8 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
       rows: [
         {
           key: null,
-          title: '扣除必要开支后余额',
-          note: '日常收入 - 必要开支（真正能自由支配的空间）',
+          title: '扣除必要支出后余额',
+          note: '日常收入 - 必要支出（真正能自由支配的空间）',
           valText: `${metrics.freeCashAfterEssential >= 0 ? '+' : ''}${formatMoney(metrics.freeCashAfterEssential)}`,
           valColor: metrics.freeCashAfterEssential >= 0 ? 'var(--brand-primary)' : 'var(--debt-red)',
           deltaHtml: formatMomDeltaHtml(metrics.freeCashAfterEssential, prevMetrics.freeCashAfterEssential, true)
@@ -1946,11 +1946,19 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
         {
           key: null,
           title: '本期实际结余',
-          note: `总进账 - 总花销${metrics.totalRepay > 0 ? ' - 还债' : ''}（近3期均值 ${formatMoney(avg3.avgNetDelta)}）`,
+          note: `总进账 - 总支出${metrics.totalRepay > 0 ? ' - 还债' : ''}（近3期均值 ${formatMoney(avg3.avgNetDelta)}）`,
           valText: `${metrics.freeCashFlow >= 0 ? '+' : ''}${formatMoney(metrics.freeCashFlow)}`,
           valColor: metrics.freeCashFlow >= 0 ? 'var(--asset-green)' : 'var(--debt-red)',
           deltaHtml: formatMomDeltaHtml(metrics.freeCashFlow, prevMetrics.freeCashFlow, true),
           highlightRow: true
+        },
+        {
+          key: null,
+          title: '日常收入净结余',
+          note: '日常收入 - 总支出（不含外部存入）',
+          valText: `${metrics.netProfit >= 0 ? '+' : ''}${formatMoney(metrics.netProfit)}`,
+          valColor: metrics.netProfit >= 0 ? 'var(--asset-green)' : 'var(--debt-red)',
+          deltaHtml: formatMomDeltaHtml(metrics.netProfit, prevMetrics.netProfit, true)
         },
         {
           key: 'deposit',
@@ -2265,7 +2273,7 @@ function renderEssDisSplitCard(metrics, bounds) {
       ${dis > 0
         ? `<div class="ess-sim-main">如果少花 <strong>30%</strong> 弹性支出，本期可多存 <strong class="text-asset">+${formatMoney(save30)}</strong></div>
            <div class="ess-sim-sub"><span>${equivText}</span>${rateShiftHtml}</div>`
-        : `<div class="ess-sim-main">本期弹性支出为 0，全部为刚性必要开支。</div>`}
+        : `<div class="ess-sim-main">本期弹性支出为 0，全部为刚性必要支出。</div>`}
     </div>
   `;
 }
