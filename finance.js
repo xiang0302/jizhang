@@ -241,10 +241,6 @@ function isLockedPoolAccount(accOrName) {
   return LIQUID_EXCLUDE_KEYWORDS.some(k => lower.includes(k));
 }
 
-function isNonLiquidAccountName(name) {
-  return isLockedPoolAccount(name);
-}
-
 function hasInvestValuation(acc) {
   if (!acc || typeof acc !== 'object') return false;
   if (Array.isArray(acc.valuationHistory) && acc.valuationHistory.some(h => h && h.date && isFinite(Number(h.value)))) {

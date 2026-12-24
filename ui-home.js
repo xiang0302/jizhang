@@ -75,7 +75,7 @@ function applyHomeLayoutMode(mode) {
   currentHomeLayoutMode = valid;
   const listEl = document.getElementById('categoriesList');
   if (listEl) {
-    listEl.classList.remove('layout-bento', 'layout-milestone', 'layout-hybrid', 'layout-grid', 'layout-grid3', 'layout-list');
+    listEl.classList.remove('layout-bento', 'layout-milestone', 'layout-hybrid', 'layout-grid', 'layout-grid3');
     listEl.classList.add('layout-' + valid);
   }
   const labelEl = document.getElementById('layoutModeLabel');
@@ -171,9 +171,7 @@ function bindHomeCardLongPressDrag() {
       let cardName = '项目';
       const nameEl = card.querySelector('.category-name');
       if (nameEl) {
-        const tmpName = nameEl.cloneNode(true);
-        tmpName.querySelectorAll('.milestone-rank-chip').forEach(el => el.remove());
-        cardName = tmpName.textContent.trim() || '项目';
+        cardName = nameEl.textContent.trim() || '项目';
       }
       showDragStatusBanner(`拖动中：「${cardName}」 · 拖到目标卡片上松手`);
 
@@ -415,7 +413,7 @@ function renderAll() {
 }
 
 
-function switchView(viewName, focusSection = null) {
+function switchView(viewName) {
   currentView = viewName;
   const homeEl = document.getElementById('homeView');
   const detailEl = document.getElementById('detailView');

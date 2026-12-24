@@ -1535,11 +1535,6 @@ function promptClearAllData() {
   );
 }
 
-/* ==========================================================================
-   通用弹窗控制与辅助工具
-   ========================================================================== */
-
-let fabActiveKind = 'expense';
 const FAB_LAST_CAT_KEY = 'zhijian_fab_last_cat_v1';
 
 function getDateOffsetISO(daysOffset) {
@@ -1605,7 +1600,6 @@ function openFabQuickModal() {
 }
 
 function selectFabKind(kind, preferredCatId = null) {
-  fabActiveKind = kind;
   const kindMap = {
     expense: { id: 'fabKindExpense', cls: 'active-red' },
     income: { id: 'fabKindIncome', cls: 'active-green' },

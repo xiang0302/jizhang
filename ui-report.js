@@ -1182,10 +1182,6 @@ function renderExpenseDonutChart(metrics, prevMetrics = null) {
   breakdownEl.innerHTML = html;
 }
 
-/* ==========================================================================
-   交互逻辑：账户添加、起始金额设置、删除确认、互转与投资账户管理
-   ========================================================================== */
-
 function formatCompactAxisNum(num) {
   const n = Number(num) || 0;
   const abs = Math.abs(n);
@@ -1618,13 +1614,8 @@ function renderRichCashflowSection(metrics, prevMetrics, bounds) {
 /* ==========================================================================
    v39：资产详情页三段式 Tab (资产 / 收支 / 体检) & 合并环图切换
    ========================================================================== */
-let currentDetailTab = 'assets';
-let currentCashflowDonutTab = 'expense';
-
 function setDetailTab(tabKey) {
   const valid = ['assets', 'cashflow', 'health'].includes(tabKey) ? tabKey : 'assets';
-  currentDetailTab = valid;
-
   const map = {
     assets: { btn: 'detailTabBtnAssets', pane: 'detailPaneAssets' },
     cashflow: { btn: 'detailTabBtnCashflow', pane: 'detailPaneCashflow' },
@@ -1641,8 +1632,6 @@ function setDetailTab(tabKey) {
 
 function setCashflowDonutTab(mode) {
   const valid = mode === 'inflow' ? 'inflow' : 'expense';
-  currentCashflowDonutTab = valid;
-
   const btnExp = document.getElementById('chartToggleExpense');
   const btnInf = document.getElementById('chartToggleInflow');
   const paneExp = document.getElementById('donutPaneExpense');
@@ -1658,7 +1647,3 @@ function setCashflowDonutTab(mode) {
   if (badgeInf) badgeInf.classList.toggle('hidden', valid !== 'inflow');
 }
 
-
-/* ==========================================================================
-   第 1 步新增：悬浮球极速记账（直接选类别 + 输金额 + 快捷日期 + 撤销）
-   ========================================================================== */
