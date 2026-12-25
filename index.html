@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=109" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=109" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=109" />
+  <link rel="manifest" href="manifest.json?v=112" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=112" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=112" />
   <script>
     (function () {
       try {
@@ -25,7 +25,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=109" />
+  <link rel="stylesheet" href="style.css?v=112" />
 </head>
 <body>
 
@@ -680,26 +680,11 @@
   <!-- 右下角极速记账悬浮球 (点击展开 5 颗子悬浮球：支出、收入、存入、互转、还债) -->
   <div id="bottomMainDock" class="bottom-glass-dock dock-fab-only no-print">
     <div id="fabDialMenu" class="fab-dial-menu" aria-label="选择记账类型" aria-hidden="true">
-      <button type="button" class="fab-dial-item" data-kind="repay" onclick="selectFabDialAction('repay')">
-        <span class="fab-dial-label">还债</span>
-        <span class="fab-dial-orb orb-repay">还</span>
-      </button>
-      <button type="button" class="fab-dial-item" data-kind="transfer" onclick="selectFabDialAction('transfer')">
-        <span class="fab-dial-label">互转</span>
-        <span class="fab-dial-orb orb-transfer">⇄</span>
-      </button>
-      <button type="button" class="fab-dial-item" data-kind="deposit" onclick="selectFabDialAction('deposit')">
-        <span class="fab-dial-label">存入</span>
-        <span class="fab-dial-orb orb-deposit">存</span>
-      </button>
-      <button type="button" class="fab-dial-item" data-kind="income" onclick="selectFabDialAction('income')">
-        <span class="fab-dial-label">收入</span>
-        <span class="fab-dial-orb orb-income">收</span>
-      </button>
-      <button type="button" class="fab-dial-item" data-kind="expense" onclick="selectFabDialAction('expense')">
-        <span class="fab-dial-label">支出</span>
-        <span class="fab-dial-orb orb-expense">支</span>
-      </button>
+      <button type="button" class="fab-dial-item fab-dial-pill orb-repay" data-kind="repay" onclick="selectFabDialAction('repay')">还债</button>
+      <button type="button" class="fab-dial-item fab-dial-pill orb-transfer" data-kind="transfer" onclick="selectFabDialAction('transfer')">互转</button>
+      <button type="button" class="fab-dial-item fab-dial-pill orb-deposit" data-kind="deposit" onclick="selectFabDialAction('deposit')">存入</button>
+      <button type="button" class="fab-dial-item fab-dial-pill orb-income" data-kind="income" onclick="selectFabDialAction('income')">收入</button>
+      <button type="button" class="fab-dial-item fab-dial-pill orb-expense" data-kind="expense" onclick="selectFabDialAction('expense')">支出</button>
     </div>
     <button type="button" class="quick-fab-btn" id="quickFabBtn" onclick="toggleFabSpeedDial()" title="记一笔" aria-label="记一笔" aria-expanded="false">
       <svg class="quick-fab-plus" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -1209,7 +1194,10 @@
 
         <div class="form-group">
           <label class="form-label">备注 (选填)</label>
-          <input type="text" id="qrNoteInput" class="form-control" placeholder="添加备注信息..." />
+          <div class="note-input-wrap">
+            <input type="text" id="qrNoteInput" class="form-control" placeholder="添加备注信息..." oninput="syncNoteClearBtn('qr')" />
+            <button type="button" id="qrNoteClearBtn" class="note-clear-btn hidden" onclick="clearNoteInput('qr')" aria-label="清空备注">&times;</button>
+          </div>
           <div id="qrQuickNotes" class="quick-fill-row quick-note-row hidden"></div>
         </div>
 
@@ -1395,19 +1383,11 @@
   <div id="fabQuickModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event, 'fabQuickModal')">
     <div class="modal-panel fab-modal-panel">
       <div class="modal-header" style="margin-bottom: 12px;">
-        <h3 class="modal-title">极速记一笔</h3>
+        <h3 class="modal-title" id="fabModalTitle">记一笔</h3>
         <button type="button" class="modal-close" onclick="closeModal('fabQuickModal')">&times;</button>
       </div>
 
       <form id="fabQuickForm" onsubmit="submitFabQuickForm(event, false)">
-        <!-- 大类胶囊切换 -->
-        <div class="fab-kind-tabs fab-kind-tabs-5" role="tablist">
-          <button type="button" class="fab-kind-btn active-red" id="fabKindExpense" onclick="selectFabKind('expense')">支出</button>
-          <button type="button" class="fab-kind-btn" id="fabKindIncome" onclick="selectFabKind('income')">收入</button>
-          <button type="button" class="fab-kind-btn" id="fabKindDeposit" onclick="selectFabKind('deposit')">存入</button>
-          <button type="button" class="fab-kind-btn" id="fabKindRepay" onclick="selectFabKind('repay')">还债</button>
-          <button type="button" class="fab-kind-btn" onclick="switchFabToTransfer()">互转</button>
-        </div>
 
         <!-- 金额输入（点击弹出内置简易算术键盘，不弹系统键盘遮挡） -->
         <div class="form-group" style="margin-bottom: 10px;">
@@ -1452,7 +1432,10 @@
             <label class="form-label" id="fabFromAccountLabel" style="font-size: 11.5px; margin-bottom: 4px;">扣款来源账户</label>
             <select id="fabFromAccountSelect" class="form-control" style="padding: 9px 12px; font-size: 13.5px;"></select>
           </div>
-          <input type="text" id="fabNoteInput" class="form-control" style="padding: 9px 12px; font-size: 13.5px;" placeholder="备注 (选填)" />
+          <div class="note-input-wrap">
+            <input type="text" id="fabNoteInput" class="form-control" style="padding: 9px 36px 9px 12px; font-size: 13.5px;" placeholder="备注 (选填)" oninput="syncNoteClearBtn('fab')" />
+            <button type="button" id="fabNoteClearBtn" class="note-clear-btn hidden" onclick="clearNoteInput('fab')" aria-label="清空备注">&times;</button>
+          </div>
           <div id="fabQuickNotes" class="quick-fill-row quick-note-row hidden"></div>
         </div>
 
@@ -1485,15 +1468,15 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=109"></script>
-  <script src="ui-home.js?v=109"></script>
-  <script src="ui-report.js?v=109"></script>
-  <script src="ui-modals.js?v=109"></script>
-  <script type="module" src="cloud.js?v=109"></script>
+  <script src="finance.js?v=112"></script>
+  <script src="ui-home.js?v=112"></script>
+  <script src="ui-report.js?v=112"></script>
+  <script src="ui-modals.js?v=112"></script>
+  <script type="module" src="cloud.js?v=112"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=109').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=112').catch(function () {});
       });
     }
   </script>

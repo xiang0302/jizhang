@@ -1070,14 +1070,22 @@ button:active { transform: scale(0.96); }
   background: rgba(4, 7, 12, 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  display: none;
+  display: flex;
   align-items: flex-end;
   justify-content: center;
   z-index: 1000;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease;
 }
 
 @media (min-width: 600px) { .modal-backdrop { align-items: center; padding: 20px; } }
-.modal-backdrop.open { display: flex; animation: fadeIn 0.16s ease; }
+.modal-backdrop.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
 
 .modal-panel {
   background: var(--modal-bg);
@@ -1086,17 +1094,70 @@ button:active { transform: scale(0.96); }
   width: 100%;
   max-width: 480px;
   border-radius: 24px 24px 0 0;
-  padding: 22px 20px 28px;
+  padding: 10px 20px 28px;
   max-height: 90vh;
   overflow-y: auto;
-  animation: slideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  transform: translate3d(0, 100%, 0);
+  opacity: 0.92;
+  transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+  will-change: transform, opacity;
 }
 
-@media (min-width: 600px) { .modal-panel { border-radius: 24px; padding: 24px; } }
+.modal-backdrop.open .modal-panel {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  transition: transform 0.34s cubic-bezier(0.22, 1.08, 0.36, 1), opacity 0.22s ease;
+}
+
+.modal-panel.is-dragging,
+.modal-backdrop.is-dragging {
+  transition: none !important;
+}
+
+@media (min-width: 600px) {
+  .modal-panel {
+    border-radius: 24px;
+    padding: 24px;
+    transform: translate3d(0, 18px, 0) scale(0.96);
+    opacity: 0;
+  }
+  .modal-backdrop.open .modal-panel {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+    transition: transform 0.28s cubic-bezier(0.22, 1.06, 0.36, 1), opacity 0.22s ease;
+  }
+}
+
+.modal-sheet-grabber {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  margin: 2px auto 12px;
+  opacity: 0.72;
+  flex-shrink: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+@media (min-width: 600px) {
+  .modal-sheet-grabber { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal-panel,
+  .modal-backdrop.open .modal-panel {
+    transition-duration: 0.01ms !important;
+  }
+}
 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
 .modal-title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
 .modal-close { width: 32px; height: 32px; border-radius: 50%; background: var(--bg-subtle); color: var(--text-secondary); display: inline-flex; align-items: center; justify-content: center; font-size: 18px; }
 .modal-close:hover { background: var(--bg-high); color: var(--text-primary); }
+.modal-close:active { transform: scale(0.9); }
 .modal-footer { display: flex; gap: 10px; margin-top: 20px; }
 .modal-footer .btn { flex: 1; }
 
@@ -1405,8 +1466,9 @@ button:active { transform: scale(0.96); }
 }
 
 .fab-modal-panel {
-  padding-top: 18px;
+  padding-top: 10px;
 }
+@media (min-width: 600px) { .fab-modal-panel { padding-top: 24px; } }
 
 .fab-kind-tabs {
   display: grid;
@@ -3196,7 +3258,7 @@ button:active { transform: scale(0.96); }
   align-items: flex-end;
   gap: 10px;
   pointer-events: none;
-  margin-right: 4px;
+  margin-right: 0;
 }
 .fab-dial-menu.is-open {
   pointer-events: auto;
@@ -3205,12 +3267,18 @@ button:active { transform: scale(0.96); }
 .fab-dial-item {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 0;
-  background: none;
+  justify-content: center;
+  min-width: 68px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
   border: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.32);
   opacity: 0;
-  transform: translateY(14px) scale(0.75);
+  transform: translateY(14px) scale(0.8);
   transition: transform 0.22s cubic-bezier(0.22, 1.15, 0.36, 1), opacity 0.18s ease;
   pointer-events: none;
 }
@@ -3224,40 +3292,25 @@ button:active { transform: scale(0.96); }
 .fab-dial-menu.is-open .fab-dial-item:nth-child(3) { transition-delay: 56ms; }
 .fab-dial-menu.is-open .fab-dial-item:nth-child(2) { transition-delay: 84ms; }
 .fab-dial-menu.is-open .fab-dial-item:nth-child(1) { transition-delay: 112ms; }
-
-.fab-dial-label {
-  font-size: 12.5px;
-  font-weight: 700;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: var(--bg-card);
-  color: var(--text-primary);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
-  white-space: nowrap;
-}
-.fab-dial-orb {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
-  font-weight: 800;
-  color: #FFFFFF;
-  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.36);
-  border: 1.5px solid rgba(255, 255, 255, 0.45);
-  transition: transform 0.14s ease;
-}
-.fab-dial-item:active .fab-dial-orb {
-  transform: scale(0.9);
+.fab-dial-item:active {
+  transform: scale(0.92);
 }
 .orb-expense { background: #EA4335; }
 .orb-income { background: #34A853; }
 .orb-deposit { background: #4285F4; }
-.orb-transfer { background: #00ACC1; font-size: 17px; }
+.orb-transfer { background: #00ACC1; }
 .orb-repay { background: #8E44AD; }
+
+/* 浅色模式下修正账户与备注区深色背景对比度 */
+:root[data-theme="light"] .fab-account-strip {
+  background: var(--bg-subtle);
+  border-color: var(--border-color);
+}
+:root[data-theme="light"] .fab-account-strip .form-control,
+:root[data-theme="light"] .fab-account-strip select,
+:root[data-theme="light"] .fab-account-strip input {
+  background: #FFFFFF;
+}
 
 /* 内置简易算术键盘 */
 .calc-input-wrap {
@@ -3410,4 +3463,64 @@ button:active { transform: scale(0.96); }
   border-color: var(--google-blue);
   background: var(--brand-container);
   color: var(--brand-on-container);
+}
+
+/* v112: 记一笔功能交互反馈 */
+.note-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.note-input-wrap .form-control {
+  padding-right: 36px;
+}
+.note-clear-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: var(--bg-high);
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.note-clear-btn:active {
+  transform: translateY(-50%) scale(0.88);
+}
+
+@keyframes inputShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.is-shake {
+  animation: inputShake 0.34s ease;
+  border-color: var(--expense-color, #ef4444) !important;
+}
+
+@keyframes saveFlash {
+  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+  100% { box-shadow: 0 0 0 10px rgba(52, 211, 153, 0); }
+}
+.is-saved-flash {
+  animation: saveFlash 0.45s ease-out;
+}
+
+.calc-key:active,
+.fab-date-chip:active,
+.quick-fill-chip:active,
+.fab-cat-pill:active,
+.fab-recent-chip:active {
+  transform: scale(0.94);
 }

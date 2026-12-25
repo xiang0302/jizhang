@@ -1336,18 +1336,158 @@ function toggleModalDeleteBtn(formSelector, show, labelText = '', onClickFn = nu
   }
 }
 
+function resetModalDragState(backdrop) {
+  if (!backdrop) return;
+  backdrop.classList.remove('is-dragging');
+  backdrop.style.opacity = '';
+  const panel = backdrop.querySelector('.modal-panel');
+  if (panel) {
+    panel.classList.remove('is-dragging');
+    panel.style.transform = '';
+    panel.style.opacity = '';
+  }
+}
+
 function openModal(id) {
-  document.getElementById(id).classList.add('open');
+  const backdrop = document.getElementById(id);
+  if (!backdrop) return;
+  resetModalDragState(backdrop);
+  if (typeof fabSpeedDialOpen !== 'undefined' && fabSpeedDialOpen && typeof closeFabSpeedDial === 'function') {
+    closeFabSpeedDial();
+  }
+  backdrop.classList.add('open');
 }
 
 function closeModal(id) {
-  document.getElementById(id).classList.remove('open');
+  const backdrop = document.getElementById(id);
+  if (!backdrop) return;
+  resetModalDragState(backdrop);
+  backdrop.classList.remove('open');
 }
 
 function closeModalOnBackdrop(event, id) {
   if (event.target.id === id) {
     closeModal(id);
   }
+}
+
+let _modalGesturesInitialized = false;
+function initModalGestures() {
+  if (_modalGesturesInitialized) return;
+  _modalGesturesInitialized = true;
+
+  document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+    const panel = backdrop.querySelector('.modal-panel');
+    if (!panel) return;
+
+    if (!panel.querySelector('.modal-sheet-grabber')) {
+      const grabber = document.createElement('div');
+      grabber.className = 'modal-sheet-grabber';
+      grabber.setAttribute('aria-hidden', 'true');
+      panel.insertBefore(grabber, panel.firstChild);
+    }
+
+    let startY = 0;
+    let startX = 0;
+    let startTime = 0;
+    let currentDy = 0;
+    let tracking = false;
+    let dragging = false;
+    let fromHandle = false;
+
+    panel.addEventListener('touchstart', (e) => {
+      if (window.innerWidth >= 600) return;
+      if (!backdrop.classList.contains('open')) return;
+      if (e.touches.length !== 1) return;
+
+      const target = e.target;
+      if (target && target.closest('input, textarea, select, [contenteditable="true"], .calc-keypad')) {
+        return;
+      }
+
+      fromHandle = !!(target && target.closest('.modal-sheet-grabber, .modal-header'));
+      if (!fromHandle && panel.scrollTop > 0) return;
+
+      const t = e.touches[0];
+      startY = t.clientY;
+      startX = t.clientX;
+      startTime = Date.now();
+      currentDy = 0;
+      tracking = true;
+      dragging = false;
+    }, { passive: true });
+
+    panel.addEventListener('touchmove', (e) => {
+      if (!tracking || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dy = t.clientY - startY;
+      const dx = t.clientX - startX;
+
+      if (!dragging) {
+        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
+          tracking = false;
+          return;
+        }
+        if (dy < 0) {
+          if (!fromHandle) {
+            tracking = false;
+            return;
+          }
+          return;
+        }
+        if (dy < 8) return;
+        if (!fromHandle && panel.scrollTop > 0) {
+          tracking = false;
+          return;
+        }
+        dragging = true;
+        panel.classList.add('is-dragging');
+        backdrop.classList.add('is-dragging');
+      }
+
+      if (e.cancelable) e.preventDefault();
+      currentDy = Math.max(0, dy);
+      panel.style.transform = `translate3d(0, ${currentDy}px, 0)`;
+      const fadeSpan = Math.max(window.innerHeight * 0.55, 280);
+      const nextOpacity = Math.max(0.22, 1 - currentDy / fadeSpan);
+      backdrop.style.opacity = nextOpacity.toFixed(3);
+    }, { passive: false });
+
+    const finishDrag = () => {
+      if (!tracking) return;
+      tracking = false;
+      if (!dragging) return;
+      dragging = false;
+
+      const dt = Math.max(Date.now() - startTime, 1);
+      const vy = currentDy / dt;
+      const shouldClose = currentDy > 90 || (currentDy > 40 && vy > 0.45);
+
+      resetModalDragState(backdrop);
+      if (shouldClose && backdrop.id) {
+        closeModal(backdrop.id);
+      }
+      currentDy = 0;
+    };
+
+    panel.addEventListener('touchend', finishDrag, { passive: true });
+    panel.addEventListener('touchcancel', finishDrag, { passive: true });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const openModals = Array.from(document.querySelectorAll('.modal-backdrop.open'));
+    if (openModals.length > 0) {
+      const topModal = openModals[openModals.length - 1];
+      if (topModal && topModal.id) {
+        closeModal(topModal.id);
+        return;
+      }
+    }
+    if (typeof fabSpeedDialOpen !== 'undefined' && fabSpeedDialOpen && typeof closeFabSpeedDial === 'function') {
+      closeFabSpeedDial();
+    }
+  });
 }
 
 function showConfirmModal(title, message, onConfirm) {
@@ -1406,5 +1546,8 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-window.onload = initApp;
+window.onload = function () {
+  initModalGestures();
+  initApp();
+};
 

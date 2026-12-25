@@ -1234,6 +1234,7 @@ function openQuickRecordModal(catId) {
   closeCalcKeypad('qr');
   setQrDateOffset(0);
   document.getElementById('qrNoteInput').value = '';
+  syncNoteClearBtn('qr');
   renderCategoryQuickFills('qr', cat.id);
 
   openModal('quickRecordModal');
@@ -1253,9 +1254,11 @@ function saveQuickRecordForm(e, keepOpen = false) {
 
   if (!amount || amount <= 0) {
     showToast('请输入有效金额');
+    triggerInputShake('qrAmountInput');
     openCalcKeypad('qr');
     return;
   }
+  if (!canAcquireQuickSubmitLock()) return;
 
   let fromAccountId = null;
   if (cat.kind === 'deposit' && cat.sourceMode === 'internal') {
@@ -1306,12 +1309,15 @@ function saveQuickRecordForm(e, keepOpen = false) {
     showToast(`已撤销「${cat.name}」 ${formatMoney(amount)}`);
   };
 
+  triggerTapHaptic(12);
   showToast(`已记录「${cat.name}」 ${formatMoney(amount)}`, undoFn);
 
   if (keepOpen) {
     document.getElementById('qrAmountInput').value = '';
     syncCalcDisplay('qr');
+    triggerSaveFlash('qrAmountInput');
     document.getElementById('qrNoteInput').value = '';
+  syncNoteClearBtn('qr');
     renderCategoryQuickFills('qr', cat.id);
   } else {
     closeCalcKeypad('qr');
@@ -1695,8 +1701,14 @@ function hasCalcOperator(rawExpr) {
 function openCalcKeypad(target) {
   const pad = document.getElementById(target === 'qr' ? 'qrKeypad' : 'fabKeypad');
   const inp = document.getElementById(target === 'qr' ? 'qrAmountInput' : 'fabAmountInput');
+  const wasHidden = pad && pad.classList.contains('hidden');
   if (pad) pad.classList.remove('hidden');
   if (inp) inp.classList.add('is-calc-active');
+  if (wasHidden && pad) {
+    requestAnimationFrame(() => {
+      try { pad.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+    });
+  }
 }
 
 function closeCalcKeypad(target) {
@@ -1779,12 +1791,15 @@ function fillQuickAmount(target, amtStr) {
   if (!inp) return;
   inp.value = String(amtStr);
   syncCalcDisplay(target);
+  triggerTapHaptic(6);
 }
 
 function fillQuickNote(target, noteText) {
   const inp = document.getElementById(target === 'qr' ? 'qrNoteInput' : 'fabNoteInput');
   if (!inp) return;
   inp.value = String(noteText);
+  syncNoteClearBtn(target);
+  triggerTapHaptic(6);
 }
 
 // ============================================================================
@@ -1923,6 +1938,7 @@ function openFabQuickModal(presetKind = null) {
   syncCalcDisplay('fab');
   closeCalcKeypad('fab');
   document.getElementById('fabNoteInput').value = '';
+  syncNoteClearBtn('fab');
   setFabDateOffset(0);
 
   const preferredCat = (lastCat && lastCat.kind === initialKind) ? lastCat.id : null;
@@ -1932,17 +1948,14 @@ function openFabQuickModal(presetKind = null) {
 
 function selectFabKind(kind, preferredCatId = null) {
   fabCurrentKind = kind;
-  const kindMap = {
-    expense: { id: 'fabKindExpense', cls: 'active-red' },
-    income: { id: 'fabKindIncome', cls: 'active-green' },
-    deposit: { id: 'fabKindDeposit', cls: 'active-indigo' },
-    repay: { id: 'fabKindRepay', cls: 'active-indigo' }
+  const titleMap = {
+    expense: '记支出',
+    income: '记收入',
+    deposit: '记存入',
+    repay: '记还债'
   };
-  Object.keys(kindMap).forEach(k => {
-    const btn = document.getElementById(kindMap[k].id);
-    if (!btn) return;
-    btn.className = 'fab-kind-btn' + (k === kind ? ' ' + kindMap[k].cls : '');
-  });
+  const titleEl = document.getElementById('fabModalTitle');
+  if (titleEl) titleEl.textContent = titleMap[kind] || '记一笔';
 
   const list = getSortedCategoriesForKind(kind);
   const pillsHost = document.getElementById('fabCategoryPills');
@@ -2057,9 +2070,11 @@ function submitFabQuickForm(e, keepOpen = false) {
 
   if (!amount || amount <= 0) {
     showToast('请输入有效金额');
+    triggerInputShake('fabAmountInput');
     openCalcKeypad('fab');
     return;
   }
+  if (!canAcquireQuickSubmitLock()) return;
   if (!primaryAccountId) {
     showToast('请选择关联账户');
     return;
@@ -2118,12 +2133,15 @@ function submitFabQuickForm(e, keepOpen = false) {
     showToast(`已撤销「${cat.name}」 ${formatMoney(amount)}`);
   };
 
+  triggerTapHaptic(12);
   showToast(`已记「${cat.name}」 ${formatMoney(amount)}`, undoFn);
 
   if (keepOpen) {
     document.getElementById('fabAmountInput').value = '';
     syncCalcDisplay('fab');
+    triggerSaveFlash('fabAmountInput');
     document.getElementById('fabNoteInput').value = '';
+  syncNoteClearBtn('fab');
     renderCategoryQuickFills('fab', cat.id);
   } else {
     closeCalcKeypad('fab');
@@ -2194,3 +2212,88 @@ function renderEpfHistoryInModal(acc) {
     `;
   }).join('');
 }
+
+let _quickSubmitLockedUntil = 0;
+
+function triggerTapHaptic(ms = 8) {
+  try {
+    if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(ms);
+  } catch (e) {}
+}
+
+function triggerInputShake(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('is-shake');
+  void el.offsetWidth;
+  el.classList.add('is-shake');
+  setTimeout(() => el.classList.remove('is-shake'), 380);
+}
+
+function triggerSaveFlash(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('is-saved-flash');
+  void el.offsetWidth;
+  el.classList.add('is-saved-flash');
+  setTimeout(() => el.classList.remove('is-saved-flash'), 480);
+}
+
+function syncNoteClearBtn(target) {
+  const inp = document.getElementById(target === 'qr' ? 'qrNoteInput' : 'fabNoteInput');
+  const btn = document.getElementById(target === 'qr' ? 'qrNoteClearBtn' : 'fabNoteClearBtn');
+  if (!inp || !btn) return;
+  if ((inp.value || '').length > 0) btn.classList.remove('hidden');
+  else btn.classList.add('hidden');
+}
+
+function clearNoteInput(target) {
+  const inp = document.getElementById(target === 'qr' ? 'qrNoteInput' : 'fabNoteInput');
+  if (!inp) return;
+  inp.value = '';
+  syncNoteClearBtn(target);
+  triggerTapHaptic(6);
+  inp.focus();
+}
+
+function canAcquireQuickSubmitLock() {
+  const now = Date.now();
+  if (now < _quickSubmitLockedUntil) return false;
+  _quickSubmitLockedUntil = now + 350;
+  return true;
+}
+
+document.addEventListener('keydown', (e) => {
+  const fabOpen = document.getElementById('fabQuickModal')?.classList.contains('open');
+  const qrOpen = document.getElementById('quickRecordModal')?.classList.contains('open');
+  if (!fabOpen && !qrOpen) return;
+
+  const active = document.activeElement;
+  if (active && (
+    active.id === 'fabNoteInput' ||
+    active.id === 'qrNoteInput' ||
+    active.tagName === 'SELECT' ||
+    active.type === 'date' ||
+    active.isContentEditable
+  )) {
+    return;
+  }
+
+  const target = fabOpen ? 'fab' : 'qr';
+  if (/^[0-9]$/.test(e.key) || e.key === '+' || e.key === '-' || e.key === '.') {
+    e.preventDefault();
+    openCalcKeypad(target);
+    pressCalcKey(target, e.key);
+  } else if (e.key === 'Backspace') {
+    e.preventDefault();
+    openCalcKeypad(target);
+    pressCalcKey(target, 'BACK');
+  } else if (e.key === 'Delete') {
+    e.preventDefault();
+    pressCalcKey(target, 'C');
+  } else if (e.key === 'Enter' && active?.tagName !== 'BUTTON') {
+    e.preventDefault();
+    if (target === 'fab') submitFabQuickForm(null, false);
+    else saveQuickRecordForm(null, false);
+  }
+});
