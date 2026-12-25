@@ -1988,18 +1988,42 @@ function selectFabKind(kind, preferredCatId = null) {
     }
   }
 
-  pillsHost.innerHTML = list.map(cat => {
-    let dotColor = '#38BDF8';
-    if (cat.kind === 'expense' && cat.subType === 'discretionary') dotColor = '#FBBF24';
-    else if (cat.kind === 'income') dotColor = '#34D399';
-    else if (cat.kind === 'deposit' || cat.kind === 'repay') dotColor = '#818CF8';
-    return `
-      <button type="button" class="fab-cat-pill" data-fab-cat="${cat.id}" onclick="selectFabCategory('${cat.id}')">
-        <span class="fab-cat-dot" style="background: ${dotColor};"></span>
-        <span>${escapeHtml(cat.name)}</span>
-      </button>
-    `;
-  }).join('');
+  if (kind === 'expense') {
+    const essentialList = list.filter(c => c.subType !== 'discretionary');
+    const discretionaryList = list.filter(c => c.subType === 'discretionary');
+    const renderCol = (title, items, colCls) => {
+      if (items.length === 0) return '';
+      const btns = items.map(cat => `
+        <button type="button" class="fab-cat-pill fab-cat-col-btn ${colCls}" data-fab-cat="${cat.id}" onclick="selectFabCategory('${cat.id}')">
+          <span>${escapeHtml(cat.name)}</span>
+        </button>
+      `).join('');
+      return `
+        <div class="fab-cat-col">
+          <div class="fab-cat-col-title ${colCls}">${title}</div>
+          <div class="fab-cat-col-list">${btns}</div>
+        </div>
+      `;
+    };
+    pillsHost.classList.add('is-expense-cols');
+    pillsHost.innerHTML = `<div class="fab-cat-columns${(essentialList.length === 0 || discretionaryList.length === 0) ? ' is-single' : ''}">`
+      + renderCol('维持性支出', essentialList, 'is-essential')
+      + renderCol('非必要支出', discretionaryList, 'is-discretionary')
+      + `</div>`;
+  } else {
+    pillsHost.classList.remove('is-expense-cols');
+    pillsHost.innerHTML = list.map(cat => {
+      let dotColor = '#38BDF8';
+      if (cat.kind === 'income') dotColor = '#34D399';
+      else if (cat.kind === 'deposit' || cat.kind === 'repay') dotColor = '#818CF8';
+      return `
+        <button type="button" class="fab-cat-pill" data-fab-cat="${cat.id}" onclick="selectFabCategory('${cat.id}')">
+          <span class="fab-cat-dot" style="background: ${dotColor};"></span>
+          <span>${escapeHtml(cat.name)}</span>
+        </button>
+      `;
+    }).join('');
+  }
 
   const targetCat = (preferredCatId && list.some(c => c.id === preferredCatId))
     ? preferredCatId

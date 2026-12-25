@@ -3886,3 +3886,152 @@ button:active { transform: scale(0.96); }
   font-size: 17px;
   line-height: 1;
 }
+
+/* v123: 资产报告账户明细改为无框紧凑对账单列表 */
+.acc-group-details {
+  margin-bottom: 10px !important;
+}
+
+.acc-group-summary {
+  padding: 6px 2px 5px !important;
+  margin-bottom: 0 !important;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.acc-flat-list.acc-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0 !important;
+  padding: 0 !important;
+}
+
+.acc-clean-row {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 8px 2px !important;
+  min-height: 0 !important;
+}
+
+:root[data-theme="light"] .acc-clean-row {
+  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+.acc-clean-row:last-child {
+  border-bottom: none !important;
+}
+
+.acc-clean-name {
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+}
+
+.acc-clean-sub {
+  font-size: 11px !important;
+  margin-top: 1px !important;
+}
+
+.acc-clean-bal {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+
+.acc-clean-pnl {
+  font-size: 11px !important;
+  margin-top: 1px !important;
+}
+
+/* v123: 记支出弹窗类别改为两列竖排分组（维持性支出 | 非必要支出） */
+.fab-cat-grid.is-expense-cols {
+  display: block;
+  max-height: 186px;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+
+.fab-cat-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.fab-cat-columns.is-single {
+  grid-template-columns: 1fr;
+}
+
+.fab-cat-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fab-cat-col-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  padding: 0 4px 4px;
+  border-bottom: 1.5px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+.fab-cat-col-title.is-essential {
+  color: #0284C7;
+  border-bottom-color: rgba(56, 189, 248, 0.35);
+}
+
+.fab-cat-col-title.is-discretionary {
+  color: #D97706;
+  border-bottom-color: rgba(251, 191, 36, 0.45);
+}
+
+:root[data-theme="dark"] .fab-cat-col-title.is-essential,
+:root:not([data-theme="light"]) .fab-cat-col-title.is-essential {
+  color: #38BDF8;
+}
+
+:root[data-theme="dark"] .fab-cat-col-title.is-discretionary,
+:root:not([data-theme="light"]) .fab-cat-col-title.is-discretionary {
+  color: #FBBF24;
+}
+
+.fab-cat-col-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fab-cat-pill.fab-cat-col-btn {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fab-cat-pill.fab-cat-col-btn.is-essential.active {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.14);
+  color: #0369A1;
+}
+
+.fab-cat-pill.fab-cat-col-btn.is-discretionary.active {
+  border-color: rgba(251, 191, 36, 0.6);
+  background: rgba(251, 191, 36, 0.16);
+  color: #B45309;
+}
+
+:root:not([data-theme="light"]) .fab-cat-pill.fab-cat-col-btn.is-essential.active {
+  color: #7DD3FC;
+}
+
+:root:not([data-theme="light"]) .fab-cat-pill.fab-cat-col-btn.is-discretionary.active {
+  color: #FDE68A;
+}
