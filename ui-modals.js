@@ -1160,6 +1160,30 @@ function confirmDeleteCategory(deleteHistory) {
 /* ==========================================================================
    交互逻辑：日常极速记账 & 明细查改撤销
    ========================================================================== */
+function setQrDateOffset(daysOffset) {
+  const iso = getDateOffsetISO(daysOffset);
+  const input = document.getElementById('qrDateInput');
+  if (input) input.value = iso;
+  syncQrDateChips(iso);
+}
+
+function onQrDateInputChange() {
+  const input = document.getElementById('qrDateInput');
+  if (input) syncQrDateChips(input.value);
+}
+
+function syncQrDateChips(dateStr) {
+  const today = getDateOffsetISO(0);
+  const yesterday = getDateOffsetISO(-1);
+  const before = getDateOffsetISO(-2);
+  const tBtn = document.getElementById('qrDateToday');
+  const yBtn = document.getElementById('qrDateYesterday');
+  const bBtn = document.getElementById('qrDateBefore');
+  if (tBtn) tBtn.classList.toggle('active', dateStr === today);
+  if (yBtn) yBtn.classList.toggle('active', dateStr === yesterday);
+  if (bBtn) bBtn.classList.toggle('active', dateStr === before);
+}
+
 function openQuickRecordModal(catId) {
   const cat = appState.categories.find(c => c.id === catId);
   if (!cat) return;
@@ -1206,25 +1230,30 @@ function openQuickRecordModal(catId) {
 
   populateAccountSelect('qrPrimaryAccountSelect', cat.defaultAccountId);
   document.getElementById('qrAmountInput').value = '';
-  document.getElementById('qrDateInput').value = getTodayISO();
+  syncCalcDisplay('qr');
+  closeCalcKeypad('qr');
+  setQrDateOffset(0);
   document.getElementById('qrNoteInput').value = '';
+  renderCategoryQuickFills('qr', cat.id);
 
   openModal('quickRecordModal');
 }
 
-function saveQuickRecordForm(e) {
-  e.preventDefault();
+function saveQuickRecordForm(e, keepOpen = false) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
   const catId = document.getElementById('qrCategoryId').value;
   const cat = appState.categories.find(c => c.id === catId);
   if (!cat) return;
 
-  const amount = parseFloat(document.getElementById('qrAmountInput').value);
+  const rawExpr = (document.getElementById('qrAmountInput').value || '').trim();
+  const amount = evaluateCalcExpr(rawExpr);
   const date = document.getElementById('qrDateInput').value;
   const primaryAccountId = document.getElementById('qrPrimaryAccountSelect').value;
   const note = document.getElementById('qrNoteInput').value.trim();
 
   if (!amount || amount <= 0) {
     showToast('请输入有效金额');
+    openCalcKeypad('qr');
     return;
   }
 
@@ -1249,8 +1278,9 @@ function saveQuickRecordForm(e) {
     cat.defaultAccountId = primaryAccountId;
   }
 
+  const newTxId = generateId('tx');
   appState.transactions.push({
-    id: generateId('tx'),
+    id: newTxId,
     categoryId: cat.id,
     categoryNameSnapshot: cat.name,
     kind: cat.kind,
@@ -1267,9 +1297,26 @@ function saveQuickRecordForm(e) {
   });
 
   saveState();
-  closeModal('quickRecordModal');
   renderAll();
-  showToast(`已记录「${cat.name}」 ${formatMoney(amount)}`);
+
+  const undoFn = () => {
+    appState.transactions = appState.transactions.filter(t => t.id !== newTxId);
+    saveState();
+    renderAll();
+    showToast(`已撤销「${cat.name}」 ${formatMoney(amount)}`);
+  };
+
+  showToast(`已记录「${cat.name}」 ${formatMoney(amount)}`, undoFn);
+
+  if (keepOpen) {
+    document.getElementById('qrAmountInput').value = '';
+    syncCalcDisplay('qr');
+    document.getElementById('qrNoteInput').value = '';
+    renderCategoryQuickFills('qr', cat.id);
+  } else {
+    closeCalcKeypad('qr');
+    closeModal('quickRecordModal');
+  }
 }
 
 function switchQuickRecordToHistory() {
@@ -1567,7 +1614,283 @@ function syncFabDateChips(dateStr) {
   if (bBtn) bBtn.classList.toggle('active', dateStr === before);
 }
 
-function openFabQuickModal() {
+let fabCurrentKind = 'expense';
+let fabSpeedDialOpen = false;
+
+function toggleFabSpeedDial() {
+  if (fabSpeedDialOpen) closeFabSpeedDial();
+  else openFabSpeedDial();
+}
+
+function openFabSpeedDial() {
+  fabSpeedDialOpen = true;
+  const menu = document.getElementById('fabDialMenu');
+  const backdrop = document.getElementById('fabDialBackdrop');
+  const btn = document.getElementById('quickFabBtn');
+  if (menu) {
+    menu.classList.add('is-open');
+    menu.setAttribute('aria-hidden', 'false');
+  }
+  if (backdrop) backdrop.classList.add('is-open');
+  if (btn) {
+    btn.classList.add('is-open');
+    btn.setAttribute('aria-expanded', 'true');
+  }
+  if (navigator.vibrate) {
+    try { navigator.vibrate(10); } catch (e) {}
+  }
+}
+
+function closeFabSpeedDial() {
+  fabSpeedDialOpen = false;
+  const menu = document.getElementById('fabDialMenu');
+  const backdrop = document.getElementById('fabDialBackdrop');
+  const btn = document.getElementById('quickFabBtn');
+  if (menu) {
+    menu.classList.remove('is-open');
+    menu.setAttribute('aria-hidden', 'true');
+  }
+  if (backdrop) backdrop.classList.remove('is-open');
+  if (btn) {
+    btn.classList.remove('is-open');
+    btn.setAttribute('aria-expanded', 'false');
+  }
+}
+
+function selectFabDialAction(action) {
+  closeFabSpeedDial();
+  if (action === 'transfer') {
+    openTransferModal();
+    return;
+  }
+  if (['expense', 'income', 'deposit', 'repay'].includes(action)) {
+    openFabQuickModal(action);
+  }
+}
+
+// ============================================================================
+// 内置简易算术键盘（支持 + / - 表达式计算，避免手机系统键盘遮挡）
+// ============================================================================
+function evaluateCalcExpr(rawExpr) {
+  const cleaned = String(rawExpr || '').replace(/−/g, '-').replace(/\s+/g, '');
+  if (!cleaned) return 0;
+  // 若仅包含数字、小数点与加减号，安全拆项计算
+  if (!/^[0-9.+\-]+$/.test(cleaned)) return NaN;
+  const tokens = cleaned.match(/[+\-]?[0-9]*\.?[0-9]+/g);
+  if (!tokens || tokens.length === 0) return NaN;
+  let sum = 0;
+  for (const tk of tokens) {
+    const num = parseFloat(tk);
+    if (isNaN(num)) return NaN;
+    sum += num;
+  }
+  return Number(sum.toFixed(2));
+}
+
+function hasCalcOperator(rawExpr) {
+  const s = String(rawExpr || '').replace(/−/g, '-');
+  return /\d[+\-]\d/.test(s);
+}
+
+function openCalcKeypad(target) {
+  const pad = document.getElementById(target === 'qr' ? 'qrKeypad' : 'fabKeypad');
+  const inp = document.getElementById(target === 'qr' ? 'qrAmountInput' : 'fabAmountInput');
+  if (pad) pad.classList.remove('hidden');
+  if (inp) inp.classList.add('is-calc-active');
+}
+
+function closeCalcKeypad(target) {
+  const pad = document.getElementById(target === 'qr' ? 'qrKeypad' : 'fabKeypad');
+  const inp = document.getElementById(target === 'qr' ? 'qrAmountInput' : 'fabAmountInput');
+  if (pad) pad.classList.add('hidden');
+  if (inp) inp.classList.remove('is-calc-active');
+}
+
+function syncCalcDisplay(target) {
+  const inp = document.getElementById(target === 'qr' ? 'qrAmountInput' : 'fabAmountInput');
+  const prevEl = document.getElementById(target === 'qr' ? 'qrExprPreview' : 'fabExprPreview');
+  if (!inp || !prevEl) return;
+  const val = (inp.value || '').trim();
+  if (hasCalcOperator(val)) {
+    const res = evaluateCalcExpr(val);
+    if (isFinite(res)) {
+      prevEl.textContent = `= ${formatMoney(res)}`;
+      prevEl.classList.remove('hidden');
+      return;
+    }
+  }
+  prevEl.textContent = '';
+  prevEl.classList.add('hidden');
+}
+
+function pressCalcKey(target, key) {
+  const inp = document.getElementById(target === 'qr' ? 'qrAmountInput' : 'fabAmountInput');
+  if (!inp) return;
+  let val = String(inp.value || '');
+
+  if (key === 'C') {
+    val = '';
+  } else if (key === 'BACK') {
+    val = val.slice(0, -1);
+  } else if (key === 'DONE') {
+    if (val) {
+      const res = evaluateCalcExpr(val);
+      if (isFinite(res) && res > 0) {
+        val = res.toFixed(2).replace(/\.00$/, '');
+      }
+    }
+    inp.value = val;
+    syncCalcDisplay(target);
+    closeCalcKeypad(target);
+    return;
+  } else if (key === '+' || key === '-') {
+    if (!val) return;
+    if (/[+\-.]$/.test(val)) {
+      val = val.slice(0, -1) + key;
+    } else {
+      val += key;
+    }
+  } else if (key === '.') {
+    const parts = val.split(/[+\-]/);
+    const curSeg = parts[parts.length - 1] || '';
+    if (curSeg.includes('.')) return;
+    val += curSeg === '' ? '0.' : '.';
+  } else if (/^\d$/.test(key)) {
+    const parts = val.split(/[+\-]/);
+    const curSeg = parts[parts.length - 1] || '';
+    if (curSeg === '0') {
+      val = val.slice(0, -1) + key;
+    } else if (curSeg.includes('.') && curSeg.split('.')[1].length >= 2) {
+      return;
+    } else {
+      val += key;
+    }
+  }
+
+  inp.value = val;
+  syncCalcDisplay(target);
+  if (navigator.vibrate) {
+    try { navigator.vibrate(6); } catch (e) {}
+  }
+}
+
+function fillQuickAmount(target, amtStr) {
+  const inp = document.getElementById(target === 'qr' ? 'qrAmountInput' : 'fabAmountInput');
+  if (!inp) return;
+  inp.value = String(amtStr);
+  syncCalcDisplay(target);
+}
+
+function fillQuickNote(target, noteText) {
+  const inp = document.getElementById(target === 'qr' ? 'qrNoteInput' : 'fabNoteInput');
+  if (!inp) return;
+  inp.value = String(noteText);
+}
+
+// ============================================================================
+// 常用金额 / 常用短备注 / 高频常用分类统计
+// ============================================================================
+function getCategoryQuickSuggestions(catId) {
+  const amtMap = new Map();
+  const noteMap = new Map();
+  const txs = (appState.transactions || []).filter(t => t && t.categoryId === catId);
+
+  txs.forEach(t => {
+    const ts = getItemSortTime(t);
+    const amt = Number(t.amount);
+    if (isFinite(amt) && amt > 0) {
+      const key = amt.toFixed(2).replace(/\.00$/, '');
+      const prev = amtMap.get(key) || { key, count: 0, lastTs: 0 };
+      prev.count += 1;
+      prev.lastTs = Math.max(prev.lastTs, ts);
+      amtMap.set(key, prev);
+    }
+    const note = typeof t.note === 'string' ? t.note.trim() : '';
+    if (note && note.length <= 20) {
+      const prev = noteMap.get(note) || { note, count: 0, lastTs: 0 };
+      prev.count += 1;
+      prev.lastTs = Math.max(prev.lastTs, ts);
+      noteMap.set(note, prev);
+    }
+  });
+
+  const amounts = Array.from(amtMap.values())
+    .sort((a, b) => (b.count - a.count) || (b.lastTs - a.lastTs))
+    .slice(0, 4)
+    .map(x => x.key);
+
+  const notes = Array.from(noteMap.values())
+    .sort((a, b) => (b.lastTs - a.lastTs) || (b.count - a.count))
+    .slice(0, 3)
+    .map(x => x.note);
+
+  return { amounts, notes };
+}
+
+function renderCategoryQuickFills(target, catId) {
+  const amtHost = document.getElementById(target === 'qr' ? 'qrQuickAmounts' : 'fabQuickAmounts');
+  const noteHost = document.getElementById(target === 'qr' ? 'qrQuickNotes' : 'fabQuickNotes');
+  if (!catId) {
+    if (amtHost) { amtHost.innerHTML = ''; amtHost.classList.add('hidden'); }
+    if (noteHost) { noteHost.innerHTML = ''; noteHost.classList.add('hidden'); }
+    return;
+  }
+
+  const { amounts, notes } = getCategoryQuickSuggestions(catId);
+  if (amtHost) {
+    if (amounts.length > 0) {
+      amtHost.innerHTML = amounts.map(a =>
+        `<button type="button" class="quick-fill-chip tabular-nums" onclick="fillQuickAmount('${target}', '${a}')">${escapeHtml(a)}</button>`
+      ).join('');
+      amtHost.classList.remove('hidden');
+    } else {
+      amtHost.innerHTML = '';
+      amtHost.classList.add('hidden');
+    }
+  }
+  if (noteHost) {
+    if (notes.length > 0) {
+      noteHost.innerHTML = notes.map(n =>
+        `<button type="button" class="quick-fill-chip is-note" onclick="fillQuickNote('${target}', ${JSON.stringify(n).replace(/"/g, '&quot;')})">${escapeHtml(n)}</button>`
+      ).join('');
+      noteHost.classList.remove('hidden');
+    } else {
+      noteHost.innerHTML = '';
+      noteHost.classList.add('hidden');
+    }
+  }
+}
+
+function getRecentCategoriesForKind(kind, limit = 4) {
+  const cats = getSortedCategoriesForKind(kind);
+  if (cats.length <= 3) return [];
+  const stats = new Map();
+  (appState.transactions || []).forEach(t => {
+    if (!t || t.kind !== kind || !t.categoryId) return;
+    const prev = stats.get(t.categoryId) || { count: 0, lastTs: 0 };
+    prev.count += 1;
+    prev.lastTs = Math.max(prev.lastTs, getItemSortTime(t));
+    stats.set(t.categoryId, prev);
+  });
+  return cats
+    .filter(c => stats.has(c.id))
+    .sort((a, b) => {
+      const sa = stats.get(a.id);
+      const sb = stats.get(b.id);
+      return (sb.count - sa.count) || (sb.lastTs - sa.lastTs);
+    })
+    .slice(0, limit);
+}
+
+function openCategoryModalFromFab() {
+  const presetKind = fabCurrentKind || 'expense';
+  closeCalcKeypad('fab');
+  closeModal('fabQuickModal');
+  openCategoryModal();
+  selectCategoryKind(presetKind);
+}
+
+function openFabQuickModal(presetKind = null) {
   if (appState.accounts.length === 0) {
     showToast('请先添加一个账户');
     return;
@@ -1575,6 +1898,9 @@ function openFabQuickModal() {
   if (appState.categories.length === 0) {
     showToast('暂无记账项目，请先点「+ 项目」创建');
     openCategoryModal();
+    if (presetKind && ['expense', 'income', 'deposit', 'repay'].includes(presetKind)) {
+      selectCategoryKind(presetKind);
+    }
     return;
   }
 
@@ -1585,21 +1911,27 @@ function openFabQuickModal() {
   } catch (e) {}
 
   const lastCat = lastCatId ? appState.categories.find(c => c.id === lastCatId) : null;
-  if (lastCat) {
+  if (presetKind && ['expense', 'income', 'deposit', 'repay'].includes(presetKind)) {
+    initialKind = presetKind;
+  } else if (lastCat) {
     initialKind = lastCat.kind;
   } else if (!appState.categories.some(c => c.kind === 'expense')) {
     initialKind = appState.categories[0].kind;
   }
 
   document.getElementById('fabAmountInput').value = '';
+  syncCalcDisplay('fab');
+  closeCalcKeypad('fab');
   document.getElementById('fabNoteInput').value = '';
   setFabDateOffset(0);
 
-  selectFabKind(initialKind, lastCat ? lastCat.id : null);
+  const preferredCat = (lastCat && lastCat.kind === initialKind) ? lastCat.id : null;
+  selectFabKind(initialKind, preferredCat);
   openModal('fabQuickModal');
 }
 
 function selectFabKind(kind, preferredCatId = null) {
+  fabCurrentKind = kind;
   const kindMap = {
     expense: { id: 'fabKindExpense', cls: 'active-red' },
     income: { id: 'fabKindIncome', cls: 'active-green' },
@@ -1614,14 +1946,32 @@ function selectFabKind(kind, preferredCatId = null) {
 
   const list = getSortedCategoriesForKind(kind);
   const pillsHost = document.getElementById('fabCategoryPills');
+  const recentWrap = document.getElementById('fabRecentCatsWrap');
+  const recentHost = document.getElementById('fabRecentCats');
   const hiddenCatEl = document.getElementById('fabSelectedCatId');
 
   if (list.length === 0) {
-    pillsHost.innerHTML = `<div class="fab-cat-empty">该大类暂无项目，可点右上或主页「+ 项目」创建</div>`;
+    pillsHost.innerHTML = `<div class="fab-cat-empty">该大类暂无项目，可点右上「+ 新建」创建</div>`;
+    if (recentWrap) recentWrap.classList.add('hidden');
+    if (recentHost) recentHost.innerHTML = '';
     hiddenCatEl.value = '';
     document.getElementById('fabFromAccountGroup').classList.add('hidden');
     populateAccountSelect('fabPrimaryAccountSelect');
+    renderCategoryQuickFills('fab', '');
     return;
+  }
+
+  const recentCats = getRecentCategoriesForKind(kind, 4);
+  if (recentWrap && recentHost) {
+    if (recentCats.length > 0) {
+      recentHost.innerHTML = recentCats.map(cat =>
+        `<button type="button" class="fab-recent-chip" data-fab-recent="${cat.id}" onclick="selectFabCategory('${cat.id}')">${escapeHtml(cat.name)}</button>`
+      ).join('');
+      recentWrap.classList.remove('hidden');
+    } else {
+      recentHost.innerHTML = '';
+      recentWrap.classList.add('hidden');
+    }
   }
 
   pillsHost.innerHTML = list.map(cat => {
@@ -1639,7 +1989,7 @@ function selectFabKind(kind, preferredCatId = null) {
 
   const targetCat = (preferredCatId && list.some(c => c.id === preferredCatId))
     ? preferredCatId
-    : list[0].id;
+    : (recentCats.length > 0 ? recentCats[0].id : list[0].id);
   selectFabCategory(targetCat);
 }
 
@@ -1651,6 +2001,11 @@ function selectFabCategory(catId) {
   document.querySelectorAll('#fabCategoryPills .fab-cat-pill').forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-fab-cat') === cat.id);
   });
+  document.querySelectorAll('#fabRecentCats .fab-recent-chip').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-fab-recent') === cat.id);
+  });
+
+  renderCategoryQuickFills('fab', cat.id);
 
   const primaryLabel = document.getElementById('fabPrimaryAccountLabel');
   const fromGroup = document.getElementById('fabFromAccountGroup');
@@ -1694,14 +2049,15 @@ function submitFabQuickForm(e, keepOpen = false) {
     return;
   }
 
-  const amount = parseFloat(document.getElementById('fabAmountInput').value);
+  const rawExpr = (document.getElementById('fabAmountInput').value || '').trim();
+  const amount = evaluateCalcExpr(rawExpr);
   const date = document.getElementById('fabDateInput').value;
   const primaryAccountId = document.getElementById('fabPrimaryAccountSelect').value;
   const note = document.getElementById('fabNoteInput').value.trim();
 
   if (!amount || amount <= 0) {
     showToast('请输入有效金额');
-    document.getElementById('fabAmountInput').focus();
+    openCalcKeypad('fab');
     return;
   }
   if (!primaryAccountId) {
@@ -1766,8 +2122,11 @@ function submitFabQuickForm(e, keepOpen = false) {
 
   if (keepOpen) {
     document.getElementById('fabAmountInput').value = '';
+    syncCalcDisplay('fab');
     document.getElementById('fabNoteInput').value = '';
+    renderCategoryQuickFills('fab', cat.id);
   } else {
+    closeCalcKeypad('fab');
     closeModal('fabQuickModal');
   }
 }

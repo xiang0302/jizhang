@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=108" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=108" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=108" />
+  <link rel="manifest" href="manifest.json?v=109" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=109" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=109" />
   <script>
     (function () {
       try {
@@ -25,7 +25,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=108" />
+  <link rel="stylesheet" href="style.css?v=109" />
 </head>
 <body>
 
@@ -674,10 +674,35 @@
 
   </div>
 
-  <!-- 右下角极速记账悬浮球 -->
+  <!-- 右下角极速记账悬浮球展开遮罩 -->
+  <div id="fabDialBackdrop" class="fab-dial-backdrop no-print" onclick="closeFabSpeedDial()" aria-hidden="true"></div>
+
+  <!-- 右下角极速记账悬浮球 (点击展开 5 颗子悬浮球：支出、收入、存入、互转、还债) -->
   <div id="bottomMainDock" class="bottom-glass-dock dock-fab-only no-print">
-    <button type="button" class="quick-fab-btn" id="quickFabBtn" onclick="openFabQuickModal()" title="极速记一笔" aria-label="极速记一笔">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    <div id="fabDialMenu" class="fab-dial-menu" aria-label="选择记账类型" aria-hidden="true">
+      <button type="button" class="fab-dial-item" data-kind="repay" onclick="selectFabDialAction('repay')">
+        <span class="fab-dial-label">还债</span>
+        <span class="fab-dial-orb orb-repay">还</span>
+      </button>
+      <button type="button" class="fab-dial-item" data-kind="transfer" onclick="selectFabDialAction('transfer')">
+        <span class="fab-dial-label">互转</span>
+        <span class="fab-dial-orb orb-transfer">⇄</span>
+      </button>
+      <button type="button" class="fab-dial-item" data-kind="deposit" onclick="selectFabDialAction('deposit')">
+        <span class="fab-dial-label">存入</span>
+        <span class="fab-dial-orb orb-deposit">存</span>
+      </button>
+      <button type="button" class="fab-dial-item" data-kind="income" onclick="selectFabDialAction('income')">
+        <span class="fab-dial-label">收入</span>
+        <span class="fab-dial-orb orb-income">收</span>
+      </button>
+      <button type="button" class="fab-dial-item" data-kind="expense" onclick="selectFabDialAction('expense')">
+        <span class="fab-dial-label">支出</span>
+        <span class="fab-dial-orb orb-expense">支</span>
+      </button>
+    </div>
+    <button type="button" class="quick-fab-btn" id="quickFabBtn" onclick="toggleFabSpeedDial()" title="记一笔" aria-label="记一笔" aria-expanded="false">
+      <svg class="quick-fab-plus" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
     </button>
   </div>
 
@@ -1130,16 +1155,44 @@
         </div>
       </div>
 
-      <form onsubmit="saveQuickRecordForm(event)">
+      <form onsubmit="saveQuickRecordForm(event, false)">
         <input type="hidden" id="qrCategoryId" />
-        <div class="form-group">
+        <div class="form-group" style="margin-bottom: 10px;">
           <label class="form-label">金额</label>
-          <input type="number" step="0.01" min="0.01" id="qrAmountInput" inputmode="decimal" class="form-control amount-input-hero tabular-nums" placeholder="0.00" required />
+          <div class="calc-input-wrap">
+            <input type="text" id="qrAmountInput" inputmode="none" readonly class="form-control amount-input-hero tabular-nums calc-amount-field" placeholder="0.00" onclick="openCalcKeypad('qr')" required />
+            <div id="qrExprPreview" class="calc-expr-preview tabular-nums hidden"></div>
+          </div>
+          <div id="qrQuickAmounts" class="quick-fill-row hidden"></div>
         </div>
 
-        <div class="form-group">
-          <label class="form-label">日期</label>
-          <input type="date" id="qrDateInput" class="form-control tabular-nums" required />
+        <!-- 内置简易算术键盘（默认展开，避免手机系统键盘遮挡） -->
+        <div id="qrKeypad" class="calc-keypad hidden" role="group" aria-label="简易算术键盘">
+          <button type="button" class="calc-key" onclick="pressCalcKey('qr', '7')">7</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('qr', '8')">8</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('qr', '9')">9</button>
+          <button type="button" class="calc-key calc-key-op" onclick="pressCalcKey('qr', 'BACK')" aria-label="退格">⌫</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('qr', '4')">4</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('qr', '5')">5</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('qr', '6')">6</button>
+          <button type="button" class="calc-key calc-key-op" onclick="pressCalcKey('qr', '+')">+</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('qr', '1')">1</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('qr', '2')">2</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('qr', '3')">3</button>
+          <button type="button" class="calc-key calc-key-op" onclick="pressCalcKey('qr', '-')">−</button>
+          <button type="button" class="calc-key calc-key-op" onclick="pressCalcKey('qr', 'C')">C</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('qr', '0')">0</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('qr', '.')">.</button>
+          <button type="button" class="calc-key calc-key-done" onclick="pressCalcKey('qr', 'DONE')">完成</button>
+        </div>
+
+        <div class="fab-date-row">
+          <div class="fab-date-chips">
+            <button type="button" class="fab-date-chip active" id="qrDateToday" onclick="setQrDateOffset(0)">今天</button>
+            <button type="button" class="fab-date-chip" id="qrDateYesterday" onclick="setQrDateOffset(-1)">昨天</button>
+            <button type="button" class="fab-date-chip" id="qrDateBefore" onclick="setQrDateOffset(-2)">前天</button>
+          </div>
+          <input type="date" id="qrDateInput" class="form-control fab-date-picker tabular-nums" onchange="onQrDateInputChange()" required />
         </div>
 
         <!-- 主账户选择（默认带出项目绑定账户，支持临时切换） -->
@@ -1157,10 +1210,11 @@
         <div class="form-group">
           <label class="form-label">备注 (选填)</label>
           <input type="text" id="qrNoteInput" class="form-control" placeholder="添加备注信息..." />
+          <div id="qrQuickNotes" class="quick-fill-row quick-note-row hidden"></div>
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" onclick="closeModal('quickRecordModal')">取消</button>
+          <button type="button" class="btn btn-secondary" onclick="saveQuickRecordForm(event, true)">保存并再记</button>
           <button type="submit" class="btn btn-primary">确认记账</button>
         </div>
       </form>
@@ -1355,9 +1409,13 @@
           <button type="button" class="fab-kind-btn" onclick="switchFabToTransfer()">互转</button>
         </div>
 
-        <!-- 金额输入 -->
-        <div class="form-group" style="margin-bottom: 12px;">
-          <input type="number" step="0.01" min="0.01" inputmode="decimal" id="fabAmountInput" class="form-control amount-input-hero tabular-nums" placeholder="0.00" required />
+        <!-- 金额输入（点击弹出内置简易算术键盘，不弹系统键盘遮挡） -->
+        <div class="form-group" style="margin-bottom: 10px;">
+          <div class="calc-input-wrap">
+            <input type="text" id="fabAmountInput" inputmode="none" readonly class="form-control amount-input-hero tabular-nums calc-amount-field" placeholder="0.00" onclick="openCalcKeypad('fab')" required />
+            <div id="fabExprPreview" class="calc-expr-preview tabular-nums hidden"></div>
+          </div>
+          <div id="fabQuickAmounts" class="quick-fill-row hidden"></div>
         </div>
 
         <!-- 快捷日期选择 -->
@@ -1370,9 +1428,16 @@
           <input type="date" id="fabDateInput" class="form-control fab-date-picker tabular-nums" onchange="onFabDateInputChange()" required />
         </div>
 
-        <!-- 类别胶囊直选墙 -->
+        <!-- 类别胶囊直选墙（高频常用置顶 + 右侧快捷新建） -->
         <div class="form-group" style="margin-bottom: 12px;">
-          <div class="fab-section-label">选择项目类别</div>
+          <div class="fab-section-head">
+            <span class="fab-section-label" style="margin-bottom: 0;">选择项目类别</span>
+            <button type="button" class="fab-add-cat-btn" onclick="openCategoryModalFromFab()">+ 新建</button>
+          </div>
+          <div id="fabRecentCatsWrap" class="fab-recent-wrap hidden">
+            <span class="fab-recent-tag">常用</span>
+            <div id="fabRecentCats" class="fab-recent-row"></div>
+          </div>
           <div id="fabCategoryPills" class="fab-cat-grid"></div>
           <input type="hidden" id="fabSelectedCatId" />
         </div>
@@ -1388,6 +1453,27 @@
             <select id="fabFromAccountSelect" class="form-control" style="padding: 9px 12px; font-size: 13.5px;"></select>
           </div>
           <input type="text" id="fabNoteInput" class="form-control" style="padding: 9px 12px; font-size: 13.5px;" placeholder="备注 (选填)" />
+          <div id="fabQuickNotes" class="quick-fill-row quick-note-row hidden"></div>
+        </div>
+
+        <!-- 内置简易算术键盘（默认展开在底部或点击金额打开） -->
+        <div id="fabKeypad" class="calc-keypad hidden" role="group" aria-label="简易算术键盘">
+          <button type="button" class="calc-key" onclick="pressCalcKey('fab', '7')">7</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('fab', '8')">8</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('fab', '9')">9</button>
+          <button type="button" class="calc-key calc-key-op" onclick="pressCalcKey('fab', 'BACK')" aria-label="退格">⌫</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('fab', '4')">4</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('fab', '5')">5</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('fab', '6')">6</button>
+          <button type="button" class="calc-key calc-key-op" onclick="pressCalcKey('fab', '+')">+</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('fab', '1')">1</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('fab', '2')">2</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('fab', '3')">3</button>
+          <button type="button" class="calc-key calc-key-op" onclick="pressCalcKey('fab', '-')">−</button>
+          <button type="button" class="calc-key calc-key-op" onclick="pressCalcKey('fab', 'C')">C</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('fab', '0')">0</button>
+          <button type="button" class="calc-key" onclick="pressCalcKey('fab', '.')">.</button>
+          <button type="button" class="calc-key calc-key-done" onclick="pressCalcKey('fab', 'DONE')">完成</button>
         </div>
 
         <div class="modal-footer" style="margin-top: 14px;">
@@ -1399,15 +1485,15 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=108"></script>
-  <script src="ui-home.js?v=108"></script>
-  <script src="ui-report.js?v=108"></script>
-  <script src="ui-modals.js?v=108"></script>
-  <script type="module" src="cloud.js?v=108"></script>
+  <script src="finance.js?v=109"></script>
+  <script src="ui-home.js?v=109"></script>
+  <script src="ui-report.js?v=109"></script>
+  <script src="ui-modals.js?v=109"></script>
+  <script type="module" src="cloud.js?v=109"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=108').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=109').catch(function () {});
       });
     }
   </script>

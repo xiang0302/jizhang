@@ -541,6 +541,7 @@ function switchView(viewName) {
   if (categoriesEl) categoriesEl.classList.toggle('hidden', viewName !== 'categories');
 
   const showFab = viewName === 'home' || viewName === 'ledger' || viewName === 'categories';
+  if (!showFab && typeof closeFabSpeedDial === 'function') closeFabSpeedDial();
   if (dockEl) dockEl.classList.toggle('hidden', !showFab);
   if (fabBtn) fabBtn.classList.toggle('hidden', !showFab);
 

@@ -3153,3 +3153,261 @@ button:active { transform: scale(0.96); }
   justify-content: center;
   opacity: 0.72;
 }
+
+
+/* ==========================================================================
+   v109: 5颗子悬浮球展开菜单 + 内置简易算术键盘 + 常用金额/备注 + 高频项目置顶
+   ========================================================================== */
+.fab-dial-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 890;
+  background: rgba(4, 7, 12, 0.34);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+:root[data-theme="light"] .fab-dial-backdrop {
+  background: rgba(32, 33, 36, 0.18);
+}
+.fab-dial-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bottom-glass-dock.dock-fab-only {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.quick-fab-btn .quick-fab-plus {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.quick-fab-btn.is-open .quick-fab-plus {
+  transform: rotate(45deg);
+}
+
+.fab-dial-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+  margin-right: 4px;
+}
+.fab-dial-menu.is-open {
+  pointer-events: auto;
+}
+
+.fab-dial-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0;
+  background: none;
+  border: none;
+  opacity: 0;
+  transform: translateY(14px) scale(0.75);
+  transition: transform 0.22s cubic-bezier(0.22, 1.15, 0.36, 1), opacity 0.18s ease;
+  pointer-events: none;
+}
+.fab-dial-menu.is-open .fab-dial-item {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.fab-dial-menu.is-open .fab-dial-item:nth-child(5) { transition-delay: 0ms; }
+.fab-dial-menu.is-open .fab-dial-item:nth-child(4) { transition-delay: 28ms; }
+.fab-dial-menu.is-open .fab-dial-item:nth-child(3) { transition-delay: 56ms; }
+.fab-dial-menu.is-open .fab-dial-item:nth-child(2) { transition-delay: 84ms; }
+.fab-dial-menu.is-open .fab-dial-item:nth-child(1) { transition-delay: 112ms; }
+
+.fab-dial-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  white-space: nowrap;
+}
+.fab-dial-orb {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 800;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.36);
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  transition: transform 0.14s ease;
+}
+.fab-dial-item:active .fab-dial-orb {
+  transform: scale(0.9);
+}
+.orb-expense { background: #EA4335; }
+.orb-income { background: #34A853; }
+.orb-deposit { background: #4285F4; }
+.orb-transfer { background: #00ACC1; font-size: 17px; }
+.orb-repay { background: #8E44AD; }
+
+/* 内置简易算术键盘 */
+.calc-input-wrap {
+  position: relative;
+}
+.calc-amount-field {
+  cursor: pointer;
+}
+.calc-amount-field.is-calc-active {
+  border-color: var(--google-blue);
+  box-shadow: 0 0 0 3px rgba(66, 133, 244, 0.16);
+}
+.calc-expr-preview {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--google-blue);
+  pointer-events: none;
+}
+
+.calc-keypad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  margin-top: 8px;
+  margin-bottom: 12px;
+  padding: 9px;
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+}
+.calc-key {
+  height: 44px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, background-color 0.12s ease;
+}
+.calc-key:active {
+  transform: scale(0.94);
+  background: var(--bg-high);
+}
+.calc-key-op {
+  color: var(--google-blue);
+  font-size: 17px;
+}
+.calc-key-done {
+  background: var(--google-blue);
+  color: #FFFFFF;
+  border-color: var(--google-blue);
+  font-size: 14px;
+}
+.calc-key-done:active {
+  background: #1A73E8;
+}
+
+/* 常用金额与常用短备注 */
+.quick-fill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+.quick-note-row {
+  margin-top: 6px;
+}
+.quick-fill-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+.quick-fill-chip:active {
+  transform: scale(0.95);
+}
+.quick-fill-chip.is-note {
+  font-size: 11.5px;
+  font-weight: 500;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 类别标题栏右侧 + 新建 & 常用置顶行 */
+.fab-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.fab-add-cat-btn {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--google-blue);
+  background: var(--brand-container);
+  border: none;
+}
+.fab-recent-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.fab-recent-wrap::-webkit-scrollbar {
+  display: none;
+}
+.fab-recent-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.fab-recent-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.fab-recent-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+.fab-recent-chip.active {
+  border-color: var(--google-blue);
+  background: var(--brand-container);
+  color: var(--brand-on-container);
+}
