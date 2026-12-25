@@ -90,6 +90,16 @@ function cycleHomeQuote() {
   }, 140);
 }
 
+function syncToastTopOffset() {
+  const banner = document.getElementById('openingQuoteBanner');
+  if (banner && banner.classList.contains('is-visible')) {
+    const safeTop = Math.max(Math.round(banner.offsetTop + banner.offsetHeight + 10), 18);
+    document.documentElement.style.setProperty('--toast-top-offset', `${safeTop}px`);
+  } else {
+    document.documentElement.style.removeProperty('--toast-top-offset');
+  }
+}
+
 function showOpeningQuoteBanner(quote) {
   if (!quote) return;
   const old = document.getElementById('openingQuoteBanner');
@@ -110,13 +120,20 @@ function showOpeningQuoteBanner(quote) {
     if (closed) return;
     closed = true;
     banner.classList.remove('is-visible');
-    setTimeout(() => banner.remove(), 260);
+    syncToastTopOffset();
+    setTimeout(() => {
+      banner.remove();
+      syncToastTopOffset();
+    }, 280);
   };
   banner.addEventListener('click', dismiss);
 
   document.body.appendChild(banner);
   requestAnimationFrame(() => {
-    requestAnimationFrame(() => banner.classList.add('is-visible'));
+    requestAnimationFrame(() => {
+      banner.classList.add('is-visible');
+      syncToastTopOffset();
+    });
   });
   setTimeout(dismiss, 3200);
 }
@@ -516,6 +533,7 @@ function renderAll() {
   if (catMonthEl) catMonthEl.textContent = homeMonthStr;
 
   renderHomeView();
+  renderAccountsView();
   if (currentView === 'detail') {
     renderDetailView();
   } else if (currentView === 'ledger') {
@@ -526,9 +544,38 @@ function renderAll() {
 }
 
 
+function renderAccountsView(preSnap = null) {
+  const snap = preSnap || computeAssetsSnapshot(null);
+  const taEl = document.getElementById('accViewTotalAssets');
+  const nwEl = document.getElementById('accViewNetWorth');
+  const tdEl = document.getElementById('accViewTotalDebt');
+  if (taEl) taEl.textContent = formatMoney(snap.totalAssets);
+  if (nwEl) nwEl.textContent = formatMoney(snap.netWorth);
+  if (tdEl) tdEl.textContent = snap.totalDebt > 0 ? '-' + formatMoney(snap.totalDebt) : '0.00';
+
+  renderBankSection(snap);
+  renderInvestSection(snap);
+  renderFdSection(snap);
+  renderEpfSection(snap);
+}
+
+function syncBottomNavActive(viewName) {
+  const navBar = document.getElementById('bottomNavBar');
+  const showNav = viewName === 'home' || viewName === 'accounts' || viewName === 'categories';
+  if (navBar) {
+    navBar.classList.toggle('hidden', !showNav);
+    navBar.querySelectorAll('.bottom-nav-item').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.nav === viewName);
+    });
+  }
+  const dockEl = document.getElementById('bottomMainDock');
+  if (dockEl) dockEl.classList.toggle('dock-no-nav', !showNav);
+}
+
 function switchView(viewName) {
   currentView = viewName;
   const homeEl = document.getElementById('homeView');
+  const accountsEl = document.getElementById('accountsView');
   const detailEl = document.getElementById('detailView');
   const ledgerEl = document.getElementById('ledgerView');
   const categoriesEl = document.getElementById('categoriesView');
@@ -536,19 +583,23 @@ function switchView(viewName) {
   const fabBtn = document.getElementById('quickFabBtn');
 
   if (homeEl) homeEl.classList.toggle('hidden', viewName !== 'home');
+  if (accountsEl) accountsEl.classList.toggle('hidden', viewName !== 'accounts');
   if (detailEl) detailEl.classList.toggle('hidden', viewName !== 'detail');
   if (ledgerEl) ledgerEl.classList.toggle('hidden', viewName !== 'ledger');
   if (categoriesEl) categoriesEl.classList.toggle('hidden', viewName !== 'categories');
 
-  const showFab = viewName === 'home' || viewName === 'ledger' || viewName === 'categories';
+  const showFab = viewName === 'home' || viewName === 'accounts' || viewName === 'ledger' || viewName === 'categories';
   if (!showFab && typeof closeFabSpeedDial === 'function') closeFabSpeedDial();
   if (dockEl) dockEl.classList.toggle('hidden', !showFab);
   if (fabBtn) fabBtn.classList.toggle('hidden', !showFab);
+  syncBottomNavActive(viewName);
 
   if (viewName === 'detail') {
     renderDetailView();
   } else if (viewName === 'ledger') {
     renderLedgerPageView();
+  } else if (viewName === 'accounts') {
+    renderAccountsView();
   } else if (viewName === 'categories') {
     renderCategoriesView();
   } else {
@@ -1026,13 +1077,7 @@ function renderHomeView() {
   const pulseExpEl = document.getElementById('pulseExpense');
   if (pulseExpEl) pulseExpEl.textContent = formatMoney(mMetrics.totalExpense);
 
-  // 1-4. 渲染 4 大独立账户分类区
-  renderBankSection(snap);
-  renderInvestSection(snap);
-  renderFdSection(snap);
-  renderEpfSection(snap);
-
-  // 3. 主页下方：渲染每日日历项目卡片流（仅呈现有记录的日期，倒序排列）
+  // 渲染每日日历项目卡片流（仅呈现有记录的日期，倒序排列）
   renderHomeCalendarCards();
 }
 
@@ -1348,6 +1393,19 @@ function resetModalDragState(backdrop) {
   }
 }
 
+let openModalStack = [];
+
+function getTopOpenModalId() {
+  for (let i = openModalStack.length - 1; i >= 0; i--) {
+    const id = openModalStack[i];
+    const el = document.getElementById(id);
+    if (el && el.classList.contains('open')) return id;
+    openModalStack.splice(i, 1);
+  }
+  const fallback = Array.from(document.querySelectorAll('.modal-backdrop.open'));
+  return fallback.length > 0 ? (fallback[fallback.length - 1].id || null) : null;
+}
+
 function openModal(id) {
   const backdrop = document.getElementById(id);
   if (!backdrop) return;
@@ -1355,6 +1413,8 @@ function openModal(id) {
   if (typeof fabSpeedDialOpen !== 'undefined' && fabSpeedDialOpen && typeof closeFabSpeedDial === 'function') {
     closeFabSpeedDial();
   }
+  openModalStack = openModalStack.filter(item => item !== id);
+  openModalStack.push(id);
   backdrop.classList.add('open');
 }
 
@@ -1362,6 +1422,7 @@ function closeModal(id) {
   const backdrop = document.getElementById(id);
   if (!backdrop) return;
   resetModalDragState(backdrop);
+  openModalStack = openModalStack.filter(item => item !== id);
   backdrop.classList.remove('open');
 }
 
@@ -1476,13 +1537,10 @@ function initModalGestures() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    const openModals = Array.from(document.querySelectorAll('.modal-backdrop.open'));
-    if (openModals.length > 0) {
-      const topModal = openModals[openModals.length - 1];
-      if (topModal && topModal.id) {
-        closeModal(topModal.id);
-        return;
-      }
+    const topModalId = getTopOpenModalId();
+    if (topModalId) {
+      closeModal(topModalId);
+      return;
     }
     if (typeof fabSpeedDialOpen !== 'undefined' && fabSpeedDialOpen && typeof closeFabSpeedDial === 'function') {
       closeFabSpeedDial();
@@ -1504,6 +1562,7 @@ function showConfirmModal(title, message, onConfirm) {
 }
 
 function showToast(msg, undoCallback = null) {
+  syncToastTopOffset();
   const container = document.getElementById('toastContainer');
   const el = document.createElement('div');
   el.className = 'toast-msg';

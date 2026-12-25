@@ -1258,7 +1258,6 @@ function saveQuickRecordForm(e, keepOpen = false) {
     openCalcKeypad('qr');
     return;
   }
-  if (!canAcquireQuickSubmitLock()) return;
 
   let fromAccountId = null;
   if (cat.kind === 'deposit' && cat.sourceMode === 'internal') {
@@ -1274,6 +1273,8 @@ function saveQuickRecordForm(e, keepOpen = false) {
       return;
     }
   }
+
+  if (!canAcquireQuickSubmitLock()) return;
 
   const priAccObj = appState.accounts.find(a => a.id === primaryAccountId);
   const fromAccObj = fromAccountId ? appState.accounts.find(a => a.id === fromAccountId) : null;
@@ -2074,7 +2075,6 @@ function submitFabQuickForm(e, keepOpen = false) {
     openCalcKeypad('fab');
     return;
   }
-  if (!canAcquireQuickSubmitLock()) return;
   if (!primaryAccountId) {
     showToast('请选择关联账户');
     return;
@@ -2094,6 +2094,8 @@ function submitFabQuickForm(e, keepOpen = false) {
       return;
     }
   }
+
+  if (!canAcquireQuickSubmitLock()) return;
 
   const priAccObj = appState.accounts.find(a => a.id === primaryAccountId);
   const fromAccObj = fromAccountId ? appState.accounts.find(a => a.id === fromAccountId) : null;
@@ -2264,9 +2266,8 @@ function canAcquireQuickSubmitLock() {
 }
 
 document.addEventListener('keydown', (e) => {
-  const fabOpen = document.getElementById('fabQuickModal')?.classList.contains('open');
-  const qrOpen = document.getElementById('quickRecordModal')?.classList.contains('open');
-  if (!fabOpen && !qrOpen) return;
+  const topModalId = typeof getTopOpenModalId === 'function' ? getTopOpenModalId() : null;
+  if (topModalId !== 'fabQuickModal' && topModalId !== 'quickRecordModal') return;
 
   const active = document.activeElement;
   if (active && (
@@ -2279,7 +2280,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
 
-  const target = fabOpen ? 'fab' : 'qr';
+  const target = topModalId === 'fabQuickModal' ? 'fab' : 'qr';
   if (/^[0-9]$/.test(e.key) || e.key === '+' || e.key === '-' || e.key === '.') {
     e.preventDefault();
     openCalcKeypad(target);
