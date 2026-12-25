@@ -951,7 +951,7 @@ function renderEpfSection(snap) {
     : `openEpfListOrFirst('${list[0].id}')`;
 
   wrapEl.innerHTML = `
-    <div class="single-category-card is-epf" onclick="${clickHandler}">
+    <div class="single-category-card is-epf ${list.length === 1 ? 'is-solo' : 'is-multi'}" onclick="${clickHandler}">
       <div class="single-cat-left">
         <div class="single-cat-title-row">
           <span class="single-cat-name">${escapeHtml(displayName)}</span>
