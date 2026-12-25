@@ -589,10 +589,21 @@ function switchView(viewName) {
   if (categoriesEl) categoriesEl.classList.toggle('hidden', viewName !== 'categories');
 
   const showFab = viewName === 'home' || viewName === 'accounts' || viewName === 'ledger' || viewName === 'categories';
-  if (!showFab && typeof closeFabSpeedDial === 'function') closeFabSpeedDial();
+  if (typeof fabSpeedDialOpen !== 'undefined' && fabSpeedDialOpen && typeof closeFabSpeedDial === 'function') closeFabSpeedDial();
   if (dockEl) dockEl.classList.toggle('hidden', !showFab);
   if (fabBtn) fabBtn.classList.toggle('hidden', !showFab);
   syncBottomNavActive(viewName);
+
+  const isMainTab = viewName === 'home' || viewName === 'accounts' || viewName === 'categories';
+  const activeEl = viewName === 'home' ? homeEl : (viewName === 'accounts' ? accountsEl : (viewName === 'categories' ? categoriesEl : null));
+  if (isMainTab && activeEl) {
+    activeEl.classList.remove('tab-view-enter');
+    void activeEl.offsetWidth;
+    activeEl.classList.add('tab-view-enter');
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try { navigator.vibrate(6); } catch (e) {}
+    }
+  }
 
   if (viewName === 'detail') {
     renderDetailView();
@@ -605,7 +616,7 @@ function switchView(viewName) {
   } else {
     renderHomeView();
   }
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: isMainTab ? 'auto' : 'smooth' });
 }
 
 function changeHomeMonth(delta) {
@@ -1151,7 +1162,7 @@ function renderHomeCalendarCards() {
         <div class="cal-empty-sub">${emptyHint}</div>
         <div class="cal-empty-actions">
           <button type="button" class="btn btn-sm btn-primary" onclick="openFabQuickModal()">+ 记一笔</button>
-          <button type="button" class="btn btn-sm btn-secondary" onclick="switchView('categories')">查看全部项目</button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="switchView('categories')">前往项目栏</button>
         </div>
       </div>
     `;
