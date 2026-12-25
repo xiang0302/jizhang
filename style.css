@@ -3723,3 +3723,166 @@ button:active { transform: scale(0.96); }
   align-items: center;
   margin-bottom: 10px;
 }
+
+/* v118: 账户页小账户改为上下滑动列表（手机单列全宽，桌面双列网格） */
+#accountsView .accounts-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-x: visible;
+  scroll-snap-type: none;
+  padding: 2px 0 8px;
+}
+
+#accountsView .account-mini-card {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  scroll-snap-align: none;
+}
+
+@media (min-width: 640px) {
+  #accountsView .accounts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+/* v119: 账户卡片自适应比例（单账户放大舒展，多账户紧凑易扫视） */
+#accountsView .accounts-grid.is-solo {
+  display: flex;
+  flex-direction: column;
+}
+
+#accountsView .accounts-grid.is-solo .account-mini-card {
+  padding: 20px 20px 18px;
+  border-radius: 22px;
+  gap: 14px;
+  min-height: 118px;
+}
+
+#accountsView .accounts-grid.is-solo .account-name {
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+#accountsView .accounts-grid.is-solo .account-balance {
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+#accountsView .accounts-grid.is-solo .account-type-tag,
+#accountsView .accounts-grid.is-solo .invest-mini-cost {
+  font-size: 12.5px;
+}
+
+#accountsView .accounts-grid.is-solo .invest-mini-pnl {
+  font-size: 13.5px;
+}
+
+#accountsView .accounts-grid.is-solo .account-transfer-shortcut {
+  font-size: 12.5px;
+  padding: 5px 11px;
+}
+
+#accountsView .accounts-grid.is-multi .account-mini-card {
+  padding: 12px 15px;
+  border-radius: 18px;
+  gap: 6px;
+}
+
+#accountsView .accounts-grid.is-multi .account-name {
+  font-size: 13.5px;
+}
+
+#accountsView .accounts-grid.is-multi .account-balance {
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+#accountsView .accounts-grid.is-multi .account-type-tag,
+#accountsView .accounts-grid.is-multi .invest-mini-cost {
+  font-size: 11.5px;
+}
+
+#accountsView .accounts-grid.is-multi .invest-mini-pnl {
+  font-size: 12px;
+}
+
+/* 定存单笔放大，多笔紧凑 */
+#accountsView .single-category-card.is-fd.is-solo {
+  padding: 22px 20px;
+  border-radius: 22px;
+  min-height: 108px;
+}
+
+#accountsView .single-category-card.is-fd.is-solo .single-cat-name {
+  font-size: 16px;
+}
+
+#accountsView .single-category-card.is-fd.is-solo .single-cat-amount {
+  font-size: 25px;
+}
+
+#accountsView .single-category-card.is-fd.is-solo .single-cat-sub {
+  font-size: 12.5px;
+  margin-top: 4px;
+}
+
+#accountsView .single-category-card.is-fd.is-multi {
+  padding: 15px 16px;
+  border-radius: 18px;
+}
+
+/* v121: 定期存款取消列表弹窗，直接外置卡片展示 */
+.fd-inline-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+}
+
+.fd-inline-summary-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fd-inline-summary-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.fd-inline-summary-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.fd-inline-summary-total {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--gold-accent-text, #FDE68A);
+  white-space: nowrap;
+}
+
+.account-mini-card.is-fd-inline {
+  border-left: 3px solid var(--gold-accent-text, #F59E0B);
+}
+
+.fd-inline-amount {
+  color: var(--gold-accent-text, #FDE68A);
+}
+
+.fd-inline-arrow {
+  color: var(--text-muted);
+  font-size: 17px;
+  line-height: 1;
+}

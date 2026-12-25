@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="智简账本" />
-  <link rel="manifest" href="manifest.json?v=117" />
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=117" />
-  <link rel="apple-touch-icon" href="icon-192.png?v=117" />
+  <link rel="manifest" href="manifest.json?v=122" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=122" />
+  <link rel="apple-touch-icon" href="icon-192.png?v=122" />
   <script>
     (function () {
       try {
@@ -25,7 +25,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=117" />
+  <link rel="stylesheet" href="style.css?v=122" />
 </head>
 <body>
 
@@ -201,6 +201,7 @@
     <div id="accountsView" class="hidden no-print">
       <div class="tab-page-head">
         <h2 class="tab-page-title">管理账户</h2>
+        <button type="button" class="btn btn-sm btn-secondary btn-compact-pill" onclick="switchView('ledger')" title="查看全部资金流水">资金流水</button>
       </div>
       <div class="accounts-summary-strip tabular-nums">
         <div class="acc-sum-cell">
@@ -229,9 +230,6 @@
             <button type="button" class="acc-cat-tab" id="accTabBtnEpf" onclick="setHomeAccTab('epf')">EPF</button>
           </div>
           <div class="account-actions account-actions-compact">
-            <button type="button" class="btn btn-sm btn-secondary btn-icon-compact" onclick="switchView('ledger')" title="资金流水" aria-label="资金流水">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-            </button>
             <button type="button" class="btn btn-sm btn-primary btn-icon-compact" id="btnAddActiveCategoryAcc" onclick="openActiveCategoryAddModal()" title="添加账户" aria-label="添加账户">+</button>
           </div>
         </div>
@@ -848,11 +846,11 @@
     <div class="modal-panel">
       <div class="modal-header">
         <div>
-          <h3 class="modal-title" id="fdListModalTitle">定期存款明细</h3>
-          <span style="font-size: 12px; color: var(--text-muted);" id="fdListModalSub">点击任意一笔可校准余额或删除</span>
+          <h3 class="modal-title" id="fdListModalTitle">EPF 账户明细</h3>
+          <span style="font-size: 12px; color: var(--text-muted);" id="fdListModalSub">点击任意账户可校准余额或修改设置</span>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
-          <button type="button" class="btn btn-sm btn-primary" onclick="closeModal('fdListModal'); openAddAccountModal('fd');">+ 新增</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="closeModal('fdListModal'); openAddAccountModal('epf');">+ 新增</button>
           <button class="modal-close" onclick="closeModal('fdListModal')">&times;</button>
         </div>
       </div>
@@ -1501,15 +1499,15 @@
   </div>
 
   <!-- 按职责拆分的 3 个独立脚本模块 -->
-  <script src="finance.js?v=117"></script>
-  <script src="ui-home.js?v=117"></script>
-  <script src="ui-report.js?v=117"></script>
-  <script src="ui-modals.js?v=117"></script>
-  <script type="module" src="cloud.js?v=117"></script>
+  <script src="finance.js?v=122"></script>
+  <script src="ui-home.js?v=122"></script>
+  <script src="ui-report.js?v=122"></script>
+  <script src="ui-modals.js?v=122"></script>
+  <script type="module" src="cloud.js?v=122"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js?v=117').catch(function () {});
+        navigator.serviceWorker.register('./sw.js?v=122').catch(function () {});
       });
     }
   </script>

@@ -718,6 +718,8 @@ function renderBankSection(snap) {
   if (!gridEl) return;
 
   const list = snap.accountDetails.filter(a => a.accountCategory === 'bank');
+  gridEl.classList.toggle('is-solo', list.length === 1);
+  gridEl.classList.toggle('is-multi', list.length >= 2);
   if (list.length === 0) {
     gridEl.innerHTML = `<div class="accounts-empty-inline">暂无银行账户，点击右上角「+ 添加」创建</div>`;
     return;
@@ -788,6 +790,8 @@ function renderInvestSection(snap) {
   if (!gridEl) return;
 
   const list = snap.accountDetails.filter(a => a.accountCategory === 'invest' && a.type !== 'liability');
+  gridEl.classList.toggle('is-solo', list.length === 1);
+  gridEl.classList.toggle('is-multi', list.length >= 2);
   if (list.length === 0) {
     if (sumEl) sumEl.innerHTML = '';
     gridEl.innerHTML = `<div class="accounts-empty-inline">暂无投资账户，点击右上角「+ 添加」追踪本金与现值</div>`;
@@ -865,39 +869,59 @@ function renderFdSection(snap) {
     return;
   }
 
-  const share = snap.totalAssets > 0 ? (snap.fdTotal / snap.totalAssets * 100) : 0;
   const fdSum = computeFdPortfolioSummary(list);
-  const subParts = [`${list.length} 笔`];
-  if (fdSum.weightedRate > 0) {
-    subParts.push(`均利 ${fdSum.weightedRate.toFixed(2)}%`);
-  } else {
-    subParts.push(`占总资产 ${share.toFixed(1)}%`);
-  }
-  if (fdSum.totalExpectedInterest > 0) {
-    subParts.push(`预计 +${formatMoney(fdSum.totalExpectedInterest)}`);
-  }
-  if (fdSum.maturedCount > 0) {
-    subParts.push(`${fdSum.maturedCount}笔已到期`);
-  } else if (fdSum.soonCount > 0) {
-    subParts.push(`${fdSum.soonCount}笔将到期`);
+  const sortedFds = list.map(fd => ({ fd, m: computeFdMetrics(fd) })).sort((a, b) => {
+    const da = a.m.maturityDate || '9999-99-99';
+    const db = b.m.maturityDate || '9999-99-99';
+    if (da !== db) return da.localeCompare(db);
+    return b.m.principal - a.m.principal;
+  });
+
+  let summaryHtml = '';
+  if (list.length >= 2) {
+    const subParts = [`${list.length} 笔`];
+    if (fdSum.weightedRate > 0) subParts.push(`均利 ${fdSum.weightedRate.toFixed(2)}%`);
+    if (fdSum.totalExpectedInterest > 0) subParts.push(`预计 +${formatMoney(fdSum.totalExpectedInterest)}`);
+    if (fdSum.maturedCount > 0) subParts.push(`${fdSum.maturedCount}笔已到期`);
+    else if (fdSum.soonCount > 0) subParts.push(`${fdSum.soonCount}笔将到期`);
+    summaryHtml = `
+      <div class="fd-inline-summary tabular-nums">
+        <div class="fd-inline-summary-left">
+          <span class="fd-inline-summary-title">定期存款合计</span>
+          <span class="fd-inline-summary-sub">${subParts.join(' · ')}</span>
+        </div>
+        <strong class="fd-inline-summary-total">${formatMoney(snap.fdTotal)}</strong>
+      </div>
+    `;
   }
 
-  wrapEl.innerHTML = `
-    <div class="single-category-card is-fd" onclick="openFdListModal()">
-      <div class="single-cat-left">
-        <div class="single-cat-title-row">
-          <span class="single-cat-name">定期存款</span>
+  const modeCls = list.length === 1 ? 'is-solo' : 'is-multi';
+  const cardsHtml = sortedFds.map(({ fd, m }) => {
+    const share = snap.fdTotal > 0 ? ((fd.currentBalance / snap.fdTotal) * 100).toFixed(1) : '0.0';
+    const metaParts = [];
+    if (m.rate > 0) metaParts.push(`${m.rate.toFixed(2)}% p.a.`);
+    if (m.startDate && m.maturityDate) metaParts.push(`${m.startDate} ~ ${m.maturityDate}`);
+    else if (m.maturityDate) metaParts.push(`到期 ${m.maturityDate}`);
+    if (m.expectedInterest > 0) metaParts.push(`预计 +${formatMoney(m.expectedInterest)}`);
+    if (m.status === 'matured') metaParts.push('已到期');
+    else if (m.status === 'soon') metaParts.push(`${m.daysRemaining}天后到期`);
+    if (metaParts.length === 0) metaParts.push(`占定存 ${share}%`);
+
+    return `
+      <div class="account-mini-card is-fd-inline" onclick="openEditAccountModal('${fd.id}')" title="点击校准余额、利率、到期日或删除">
+        <div class="account-mini-top">
+          <span class="account-name">${escapeHtml(fd.name)}</span>
+          <span class="fd-inline-arrow" aria-hidden="true">›</span>
         </div>
-        <div class="single-cat-sub tabular-nums">${subParts.join(' · ')}</div>
-      </div>
-      <div class="single-cat-right">
-        <div class="single-cat-amount tabular-nums" >${formatMoney(snap.fdTotal)}</div>
-        <div class="single-cat-hint" style="color: var(--gold-accent-text);" aria-hidden="true">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>
+        <div>
+          <div class="account-balance tabular-nums fd-inline-amount">${formatMoney(fd.currentBalance)}</div>
+          <div class="account-type-tag tabular-nums">${metaParts.join(' · ')}</div>
         </div>
       </div>
-    </div>
-  `;
+    `;
+  }).join('');
+
+  wrapEl.innerHTML = `${summaryHtml}<div class="accounts-grid ${modeCls}">${cardsHtml}</div>`;
 }
 
 function renderEpfSection(snap) {
@@ -942,65 +966,6 @@ function renderEpfSection(snap) {
       </div>
     </div>
   `;
-}
-
-function openFdListModal() {
-  const snap = computeAssetsSnapshot(null);
-  const fds = snap.accountDetails.filter(a => a.accountCategory === 'fd' && a.type !== 'liability');
-
-  document.getElementById('fdListModalTitle').textContent = '定期存款明细';
-  document.getElementById('fdListModalSub').textContent = '点击任意一笔可校准余额、改分类或删除';
-
-  const fdSum = computeFdPortfolioSummary(fds);
-  const summaryBar = document.getElementById('fdModalSummaryBar');
-  const rateBadge = fdSum.weightedRate > 0 ? ` · 均利 ${fdSum.weightedRate.toFixed(2)}%` : '';
-  const intLine = fdSum.totalExpectedInterest > 0
-    ? `<div class="fd-summary-sub">预计到期利息合计 <strong style="color: #6EE7B7;">+${formatMoney(fdSum.totalExpectedInterest)}</strong></div>`
-    : '';
-  summaryBar.innerHTML = `
-    <div style="min-width: 0;">
-      <div style="color: var(--text-secondary);">定期存款总额 (${fds.length} 笔${rateBadge})</div>
-      ${intLine}
-    </div>
-    <strong style="font-size: 16px; color: #FDE68A;">${formatMoney(snap.fdTotal)}</strong>
-  `;
-
-  const bodyEl = document.getElementById('fdListBody');
-  if (fds.length === 0) {
-    bodyEl.innerHTML = `<div class="empty-state">暂无定期存款，点击右上角「+ 新增」添加</div>`;
-  } else {
-    // 按到期日升序排序（已到期和最先到期的排在最上面，未设到期日的排最后）
-    const sortedFds = fds.map(fd => ({ fd, m: computeFdMetrics(fd) })).sort((a, b) => {
-      const da = a.m.maturityDate || '9999-99-99';
-      const db = b.m.maturityDate || '9999-99-99';
-      if (da !== db) return da.localeCompare(db);
-      return b.m.principal - a.m.principal;
-    });
-
-    bodyEl.innerHTML = sortedFds.map(({ fd, m }) => {
-      const share = snap.fdTotal > 0 ? ((fd.currentBalance / snap.fdTotal) * 100).toFixed(1) : '0.0';
-      const metaParts = [];
-      if (m.rate > 0) metaParts.push(`${m.rate.toFixed(2)}%`);
-      if (m.startDate && m.maturityDate) metaParts.push(`${m.startDate} ~ ${m.maturityDate}`);
-      else if (m.maturityDate) metaParts.push(`到期 ${m.maturityDate}`);
-      if (m.expectedInterest > 0) metaParts.push(`预计 +${formatMoney(m.expectedInterest)}`);
-      if (m.status === 'matured') metaParts.push('已到期');
-      else if (m.status === 'soon') metaParts.push(`${m.daysRemaining}天后到期`);
-      if (metaParts.length === 0) metaParts.push(`${share}%`);
-
-      return `
-        <div class="tx-row fd-list-row" onclick="closeModal('fdListModal'); openEditAccountModal('${fd.id}')">
-          <div style="min-width: 0; flex: 1;">
-            <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);">${escapeHtml(fd.name)}</div>
-            <div class="tx-meta tabular-nums">${metaParts.join(' · ')}</div>
-          </div>
-          <span class="tabular-nums" style="font-size: 15px; font-weight: 700; color: #FDE68A; flex-shrink: 0;">${formatMoney(fd.currentBalance)}</span>
-        </div>
-      `;
-    }).join('');
-  }
-
-  openModal('fdListModal');
 }
 
 function openEpfListOrFirst(firstId) {
